@@ -1,0 +1,27 @@
+# The alarms about the last check itself. A lock that is open makes no noise, so a small program tries the handle once an hour (last-check-test/).
+# "to: security": the issue that everybody can read says only that Security should look.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: alarms-last-check, namespace: openriti-observability-plane}
+spec:
+  groups:
+    - name: alarms-of-the-last-check
+      interval: 30s
+      rules:
+        # The newest hour did not end well. The program asks again by itself for some minutes, so whoever is called here is not called for a short trouble.
+        - alert: LastCheckNotProven
+          expr: |
+            max by (cluster) (kube_cronjob_status_last_schedule_time{namespace="look-door", cronjob="last-check-test"})
+              > (max by (cluster) (kube_cronjob_status_last_successful_time{namespace="look-door", cronjob="last-check-test"})
+                or max by (cluster) (kube_cronjob_status_last_schedule_time{namespace="look-door", cronjob="last-check-test"}) * 0)
+          for: 5m
+          labels: {alarm: start-without-permit-worked, to: security, part: the last check, tier: critical}
+          annotations: {says: "The hourly test of the last check did not end well. Something was let in that has to be refused, or nobody answered. Its lines say which: kubectl --context k3d-{{ $labels.cluster }} -n look-door logs -l app.kubernetes.io/name=last-check-test"}
+        # A test that does not run looks like one that ends well. So its silence calls too.
+        - alert: LastCheckNotTried
+          expr: |
+            absent(kube_cronjob_status_last_successful_time{namespace="look-door", cronjob="last-check-test", cluster="production"})
+              or time() - max by (cluster) (kube_cronjob_status_last_successful_time{namespace="look-door", cronjob="last-check-test", cluster="production"}) > 2 * 3600
+          for: 10m
+          labels: {alarm: timed-run-missing, to: security, part: the hourly test of the last check, cluster: production, tier: critical}
+          annotations: {says: "Nobody has tried the last check in production for two hours. It may be closed as it should be, but nobody knows."}

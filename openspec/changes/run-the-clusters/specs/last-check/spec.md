@@ -53,7 +53,7 @@ The check SHALL read proofs from our own store. Which signers and keys count SHA
 
 ### Requirement: Tried every hour
 
-Every hour a test inside production SHALL try to start an image without a permit, and to add a container to a running program. Production writes each result into our store, and the approval machine looks there. If one starts, or a result is missing, Security is called.
+Every hour a test inside production SHALL try to start an image without a permit, and to add a container to a running program. Kubernetes only says what it would do, so nothing ever starts by it. Each result arrives as a figure on the platform. If one would start, or a result is missing for two hours, Security is called.
 
 #### Scenario: A mistake in the rules
 
