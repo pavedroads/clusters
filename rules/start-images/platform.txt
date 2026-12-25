@@ -22,7 +22,7 @@ ghcr.io/fluxcd/kustomize-controller:v1.10.3
 ghcr.io/fluxcd/source-controller:v1.10.3
 ghcr.io/jkroepke/kube-webhook-certgen:1.11.0
 opensearchproject/opensearch:3.9.0
-otel/opentelemetry-collector-contrib:0.163.2
+otel/opentelemetry-collector-contrib:0.167.0
 quay.io/jetstack/cert-manager-cainjector:v1.19.4
 quay.io/jetstack/cert-manager-controller:v1.19.4
 quay.io/jetstack/cert-manager-startupapicheck:v1.19.4

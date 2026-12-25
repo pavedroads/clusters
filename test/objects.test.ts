@@ -37,6 +37,23 @@ test('the list names no image twice, and every one by a full digest', () => {
   assert.equal(lines.length, list.size)
 })
 
+/** A name as the pods write it, written out: busybox:1.37.0 is docker.io/library/busybox:1.37.0. */
+const whole = (name: string) => /^[^/]+\.[^/]+\//.test(name) ? name : `docker.io/${name.includes('/') ? '' : 'library/'}${name}`
+const mayStart = (cluster: string) => text(`rules/start-images/${cluster}.txt`).split('\n').filter(Boolean)
+
+test('whatever may start before the last check can answer lies in our store too, or a platform built from Git waits for it for ever', () => {
+  const missing: string[] = []
+  for (const cluster of CLUSTERS) for (const line of mayStart(cluster)) { const name = whole(line.split('@')[0]!); if (!ours(name) && !list.has(name)) missing.push(`${cluster}: ${name}`) }
+  assert.deepEqual(missing, [])
+})
+
+test('the collector has one version, and it may start wherever it is installed', () => {
+  for (const [file, clusters] of [['platform', ['platform']], ['data-plane', ['nonprod', 'production']]] as const) {
+    const [values] = objects(files.find(one => one.path === `openriti/values-traces-${file}.yaml`)!)
+    for (const cluster of clusters) assert.deepEqual(mayStart(cluster).filter(name => name.startsWith('otel/')), [`otel/opentelemetry-collector-contrib:${values['opentelemetry-collector'].image.tag}`], cluster)
+  }
+})
+
 test('every program of ours says in its first line where it runs', () => {
   for (const { path, text } of programs) {
     const places = /^# clusters: (.+)\n/.exec(text)?.[1]?.split(' ') ?? []
