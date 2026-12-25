@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Looks at what "up" made. "ok" or "BAD" in front of every line, and 1 at the end when one is BAD. Changes nothing that stays.
 cd "$(dirname "$0")"; . ./lib.sh
+alone check 300      # it works in namespaces of its own, and the next one would take them away
 bad=0
 ok() { echo "ok   $*"; }
 no() { echo "BAD  $*"; bad=1; }
@@ -71,7 +72,8 @@ spec:
   dataFrom: [{extract: {key: anything}}]
 Y
 sleep 8
-has "staging is refused by the store of development" "$(k nonprod -n check-staging get externalsecret not-mine -o json | jq -c .status.conditions)" 'not allowed\|SecretSyncedError'
+# Only this sentence proves the wall. A value that nobody put there ends in the same status.
+has "staging is refused by the store of development" "$(k nonprod -n check-staging get events -o json | jq -r '.items[] | select(.involvedObject.name == "not-mine") | .message')" 'denied by spec.condition'
 
 echo "== signals"
 for c in "${CLUSTERS[@]}"; do
@@ -80,6 +82,8 @@ for c in "${CLUSTERS[@]}"; do
 done
 figures=$(k platform -n "$SIGNALS" exec statefulset/prometheus-openriti-observability -c prometheus -- promtool query instant http://localhost:9090 'count by (cluster) (up)' 2>&1 || true)
 for c in "${PLANES[@]}"; do has "$c: its figures arrive" "$figures" "cluster=\"$c\""; done
+is "nobody hands in figures without a password" "$(code metrics /api/v1/write)" 401
+is "nor traces" "$(code traces /v1/traces)" 401
 
 agents/check || bad=1
 

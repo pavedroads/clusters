@@ -11,6 +11,7 @@ ALONE=(partners pave_key fence)      # these run only when somebody names them
 if [ "${1:-}" = steps ]; then for step in "${STEPS[@]}" "${ALONE[@]}"; do printf '%-13s %s\n' "$step" "$(sed -n '1s/^# *//p' "steps/$step.sh")"; done; exit; fi
 if [ $# = 0 ]; then set -- "${STEPS[@]}"; fi
 for step; do [[ " ${STEPS[*]} ${ALONE[*]} " == *" $step "* ]] || { echo "There is no step $step. ./up steps names them."; exit 3; }; done
+alone up
 for step; do
   printf '\n== %s\n' "$step"; SECONDS=0
   # shellcheck source=/dev/null

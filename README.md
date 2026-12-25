@@ -11,6 +11,8 @@ It is made for Platform. Nobody who writes an app needs it: they use the portal,
 You need a Linux computer with Docker, `/dev/kvm`, 26 GB of free memory, 60 GB of free disk, and an hour. Nothing is installed on it, and what runs there goes on.
 
 ```
+mkdir -p ~/pavedroads/keys && cp ~/.ssh/id_ed25519.pub ~/pavedroads/keys/owner.pub      # your own public key: only you can open the spare copy of the next one
+machine/machine key init                 # once: the key that opens the key service of the approval machine. Keep what it prints
 machine/machine up                       # two virtual machines behind walls, about 3 minutes
 machine/machine bring                    # this repository into the machine of the clusters
 machine/machine ssh clusters /srv/clusters/up      # everything else. The images of the makers take the longest
@@ -19,11 +21,23 @@ machine/machine ssh clusters /srv/clusters/check   # "ok" or "BAD" in front of e
 
 Then open <http://pavedroads.localhost:7080> on that computer. From another one, first: `ssh -N -L 7080:127.0.0.1:7080 that-computer`.
 
+Two things are not there yet, because they are yours to bring:
+
+- **The program of the approval page** lives in [guardrails](https://github.com/pavedroads/guardrails), folder `approval/`. `approval/up` there brings it into the approval machine. Until then its link on the entrance page answers nothing.
+- **Your own key for permits.** `rules/trust/permit.pub` and `approval.jwks.json` are the public halves of our approval machine. The key service of yours prints its own two at its first start: put them there, then `./up programs`, and the last check believes your yes and not ours.
+
 Something you want different on your computer goes into `~/pavedroads/settings`, see [settings.example](machine/settings.example). `machine/machine` without a word names all it can do.
 
 **Everything is down, and you sit at the computer of the demo?** The folder `machine/` lies there in `~/pavedroads/machine`. `cd ~/pavedroads/machine && ./machine` says what it can do, `./machine restart clusters` switches the three clusters off and on. Four minutes later everything runs again, and nobody has to touch it. Inside the machine, this repository lies in `/srv/clusters`.
 
-`./up` can run as often as you like: what is as it should be stays as it is. `./up steps` names the steps, and `./up signals link` runs only two of them. `./down` takes everything away again.
+`./up` can run as often as you like: what is as it should be stays as it is. `./up steps` names the steps, and `./up signals link` runs only two of them. Only one `./up` runs at a time.
+
+The last step, `rules`, switches the last check on: from then on only signed programs start. It looks first, and refuses nothing as long as something that runs could not start again. `rules/up try` shows that at any time before.
+
+| To take it away | What stays | What is lost |
+|---|---|---|
+| `./down` | the keys (`/srv/secrets`), the copies and files of apps (`/srv/files`), our images with their permits (`/srv/signed-store`). `./up` makes the clusters again with them | what stands only on the disks of the clusters: the values in OpenBao, so also the key of the App `pave`, the lines and figures, and every database since its last copy |
+| `./down --with-data` | the images that others built (`/srv/store`), because it takes long to fetch them again | everything else. Nobody can bring it back |
 
 No computer for that? `npm ci && npm test` looks at every file here, with Node 26, in half a minute. The checks of the alarms need Docker too.
 

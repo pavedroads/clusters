@@ -11,6 +11,7 @@ what_pave_needs() { # nothing in pave-settings is secret
   k platform create namespace pave --dry-run=client -o yaml | k platform label --local -f - pod-security.kubernetes.io/enforce=restricted -o yaml | k platform apply --server-side -f -
   public_keys > "$TMP/clusters.jwks.json"
   settings pave pave-settings --from-literal="address=http://api.$ADDRESS:$PORT" --from-literal="issuer=http://login.$ADDRESS:$PORT/realms/pavedroads" \
+    --from-literal="inside=http://keycloak.sign-in.svc.cluster.local:8080/realms/pavedroads" \
     --from-file=clusters.jwks.json="$TMP/clusters.jwks.json" --from-file=approval.jwks.json=rules/trust/approval.jwks.json
   settings sign-in approval-keys --from-file=approval.jwks.json=rules/trust/approval.jwks.json
   secret platform pave records-copy id=files/records.name secret=files/records      # the copy of every run record goes there. The account can add, and take nothing away

@@ -4,9 +4,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { parseAllDocuments } from 'yaml'
 import { lines, ours, render, security, type Values } from '../rules/render.ts'
-import { files, text } from './files.ts'
+import { every, files, objects, text } from './files.ts'
 
-const programs = files.filter(file => /^(programs|sign-in)\/[^/]*\.yaml$/.test(file.path) && file.text.startsWith('# clusters: ')).map(file => file.text)
+const programs = files.filter(file => /^(programs|sign-in|link)\/[^/]*\.yaml$/.test(file.path) && file.text.startsWith('# clusters: ')).map(file => file.text)
 const templates = new URL('../rules/templates/', import.meta.url), key = text('rules/trust/permit.pub'), root = text('rules/trust/trusted_root.json')
 const values = (cluster: string): Values => {
   const own = JSON.parse(text(`rules/${cluster}.json`)) as Values, mine = ours(programs, cluster, own.start)
@@ -34,6 +34,19 @@ test('a program of ours needs no second line: its file says where it starts, and
   assert.ok(values('production').startImages.some(image => image.endsWith(digest('letterbox-production'))))
   assert.ok(!values('production').startImages.some(image => image.endsWith(digest('pave-api'))), 'only in its own cluster')
   for (const beside of ['outward', 'by-hand']) assert.ok(values('production').named.includes(digest(beside)), `${beside} stands beside the apps, so its digest is named`)
+})
+
+test('every image that a file starts where the clusters themselves start is on the list of its cluster', () => {
+  let looked = 0
+  for (const file of files.filter(file => /\.ya?ml$/.test(file.path) && !/^(rules|machine|\.github)\/|\/check\/|\/test\//.test(file.path))) for (const one of objects(file)) {
+    const programs = [...every(one, 'containers'), ...every(one, 'initContainers')].flat().filter(it => typeof it?.image === 'string')
+    for (const cluster of programs.length ? ['platform', 'nonprod', 'production'] : []) {
+      const { start, startImages } = values(cluster), said = /^# clusters: (.+)$/m.exec(file.text)?.[1]?.split(' ')
+      if (!start.includes(one.metadata?.namespace) || said && !said.includes(cluster)) continue
+      for (const { image } of programs) { looked++; assert.ok(startImages.includes(image), `${file.path}: ${image} is not on the list of ${cluster}. Does the file say "# clusters: ${cluster}" in its first line?`) }
+    }
+  }
+  assert.ok(looked > 8)
 })
 
 test('a program of ours without a digest is refused', () => {

@@ -1,6 +1,7 @@
 // The door itself, HAProxy with our file, in a container. Behind it stands nobody, so whoever gets through reads 503.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
@@ -12,6 +13,7 @@ const image = `${tag}@${digest}`
 const docker = (...args: string[]) => spawnSync('docker', args, { encoding: 'utf8' })
 const skip = docker('version').status !== 0 && 'Docker is not on this computer'
 const allowed = Number(/^CALLS_A_MINUTE=(\d+)/m.exec(text('settings.env'))![1]), box = `clusters-door-${process.pid}`, quick = `${box}-quick`
+const password = randomBytes(12).toString('hex'), sealed = spawnSync('openssl', ['passwd', '-5', '-stdin'], { input: password, encoding: 'utf8' }).stdout.trim()
 let address = ''
 const atTheEnd: (() => void)[] = []
 after(() => { for (const work of atTheEnd) work() })
@@ -37,7 +39,7 @@ async function start(name: string, minute: string): Promise<string> {
   assert.ok(minute === '1m' || clock !== file, 'the limit counts by the minute')
   atTheEnd.push(() => { docker('rm', '-f', name); rmSync(folder, { recursive: true, force: true }) })
   writeFileSync(`${folder}/haproxy.cfg`, clock); chmodSync(folder, 0o755)
-  const { status, stderr } = docker('run', '-d', '--rm', '--name', name, '--memory', '96m', '-p', '127.0.0.1::7080', '-e', `CALLS_A_MINUTE=${allowed}`, '-v', `${folder}:/usr/local/etc/haproxy:ro`, image)
+  const { status, stderr } = docker('run', '-d', '--rm', '--name', name, '--memory', '96m', '-p', '127.0.0.1::7080', '-e', `CALLS_A_MINUTE=${allowed}`, '-e', `SENDER_NONPROD=${sealed}`, '-e', `SENDER_PRODUCTION=${sealed}`, '-v', `${folder}:/usr/local/etc/haproxy:ro`, image)
   assert.equal(status, 0, stderr)
   address = `http://${docker('port', name, '7080').stdout.trim().split('\n')[0]}/`
   for (let n = 0; n < 50; n++) { if (await once('nobody').then(() => true, () => false)) return address; await new Promise(done => setTimeout(done, 100)) }
@@ -67,4 +69,15 @@ test('whoever waits a minute goes on, however big the flood was', { skip }, asyn
   assert.ok(flood.seen[429]! > 0, JSON.stringify(flood.seen))
   await new Promise(done => setTimeout(done, 3_100))
   assert.deepEqual((await calls('merchant-app.production', 1)).seen, { 503: 1 })
+})
+
+test('only a cluster with its password hands in figures and traces, and everybody may read which alarms ring', { skip }, async () => {
+  await start(`${box}-write`, '1m')
+  const ask = (name: string, path: string, pass?: string) => new Promise<number>((done, failed) => http.request(address + path, { method: 'POST', headers: { host: `${name}.pavedroads.localhost:7080`, ...(pass ? { authorization: `Basic ${Buffer.from(pass).toString('base64')}` } : {}) } }, answer => { answer.resume(); done(answer.statusCode!) }).on('error', failed).end())
+  for (const [name, path] of [['metrics', 'api/v1/write'], ['metrics', 'api/v1/write/'], ['metrics', 'api/v1/%77rite'], ['metrics', '/api/v1/write'], ['metrics', 'api/v1/alerts/../write'], ['traces', 'v1/traces'], ['traces', 'opentelemetry.proto.collector.trace.v1.TraceService/Export'], ['TRACES', '']] as const) {
+    assert.equal(await ask(name, path), 401, `${name} ${path} without a pass`)
+    assert.equal(await ask(name, path, 'production:guessed'), 401, `${name} ${path} with a wrong pass`)
+    assert.equal(await ask(name, path, `production:${password}`), 503, `${name} ${path} with the right one: through, and nobody stands behind the door`)
+  }
+  assert.equal(await ask('metrics', 'api/v1/alerts'), 503, 'reading needs no pass')
 })
