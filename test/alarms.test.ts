@@ -114,8 +114,9 @@ test('no copy ready for two minutes calls somebody, a release does not, and neit
   ...copies(refunds, 'old', '0x2000', '0x2000')
 ], [{ at: '11m', alarm: 'NoCopyReady', rings: [] }, { at: '14m', alarm: 'NoCopyReady', rings: [rung(refunds, 'api')] }]))
 
+// The names are those of the real store on 25 December 2026: a topic calls its reader refunds-sender, with the app in front. A shorter name here once hid that no app was ever called.
 test('the oldest message waits longer than its goal', { skip }, () => {
-  const topic = { cluster: 'production', namespace: refunds.namespace, app: 'refunds', stream_name: 'refund-asked' }, worker = { ...topic, consumer_name: 'sender' }
+  const topic = { cluster: 'production', namespace: refunds.namespace, app: 'refunds', stream_name: 'refund-asked' }, worker = { ...topic, consumer_name: 'refunds-sender' }
   play('messages', [
     space(refunds), ...copies(refunds, 'sender', '2x2000', '2x2000'), put('pave_goal_seconds', { environment: 'production', app: 'refunds', component: 'refunds-sender' }, '300x2000'),
     put('jetstream_stream_last_seq', topic, '0+1x2000'), put('jetstream_consumer_ack_floor_stream_seq', worker, '0+1x120 120x2000'),
