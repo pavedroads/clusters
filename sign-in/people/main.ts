@@ -61,9 +61,14 @@ class Nobody extends Error {}
 async function order(name: string, out: boolean, by: string) {
   const who = (await keycloak.everybody()).get(name)
   if (!who) throw new Nobody(`${name} has no account here`)
-  if (!out && !who.putOut) return say('info', `${by} lets ${name} in, and they were not out`)      // letting them in again would sign them out for half a minute
   if (out) await keycloak.out(who, `${new Date().toISOString()} by ${by}`)
-  else { await keycloak.letBackIn(who); state.compared = 0 }
+  else {
+    // Whoever is not out stays as they are: letting them in again would sign them out for a moment.
+    if (who.putOut) { await keycloak.letBackIn(who); state.compared = 0 }
+    // Their line opens the door, and it is read at once. Before that nobody says that they are in.
+    if (!state.compared) await look()
+    if (!who.putOut) return say('info', `${by} lets ${name} in, and nothing keeps them out here`)
+  }
   say('warn', `${name} was ${out ? 'put out' : 'let back in'} by ${by}`)
   await writeDown().catch(error => { say('error', error.message); state.compared = 0 })      // the order counts already. The next look writes the list
 }
