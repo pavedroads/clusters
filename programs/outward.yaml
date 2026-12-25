@@ -1,0 +1,118 @@
+# clusters: nonprod production
+# The one way out to a partner. The partner files of guardrails and one Service for each partner come from outward/up, not from here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: outward
+  labels: {pod-security.kubernetes.io/enforce: restricted}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: outward, namespace: outward}
+---
+# It asks whose address is calling: names of apps and their addresses, no settings and no secrets.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: outward}
+rules:
+  - {apiGroups: [cilium.io], resources: [ciliumendpoints], verbs: [list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: outward}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: outward}
+subjects:
+  - {kind: ServiceAccount, name: outward, namespace: outward}
+---
+# What the pretend partners remember: sums, answers given, replies still owed. No name and no key of an app.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: books, namespace: outward}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 100Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: outward
+  namespace: outward
+  labels: {pavedroads.dev/gateway: outward}
+spec:
+  # One copy, because it also plays the partners and keeps their books. The way to a real partner gets two.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {pavedroads.dev/gateway: outward}
+  template:
+    metadata:
+      labels: {pavedroads.dev/gateway: outward}
+    spec:
+      serviceAccountName: outward
+      enableServiceLinks: false
+      dnsConfig: {options: [{name: ndots, value: "1"}]}       # a name is asked for once, as it stands
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: outward
+          image: ghcr.io/pavedroads/outward:0.0.3@sha256:8945df071ef52ea5013f418fa32d7d881741fd2d6231808c250fbcf4214717d6
+          env:
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+          ports:
+            - {name: health, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /, port: health}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: health}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: partners, mountPath: /etc/partners, readOnly: true}
+            - {name: down, mountPath: /etc/down, readOnly: true}
+            - {name: books, mountPath: /var/lib/outward}
+      volumes:
+        - name: partners
+          configMap: {name: partners, optional: true}
+        # For a drill: kubectl -n outward create configmap down --from-literal=card-processor=yes
+        - name: down
+          configMap: {name: down, optional: true}
+        - name: books
+          persistentVolumeClaim: {claimName: books}
+---
+# Apps come in, whatever partner they call: the program refuses in words. Out it reaches Kubernetes and our own door. No partner is real yet, so nothing leaves for the internet.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: outward, namespace: outward}
+spec:
+  endpointSelector:
+    matchLabels: {pavedroads.dev/gateway: outward}
+  ingress:
+    - fromEndpoints:
+        - matchExpressions:
+            - {key: "k8s:pavedroads.dev/app", operator: Exists}
+            - {key: "k8s:io.kubernetes.pod.namespace", operator: Exists}
+    - fromEntities: [host]
+      toPorts:
+        - ports: [{port: "8080", protocol: TCP}]
+  egress:
+    - toEntities: [kube-apiserver]
+    - toEndpoints:
+        - matchLabels: {"k8s:io.kubernetes.pod.namespace": kube-system, "k8s:k8s-app": kube-dns}
+      toPorts:
+        - ports: [{port: "53", protocol: UDP}, {port: "53", protocol: TCP}]
+          rules:
+            dns: [{matchPattern: "*.*.pavedroads.localhost"}]        # <app>.<environment>.
+    - toCIDR: [198.18.0.0/16]
+      toPorts:
+        - ports: [{port: "7080", protocol: TCP}]

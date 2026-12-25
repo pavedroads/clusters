@@ -1,0 +1,15 @@
+# How many messages wait in the topics of the apps. Each topic is a small NATS server with a helper that says so on the port "figures".
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: topics, namespace: openriti-observability-plane}
+spec:
+  namespaceSelector: {any: true}
+  selector: {matchExpressions: [{key: pavedroads.dev/resource, operator: Exists}]}
+  podMetricsEndpoints:
+    - port: figures
+      interval: 30s
+      relabelings:
+        - {sourceLabels: [__meta_kubernetes_pod_label_pavedroads_dev_app], targetLabel: app}
+      metricRelabelings:         # four figures of many, and no label that nobody asks for
+        - {action: keep, sourceLabels: [__name__], regex: "jetstream_consumer_(ack_floor_stream_seq|num_pending|num_ack_pending)|jetstream_stream_last_seq"}
+        - {action: labelkeep, regex: "__name__|app|namespace|pod|job|instance|stream_name|consumer_name"}

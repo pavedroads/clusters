@@ -5,8 +5,8 @@
 #   ./up steps           names all steps
 # Each step is one file in steps/, and its first line says what it does.
 cd "$(dirname "$0")" || exit; . ./lib.sh
-STEPS=(look images signed_store files clusters network door names base databases sign_in engine signals planes link collect delivery programs alarms rules)
-ALONE=(pave_key letters fence)      # these run only when somebody names them
+STEPS=(look images signed_store files clusters network door names base databases sign_in engine signals planes link collect delivery letters programs alarms rules)
+ALONE=(partners pave_key fence)      # these run only when somebody names them
 
 if [ "${1:-}" = steps ]; then for step in "${STEPS[@]}" "${ALONE[@]}"; do printf '%-13s %s\n' "$step" "$(sed -n '1s/^# *//p' "steps/$step.sh")"; done; exit; fi
 if [ $# = 0 ]; then set -- "${STEPS[@]}"; fi

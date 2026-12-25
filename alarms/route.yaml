@@ -1,0 +1,11 @@
+# The one address where the check on the approval machine reads which alarms ring: GET http://metrics.pavedroads.localhost:7080/api/v1/alerts
+# Only this question goes through. The answer names apps and parts, and no customer, no amount and no line of a log.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: alarms, namespace: openriti-observability-plane}
+spec:
+  parentRefs: [{name: gateway-default, namespace: openriti-observability-plane}]
+  hostnames: [metrics.pavedroads.localhost]
+  rules:
+    - matches: [{method: GET, path: {type: Exact, value: /api/v1/alerts}}]
+      backendRefs: [{name: openriti-observability-prometheus, port: 9091}]

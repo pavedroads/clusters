@@ -1,4 +1,4 @@
-// The 16 cases of the last check, in a real cluster. Nothing starts: each pod is only shown to the cluster (--dry-run=server), and Kyverno and Kubernetes answer as they would.
+// The 21 cases of the last check, in a real cluster. Nothing starts: each pod is only shown to the cluster (--dry-run=server), and Kyverno and Kubernetes answer as they would.
 //   CASES=cases.json node --test rules/test/last-check.test.ts
 // Each case is asked twice, because an answer that was kept could be another one. Then once more with the internet off.
 import assert from "node:assert/strict";
@@ -26,6 +26,9 @@ const app = (image: keyof Cases["images"]): string => `${STORE}/${it.app}@${it.i
 const add = (image: string): { ok: boolean; said: string } => kubectl(["patch", "pod", it.running, "--subresource=ephemeralcontainers", "--type=strategic", "--dry-run=server", "--patch-file=/dev/stdin"],
   { spec: { ephemeralContainers: [{ name: "look-1", image, targetContainerName: "main" }] } });
 
+const passAt = { volumeMounts: [{ name: "passes", mountPath: "/run/passes", readOnly: true }] };
+const passFor = (audience?: string): object => ({ automountServiceAccountToken: false, volumes: [{ name: "passes", projected: { sources: [{ serviceAccountToken: { path: "payments", expirationSeconds: 3600, ...(audience ? { audience } : {}) } }] } }] });
+
 const cases: [string, () => { ok: boolean; said: string }, RegExp | "starts"][] = [
   ["ours, with a permit for here", () => start(app("ours"), { args: ["api"] }), "starts"],
   ["our copy of somebody else's program, named in the package", () => start(it.copy), "starts"],
@@ -42,6 +45,11 @@ const cases: [string, () => { ok: boolean; said: string }, RegExp | "starts"][] 
   ["with a setting that loads other code", () => start(app("ours"), { env: [{ name: "NODE_OPTIONS", value: "--require /tmp/x.js" }] }), /load other code/],
   ["in a cell that somebody changed by hand", () => start(app("ours"), {}, { initContainers: [{ name: "x", image: app("noPermit") }] }), /nobody said yes/],
   ["with a container that was added later", () => add(app("ours")), /nothing may be added/],
+  ["with a wait before it stops", () => start(app("ours"), { lifecycle: { preStop: { sleep: { seconds: 10 } } } }), "starts"],
+  ["with a command before it stops", () => start(app("ours"), { lifecycle: { preStop: { exec: { command: ["/nodejs/bin/node"] } } } }), /no command beside the program/],
+  ["with a pass for another app", () => start(app("ours"), passAt, passFor("payments")), "starts"],
+  ["with a pass for the cluster itself", () => start(app("ours"), passAt, passFor("k3s")), /never for the cluster itself/],
+  ["with a pass that names nobody", () => start(app("ours"), passAt, passFor()), /never for the cluster itself/],
   ["with files from an image", () => start(app("ours"), {}, { volumes: [{ name: "x", image: { reference: app("ours") } }] }), /files out of an image/],
 ];
 

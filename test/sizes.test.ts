@@ -8,13 +8,13 @@ const list = readFileSync(new URL('../sizes.list', import.meta.url), 'utf8')
 
 test('the list fits into the machine', () => {
   assert.deepEqual(problems(read(list)), [])
-  assert.equal(read(list).limit, 20480)
+  assert.equal(read(list).limit, 22528)
 })
 
 test('Room for more lines: 1 GB more for the store of lines is refused, and the largest pieces are named', () => {
   const more = read(list.replace(/^(cap platform\s+)(\d+)/m, (_, name, mib) => name + (Number(mib) + 1024)))
   const said = problems(more).join('\n')
-  assert.match(said, /21504 MiB, and the machine has 20480/)
+  assert.match(said, /23552 MiB, and the machine has 22528/)
   assert.match(said, /largest pieces: .*OpenSearch, 512 heap in platform \(1170\)/)
 })
 

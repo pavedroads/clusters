@@ -1,37 +1,146 @@
-# When an alarm rings. Prometheus in "platform" looks at these every 30 seconds, for the figures of all three clusters.
-# Nobody is called from here: the check on the approval machine reads what rings (alarms/route.yaml) and opens the issue.
+# When an alarm rings. Prometheus in "platform" works these out every 30 seconds, from the figures of all three clusters.
+# Nobody is called from here. The check on the approval machine reads which alarms ring (route.yaml), and opens the issue.
 #
-# Every alarm has the label "alarm": the last word of its page, https://pavedroads.dev/alarms/<alarm>/.
-#   about an app:              app, component (<app>-<component>, as OpenRiti calls it), environment, tier, cluster
-#   about a part of ours:      part (<namespace>/<name>), cluster
+# Every alarm has the label "alarm", the last word of its page: https://pavedroads.dev/alarms/<alarm>/
+#   about an app               app, component (<app>-<component>, as OpenRiti calls it), tier, environment, cluster
+#   about a part of our own    part (<namespace>/<name>, or what is missing), tier, cluster
 # "tier" says when somebody is called: critical day and night, standard in working hours, low on the morning list.
-# Development and staging call nobody, so no alarm looks at them.
+# Development and staging call nobody, so nothing here looks at the apps there.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata: {name: alarms, namespace: openriti-observability-plane}
 spec:
   groups:
-    # What an alarm compares with. Names of ours begin with "pave:".
+    # What the alarms compare with. Whatever begins with "pave:" is worked out here.
     - name: goals
       interval: 30s
       rules:
-        # Every app in production, with its tier. The value is the share of its calls that may go wrong in a month.
+        - record: pave:app
+          expr: |
+            group by (cluster, namespace, app, tier) (label_replace(label_replace(
+              kube_namespace_labels{label_openriti_dev_environment="production", label_pavedroads_dev_app!=""},
+              "app", "$1", "label_pavedroads_dev_app", "(.+)"), "tier", "$1", "label_pavedroads_dev_tier", "(.+)"))
+        - record: pave:component
+          expr: |
+            group by (cluster, namespace, component) (
+              label_replace(kube_deployment_spec_replicas{namespace=~"dp-.+"}, "component", "$1", "deployment", "(.+?)(?:-next)?")
+              or label_replace(kube_cronjob_next_schedule_time{namespace=~"dp-.+"}, "component", "$1", "cronjob", "(.+)")
+            ) * on (cluster, namespace) group_left (app, tier) pave:app
+        # The share of calls that may go wrong in a month. The app file says it, or the tier does.
         - record: pave:may_fail
           expr: |
-            max by (cluster, namespace, app, tier) (label_replace(label_replace(
-              (kube_namespace_labels{label_openriti_dev_environment="production", label_pavedroads_dev_tier="critical"} * 0.001)
-              or (kube_namespace_labels{label_openriti_dev_environment="production", label_pavedroads_dev_tier="standard"} * 0.005)
-              or (kube_namespace_labels{label_openriti_dev_environment="production", label_pavedroads_dev_tier="low"} * 0.01),
-              "app", "$1", "label_pavedroads_dev_app", "(.+)"), "tier", "$1", "label_pavedroads_dev_tier", "(.+)"))
-        # How long an answer or a run may take, in seconds, from the cell file. The release controller shows it.
+            pave:component * on (app, component) group_left () (1 - max by (app, component) (last_over_time(pave_goal_availability{environment="production"}[1d])))
+            or pave:component{tier="critical"} * 0.001
+            or pave:component{tier="low"} * 0.01
+            or pave:component * 0.005
+        # The seconds that an answer, a message or a run may take. The app file says it, or a default of ours for each kind.
+        - record: pave:goal_seconds
+          expr: pave:component * on (app, component) group_left () max by (app, component) (last_over_time(pave_goal_seconds{environment="production"}[1d]))
         - record: pave:may_take
-          expr: max by (app, component) (pave_goal_seconds{environment="production"})
+          labels: {what: answer}
+          expr: pave:goal_seconds or pave:component * 2.5
+        - record: pave:may_take
+          labels: {what: message}
+          expr: pave:goal_seconds or pave:component * 60
+        - record: pave:may_take
+          labels: {what: run}
+          expr: pave:goal_seconds or pave:component * 3600
 
-    # Calls, counted in the network at the side that answers. The old and the new version of a component are one.
+    # Calls, counted by the network and not by the app. Each one counts once (cilium/values.yaml says how), and the old and the new version count together.
     - name: calls
       interval: 30s
       rules:
-        - record: pave:calls:increase1h
-          expr: &calls sum by (cluster, namespace, component) (label_replace(label_replace(increase(hubble_http_requests_total{reporter="server", destination_namespace=~"dp-pavedroads-.+"}[1h]), "component", "$1", "destination_workload", "(.+?)(-next)?"), "namespace", "$1", "destination_namespace", "(.+)"))
-        - record: pave:bad_calls:increase1h
-          expr: sum by (cluster, namespace, component) (label_replace(label_replace(increase(hubble_http_requests_total{reporter="server", status=~"5..", destination_namespace=~"dp-pavedroads-.+"}[1h]), "component", "$1", "destination_workload", "(.+?)(-next)?"), "namespace", "$1", "destination_namespace", "(.+)"))
+        - {record: "pave:calls:5m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[5m]), "namespace", "$1", "destination_namespace", "(.+)"))'}
+        - {record: "pave:calls:30m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[30m]), "namespace", "$1", "destination_namespace", "(.+)"))'}
+        - {record: "pave:calls:1h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[1h]), "namespace", "$1", "destination_namespace", "(.+)"))'}
+        - {record: "pave:calls:6h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[6h]), "namespace", "$1", "destination_namespace", "(.+)"))'}
+        - {record: "pave:bad_calls:5m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[5m]), "namespace", "$1", "destination_namespace", "(.+)"))'}
+        - {record: "pave:bad_calls:30m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[30m]), "namespace", "$1", "destination_namespace", "(.+)"))'}
+        - {record: "pave:bad_calls:1h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[1h]), "namespace", "$1", "destination_namespace", "(.+)"))'}
+        - {record: "pave:bad_calls:6h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[6h]), "namespace", "$1", "destination_namespace", "(.+)"))'}
+        # How many times faster than allowed calls go wrong. 1 would use up exactly what the goal allows for a month.
+        - {record: "pave:speed:5m", expr: "pave:bad_calls:5m / pave:calls:5m / on (cluster, namespace, component) group_right () pave:may_fail"}
+        - {record: "pave:speed:30m", expr: "pave:bad_calls:30m / pave:calls:30m / on (cluster, namespace, component) group_right () pave:may_fail"}
+        - {record: "pave:speed:1h", expr: "pave:bad_calls:1h / pave:calls:1h / on (cluster, namespace, component) group_right () pave:may_fail"}
+        - {record: "pave:speed:6h", expr: "pave:bad_calls:6h / pave:calls:6h / on (cluster, namespace, component) group_right () pave:may_fail"}
+        # The seconds in which 95 of 100 calls were answered.
+        - {record: "pave:took:5m", expr: 'histogram_quantile(0.95, sum by (cluster, namespace, component, le) (label_replace(increase(hubble_http_request_duration_seconds_bucket{counted="once"}[5m]), "namespace", "$1", "destination_namespace", "(.+)")))'}
+        - {record: "pave:took:30m", expr: 'histogram_quantile(0.95, sum by (cluster, namespace, component, le) (label_replace(increase(hubble_http_request_duration_seconds_bucket{counted="once"}[30m]), "namespace", "$1", "destination_namespace", "(.+)")))'}
+
+    # Messages. How long the oldest one waits at least, in steps: one minute, five, fifteen, an hour, six hours.
+    - name: messages
+      interval: 30s
+      rules:
+        - record: pave:message_waits
+          expr: |
+            max by (cluster, namespace, component) (label_join((
+              (jetstream_consumer_ack_floor_stream_seq < on (cluster, namespace, stream_name) group_left () jetstream_stream_last_seq offset 6h) * 0 + 21600
+              or (jetstream_consumer_ack_floor_stream_seq < on (cluster, namespace, stream_name) group_left () jetstream_stream_last_seq offset 1h) * 0 + 3600
+              or (jetstream_consumer_ack_floor_stream_seq < on (cluster, namespace, stream_name) group_left () jetstream_stream_last_seq offset 15m) * 0 + 900
+              or (jetstream_consumer_ack_floor_stream_seq < on (cluster, namespace, stream_name) group_left () jetstream_stream_last_seq offset 5m) * 0 + 300
+              or (jetstream_consumer_ack_floor_stream_seq < on (cluster, namespace, stream_name) group_left () jetstream_stream_last_seq offset 1m) * 0 + 60
+            ) and jetstream_consumer_num_pending + jetstream_consumer_num_ack_pending > 0, "component", "-", "app", "consumer_name"))
+
+    - name: alarms-of-apps
+      interval: 30s
+      rules:
+        # 14.4 times faster than allowed: a month's share is gone in two days. 6 times: in five days.
+        # The short time beside the long one ends the alarm soon after the trouble.
+        - alert: CallsFail
+          expr: |
+            (pave:speed:1h > 14.4 and pave:speed:5m > 14.4 and on (cluster, namespace, component) pave:bad_calls:1h >= 10)
+            or (pave:speed:6h > 6 and pave:speed:30m > 6 and on (cluster, namespace, component) pave:bad_calls:6h >= 10)
+          labels: {alarm: calls-fail, environment: production}
+          annotations: {says: '{{ $labels.component }}: calls fail {{ $value | printf "%.0f" }} times faster than its goal allows.'}
+        - alert: CallsAreSlow
+          expr: |
+            pave:took:30m > on (cluster, namespace, component) group_right () pave:may_take{what="answer"}
+            and pave:took:5m > on (cluster, namespace, component) group_right () pave:may_take{what="answer"}
+            and on (cluster, namespace, component) pave:calls:30m >= 20
+          labels: {alarm: calls-are-slow, environment: production}
+          annotations: {says: '{{ $labels.component }}: 5 of 100 calls take longer than {{ $value | printf "%.1f" }} seconds.'}
+        # The old and the new version count together. Whoever wants no copy has none, and that is right.
+        - alert: NoCopyReady
+          expr: |
+            (sum by (cluster, namespace, component) (label_replace(kube_deployment_status_replicas_available{namespace=~"dp-.+"}, "component", "$1", "deployment", "(.+?)(?:-next)?")) == 0
+              and sum by (cluster, namespace, component) (label_replace(kube_deployment_spec_replicas{namespace=~"dp-.+"}, "component", "$1", "deployment", "(.+?)(?:-next)?")) > 0
+              or (label_replace(kube_statefulset_status_replicas_ready{namespace=~"dp-.+"}, "component", "$1", "statefulset", "(.+)") == 0
+                and on (cluster, namespace, statefulset) kube_statefulset_replicas > 0)
+            ) * on (cluster, namespace) group_left (app, tier) pave:app
+          for: 2m
+          labels: {alarm: no-copy-ready, environment: production}
+          annotations: {says: "{{ $labels.component }}: no copy is ready."}
+        - alert: MessageWaits
+          expr: pave:message_waits >= on (cluster, namespace, component) group_right () pave:may_take{what="message"}
+          labels: {alarm: message-waits, environment: production}
+          annotations: {says: "{{ $labels.component }}: the oldest message waits longer than {{ $value | humanizeDuration }}."}
+        # It never started, or it started and no good end came.
+        - alert: JobDidNotEnd
+          expr: |
+            (label_replace((time() - kube_cronjob_next_schedule_time{namespace=~"dp-.+"}) > 0, "component", "$1", "cronjob", "(.+)")
+              or label_replace((time() - kube_cronjob_status_last_schedule_time{namespace=~"dp-.+"})
+                unless (kube_cronjob_status_last_successful_time >= kube_cronjob_status_last_schedule_time), "component", "$1", "cronjob", "(.+)"))
+            >= on (cluster, namespace, component) group_right () pave:may_take{what="run"}
+          labels: {alarm: job-did-not-end, environment: production}
+          annotations: {says: "{{ $labels.component }}: no good end {{ $value | humanizeDuration }} after its time."}
+
+    - name: alarms-of-the-platform
+      interval: 30s
+      rules:
+        - alert: PartNotReady
+          expr: |
+            label_join(kube_deployment_status_replicas_available{namespace!~"dp-.+"} == 0 and on (cluster, namespace, deployment) kube_deployment_spec_replicas > 0, "part", "/", "namespace", "deployment")
+            or label_join(kube_statefulset_status_replicas_ready{namespace!~"dp-.+"} == 0 and on (cluster, namespace, statefulset) kube_statefulset_replicas > 0, "part", "/", "namespace", "statefulset")
+          for: 5m
+          labels: {alarm: no-copy-ready, cluster: '{{ or $labels.cluster "platform" }}', tier: '{{ if eq $labels.cluster "production" }}critical{{ else }}standard{{ end }}'}
+          annotations: {says: "{{ $labels.part }}: no copy is ready."}
+        # Whoever counts is itself silent, so some of the alarms above are blind.
+        - alert: FiguresAreMissing
+          expr: label_replace(max by (cluster, job) (max_over_time(up[10m])) == 0, "part", "figures of $1", "job", "(.+)")
+          labels: {alarm: no-figures, cluster: '{{ or $labels.cluster "platform" }}', tier: '{{ if eq $labels.cluster "production" }}critical{{ else }}standard{{ end }}'}
+          annotations: {says: "No {{ $labels.part }} for ten minutes."}
+        # This one rings all the time, once for each cluster. When it is missing, the figures of that cluster stopped or this whole file does nothing: that is the alarm.
+        - alert: FiguresArrive
+          expr: count by (cluster) (label_replace(count_over_time(up[5m]), "cluster", "platform", "cluster", ""))
+          labels: {alarm: figures-arrive}
+          annotations: {says: "Figures of {{ $labels.cluster }} arrive."}

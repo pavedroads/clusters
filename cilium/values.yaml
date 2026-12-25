@@ -21,6 +21,9 @@ bpf:
 operator:
   replicas: 1
   resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 256Mi}}
+# After a start of the machine thirty programs ask for their place in the network at once. Cilium lets in one every two seconds, and slows down further. Then half of them wait for a quarter of an hour.
+apiRateLimit: "endpoint-create=rate-limit:10/s,rate-burst:40,parallel-requests:8,auto-adjust:false"
+rollOutCiliumPods: true          # a changed setting counts at once
 resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 768Mi}}
 envoy:
   enabled: true
@@ -39,3 +42,7 @@ hubble:
     serviceMonitor:
       enabled: false             # the step "collect" turns this on, when the kinds of the Prometheus operator exist
       interval: 15s              # whoever shares out calls looks at them 45 seconds after each step
+      metricRelabelings:         # two labels more, for the alarms: which component was called, and which of two reports counts
+        - {sourceLabels: [destination_pod], regex: "(.+?)(?:-next)?-[a-z0-9]+-[a-z0-9]{5}", targetLabel: component, replacement: "$1"}
+        # Between two apps both sides report a call. The caller's side counts, because a program that hangs reports nothing itself. From outside only the called side reports.
+        - {sourceLabels: [reporter, source_namespace], regex: "client;.*|server;openriti-data-plane", targetLabel: counted, replacement: once}

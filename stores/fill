@@ -1,22 +1,31 @@
 #!/usr/bin/env bash
-# Brings every image of a list into our own store, as its maker signed it, for linux/amd64 only. What is there already is not fetched again.
+# Brings every image of a list into our store of what others built, as its maker signed it, for linux/amd64 only. What is there already is not fetched again.
 #   stores/fill [LIST]      a list has lines like: docker.io/library/nats:2.15.4-alpine sha256:...
+# The store itself only gives. While this runs, a second one stands before the same folder and takes, on this machine only.
 cd "$(dirname "$0")/.." || exit; . ./lib.sh
 list=${1:-stores/images.list}
-export FROM TMP DOCKER_CONFIG=$TMP
-crane auth login "$FROM" -u filler --password-stdin < "$CLUSTERS_SECRETS/store/filler.password" 2>/dev/null
-( umask 077; printf 'user = "filler:%s"\n' "$(cat "$CLUSTERS_SECRETS/store/filler.password")" > "$TMP/filler" )
+export FROM TMP TO=127.0.0.1:5001
 
-one() { # NAME:TAG DIGEST
+missing() { # NAME:TAG DIGEST
+  [ "$(crane digest --insecure "$FROM/$1" 2>/dev/null)" = "$2" ] || echo "$1 $2"
+}
+one() {
   local name=${1%:*} tag=${1##*:} kind file; file=$(mktemp -p "$TMP")
-  [ "$(crane digest --insecure "$FROM/$name:$tag" 2>/dev/null)" != "$2" ] || return 0
   crane manifest "$name@$2" > "$file"
   echo "$2  $file" | sed 's/^sha256://' | sha256sum -c --quiet || { echo "$1: the maker's registry sent something else"; return 1; }
-  crane copy --insecure --platform linux/amd64 "$name@$2" "$FROM/$name:$tag" 2>/dev/null
+  crane copy --insecure --platform linux/amd64 "$name@$2" "$TO/$name:$tag" 2>/dev/null
   # The list of all machines comes too, although only ours is behind it: whoever asks by the maker's digest finds the image.
   kind=$(jq -r .mediaType "$file")
-  case $kind in *index*|*list*) curl -fsS -K "$TMP/filler" -X PUT -H "Content-Type: $kind" --data-binary "@$file" -o /dev/null "http://$FROM/v2/$name/manifests/$tag" ;; esac
+  case $kind in *index*|*list*) curl -fsS -X PUT -H "Content-Type: $kind" --data-binary "@$file" -o /dev/null "http://$TO/v2/$name/manifests/$tag" ;; esac
   echo "$1 is in our store"
 }
-export -f one
-grep -v '^#' "$list" | xargs -P 6 -L 1 bash -c 'set -euo pipefail; one "$0" "$1" || { echo "$0 could not be brought"; exit 1; }'
+export -f missing one
+grep -v '^#' "$list" | xargs -P 6 -L 1 bash -c 'missing "$0" "$1"' > "$TMP/missing"
+if [ ! -s "$TMP/missing" ]; then echo "our store has every image of $list"; exit; fi
+
+trap 'docker rm -f images-writer >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
+docker rm -f images-writer >/dev/null 2>&1 || true
+docker run -d --name images-writer --label app=pavedroads --user "$(id -u):$(id -g)" --memory 256m --security-opt no-new-privileges --cap-drop ALL -p 127.0.0.1:5001:5001 \
+  -v "$STORE:/data" -v "$PWD/stores/images-writer.json:/writer.json:ro" "$STORE_IMAGE" serve /writer.json >/dev/null
+curl -fsS --retry 20 --retry-all-errors --retry-delay 1 -o /dev/null "http://$TO/v2/"
+xargs -P 6 -L 1 bash -c 'set -euo pipefail; one "$0" "$1" || { echo "$0 could not be brought"; exit 1; }' < "$TMP/missing"

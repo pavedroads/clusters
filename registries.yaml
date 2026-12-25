@@ -9,6 +9,9 @@ mirrors:
   cr.kgateway.dev: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "cr.kgateway.dev/$1"}}
   cr.fluentbit.io: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "cr.fluentbit.io/$1"}}
   reg.kyverno.io: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "reg.kyverno.io/$1"}}
+  gcr.io: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "gcr.io/$1"}}
+  store.pavedroads.internal: {endpoint: ["https://store.pavedroads.internal"]}      # our own images, each with its proofs
+  "*": {endpoint: ["http://images:5000"]}                                           # every other name: our store does not know it, so nobody asks the internet
 configs:
-  store.pavedroads.internal:                 # our own images, each with its proofs
+  store.pavedroads.internal:
     tls: {ca_file: /etc/pavedroads/ca.crt}

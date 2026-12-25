@@ -53,14 +53,14 @@ services:
     depends_on: {clusters-walls: {condition: service_healthy, restart: true}}
     environment:
       NAME: clusters
-      MEMORY: "20480"
+      MEMORY: "22528"
       CPUS: "12"
       DISK: 200G
       IMAGE: "${CLUSTERS_GUEST:?use the script machine}.qcow2"
       FORWARD: "unix:/run/vm/ssh-:22 tcp:0.0.0.0:2222-:22 tcp:0.0.0.0:7080-:7080"
       OFF_AFTER: "115"
-    mem_limit: 21504m
-    memswap_limit: 21504m
+    mem_limit: 23552m
+    memswap_limit: 23552m
     tmpfs: ["/run/vm:size=8m,mode=0700,uid=10001,gid=10001"]
     volumes: ["clusters-disk:/disk", "./config:/config:ro", "${IMAGES:?use the script machine}:/images:ro"]
 

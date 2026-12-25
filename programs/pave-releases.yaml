@@ -56,7 +56,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: releases
-          image: ghcr.io/pavedroads/pave:0.0.2@sha256:b84f8b14efeb2315b862f1cce88f727471eeb7a3e28b5a3928c960e3300f014d
+          image: ghcr.io/pavedroads/pave:0.0.4@sha256:2829d5175e168b6c2a5a54d8f493b8c504fbb8673f7f7bbe04b7fb9465488ca7
           args: [releases]
           env:
             - {name: PROMETHEUS_URL, value: "http://openriti-observability-prometheus.openriti-observability-plane.svc:9091"}

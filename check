@@ -67,8 +67,8 @@ has "staging is refused by the store of development" "$(k nonprod -n check-stagi
 
 echo "== signals"
 for c in "${CLUSTERS[@]}"; do
-  n=$(lines_api GET "/container-logs-*/_count" "{\"query\":{\"match_phrase\":{\"openriti_cluster_instance\":\"$c\"}}}" | jq '.count // 0' || echo 0)
-  if [ "${n:-0}" -gt 0 ]; then ok "$c: $n lines have arrived"; else no "$c: no line has arrived"; fi
+  n=$(lines_api GET "/container-logs-*/_count" "$(jq -nc --arg c "$c" '{query: {bool: {filter: [{match_phrase: {openriti_cluster_instance: $c}}, {range: {"@timestamp": {gte: "now-10m"}}}]}}}')" | jq '.count // 0' || echo 0)
+  if [ "${n:-0}" -gt 0 ]; then ok "$c: $n lines arrived in the last ten minutes"; else no "$c: no line arrived in the last ten minutes"; fi
 done
 figures=$(k platform -n "$SIGNALS" exec statefulset/prometheus-openriti-observability -c prometheus -- promtool query instant http://localhost:9090 'count by (cluster) (up)' 2>&1 || true)
 for c in "${PLANES[@]}"; do has "$c: its figures arrive" "$figures" "cluster=\"$c\""; done

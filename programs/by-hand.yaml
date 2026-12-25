@@ -1,0 +1,198 @@
+# clusters: production
+# The emergency key: one touch puts an app in production back, or stops it, while Pave, GitHub, the sign-in or the platform cluster is down.
+# http://by-hand.production.pavedroads.localhost:7080. The way there needs only the door and this cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: by-hand
+  labels: {pod-security.kubernetes.io/enforce: restricted}
+---
+# Who has such a key: the public halves, one line for each person on the rota. The page makes the line.
+# A new line needs two people, one of them from Security. Whoever leaves loses the line with the same request.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: keys, namespace: by-hand}
+data:
+  keys.json: |
+    {}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: by-hand, namespace: by-hand}
+---
+# No secret, no new thing, no other image: it moves calls and copies between versions that the cell holds already.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: by-hand}
+rules:
+  - {apiGroups: [""], resources: [namespaces], verbs: [list, patch]}
+  - {apiGroups: [apps], resources: [deployments], verbs: [list]}
+  - {apiGroups: [apps], resources: [deployments/scale], verbs: [patch]}
+  - {apiGroups: [batch], resources: [cronjobs, jobs], verbs: [list, patch]}
+  - {apiGroups: [gateway.networking.k8s.io], resources: [httproutes], verbs: [list, patch]}
+  - {apiGroups: [cilium.io], resources: [ciliumenvoyconfigs], verbs: [list, patch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: by-hand}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: by-hand}
+subjects:
+  - {kind: ServiceAccount, name: by-hand, namespace: by-hand}
+---
+# A role can't say "only the cells of apps". So this does. On the cell itself it may change its own mark, and nothing else.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: by-hand-only-cells}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - {apiGroups: ["*"], apiVersions: ["*"], operations: [CREATE, UPDATE, DELETE], resources: ["*/*"]}
+  matchConditions:
+    - name: the-emergency-key
+      expression: request.userInfo.username == "system:serviceaccount:by-hand:by-hand"
+  variables:
+    - name: cell
+      expression: "request.resource.resource == 'namespaces' ? oldObject : namespaceObject"
+    - name: mine
+      expression: "['pavedroads.dev/by-hand', 'pavedroads.dev/by-hand-said']"
+  validations:
+    - expression: >-
+        variables.cell != null && has(variables.cell.metadata.labels) && 'pavedroads.dev/app' in variables.cell.metadata.labels
+        && 'openriti.dev/environment' in variables.cell.metadata.labels && variables.cell.metadata.labels['openriti.dev/environment'] == 'production'
+      message: The emergency key works on apps in production, and on nothing else.
+    - expression: >-
+        request.resource.resource != 'namespaces' || (
+        object.metadata.labels.all(k, k in variables.mine || (k in oldObject.metadata.labels && object.metadata.labels[k] == oldObject.metadata.labels[k]))
+        && oldObject.metadata.labels.all(k, k in variables.mine || k in object.metadata.labels)
+        && object.metadata.?annotations.orValue({}).all(k, k in variables.mine || (k in oldObject.metadata.?annotations.orValue({}) && object.metadata.annotations[k] == oldObject.metadata.annotations[k]))
+        && oldObject.metadata.?annotations.orValue({}).all(k, k in variables.mine || k in object.metadata.?annotations.orValue({})))
+      message: The emergency key may change its own mark on a cell, and nothing else there.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: by-hand-only-cells}
+spec: {policyName: by-hand-only-cells, validationActions: [Deny]}
+---
+# While a cell has the mark, the link of OpenRiti changes nothing in it. Reading goes on. Taking the mark off the cell is allowed.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: left-alone}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - {key: pavedroads.dev/by-hand, operator: Exists}
+    resourceRules:
+      - {apiGroups: ["*"], apiVersions: ["*"], operations: [CREATE, UPDATE, DELETE], resources: ["*/*"]}
+  matchConditions:
+    - name: the-link
+      expression: request.userInfo.username == "system:serviceaccount:openriti-data-plane:cluster-agent-dataplane"
+  validations:
+    - expression: "false"
+      message: Somebody went back by hand in this cell. It stays as it is until the mark is gone.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: left-alone}
+spec: {policyName: left-alone, validationActions: [Deny]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: by-hand
+  namespace: by-hand
+  labels: {app.kubernetes.io/name: by-hand}
+spec:
+  # One copy: it remembers for two minutes which touch it asked for. When its node dies, it starts on the other one after 20 seconds.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: by-hand}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: by-hand}
+    spec:
+      serviceAccountName: by-hand
+      enableServiceLinks: false
+      dnsConfig: {options: [{name: ndots, value: "1"}]}       # a name is asked for once, as it stands
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      tolerations:
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 20}
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 20}
+      containers:
+        - name: by-hand
+          image: ghcr.io/pavedroads/by-hand:0.0.2@sha256:f476540cd72e9b04a7623757ac1584f889563067aa82d5c763558c51b2d75993
+          env:
+            - {name: ADDRESS, value: "http://by-hand.production.pavedroads.localhost:7080"}
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 10m, memory: 48Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: keys, mountPath: /etc/by-hand, readOnly: true}
+      volumes:
+        - name: keys
+          configMap: {name: keys}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: by-hand, namespace: by-hand}
+spec:
+  selector: {app.kubernetes.io/name: by-hand}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: by-hand, namespace: by-hand}
+spec:
+  parentRefs: [{name: gateway-default, namespace: openriti-data-plane, sectionName: http}]
+  hostnames: [by-hand.production.pavedroads.localhost]
+  rules:
+    - backendRefs: [{name: by-hand, port: 8080}]
+---
+# In come people through the entrance of this cluster. Out it reaches Kubernetes, and GitHub's plain files:
+# there it reads whether Git says the same as the cell, so that the delivery may go on.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: by-hand, namespace: by-hand}
+spec:
+  endpointSelector:
+    matchLabels: {app.kubernetes.io/name: by-hand}
+  ingress:
+    - fromEndpoints:
+        - matchLabels: {"k8s:io.kubernetes.pod.namespace": openriti-data-plane}
+      toPorts:
+        - ports: [{port: "8080", protocol: TCP}]
+    - fromEntities: [host]
+      toPorts:
+        - ports: [{port: "8080", protocol: TCP}]
+  egress:
+    - toEntities: [kube-apiserver]
+    - toEndpoints:
+        - matchLabels: {"k8s:io.kubernetes.pod.namespace": kube-system, "k8s:k8s-app": kube-dns}
+      toPorts:
+        - ports: [{port: "53", protocol: UDP}, {port: "53", protocol: TCP}]
+          rules:
+            dns: [{matchName: raw.githubusercontent.com}]
+    - toFQDNs: [{matchName: raw.githubusercontent.com}]
+      toPorts:
+        - ports: [{port: "443", protocol: TCP}]

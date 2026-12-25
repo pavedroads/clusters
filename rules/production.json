@@ -9,7 +9,7 @@
   "start": ["kube-system", "kyverno", "cert-manager", "external-secrets", "openbao", "cnpg-system", "data", "flux-system", "openriti-data-plane", "openriti-observability-plane", "check"],
   "platform": ["outward", "by-hand"],
   "look": "store.pavedroads.internal/pavedroads/look@sha256:0000000000000000000000000000000000000000000000000000000000000000",
-  "mounts": ["/config", "/secrets", "/data", "/tmp"],
+  "mounts": ["/config", "/secrets", "/data", "/tmp", "/run/passes"],
   "starts": [
     "postgres-18 /controller/manager instance",
     "cnpg /manager bootstrap /controller/manager",

@@ -1,0 +1,143 @@
+# clusters: nonprod
+# The letterboxes of development and staging: each fetches sealed secrets from Pave, opens them, and puts them on its own shelf.
+# Their service accounts and rights come with the store of secrets (openbao/), their keys from letterbox/up.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: letterbox-development
+  namespace: openbao
+  labels: {app.kubernetes.io/name: letterbox}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: letterbox, pavedroads.dev/letters: development}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: letterbox, pavedroads.dev/letters: development}
+    spec:
+      serviceAccountName: write-development       # may write the shelf development, and read none
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      dnsConfig: {options: [{name: ndots, value: "1"}]}       # a name is asked for once, as it stands
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: letterbox
+          image: ghcr.io/pavedroads/letterbox:0.0.3@sha256:69bc1570f7c0752c3fac275d28b2937f4ab35607e2d59bde58875289d01b241b
+          env:
+            - {name: ENVIRONMENT, value: development}
+            - {name: KEY_FILE, value: /etc/letterbox/key}
+          resources:
+            requests: {cpu: 10m, memory: 48Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: passes, mountPath: /var/run/secrets/letterbox, readOnly: true}
+            - {name: key, mountPath: /etc/letterbox, readOnly: true}
+      volumes:
+        # Two short passes, each good for one address: Pave, and the store of secrets in this cluster.
+        - name: passes
+          projected:
+            sources:
+              - serviceAccountToken: {path: pave, audience: "http://api.pavedroads.localhost:7080", expirationSeconds: 600}
+              - serviceAccountToken: {path: shelves, expirationSeconds: 600}
+        # The key that opens the letters. letterbox/up makes it.
+        - name: key
+          secret: {secretName: letterbox-development, defaultMode: 0440}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: letterbox-staging
+  namespace: openbao
+  labels: {app.kubernetes.io/name: letterbox}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: letterbox, pavedroads.dev/letters: staging}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: letterbox, pavedroads.dev/letters: staging}
+    spec:
+      serviceAccountName: write-staging       # may write the shelf staging, and read none
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      dnsConfig: {options: [{name: ndots, value: "1"}]}       # a name is asked for once, as it stands
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: letterbox
+          image: ghcr.io/pavedroads/letterbox:0.0.3@sha256:69bc1570f7c0752c3fac275d28b2937f4ab35607e2d59bde58875289d01b241b
+          env:
+            - {name: ENVIRONMENT, value: staging}
+            - {name: KEY_FILE, value: /etc/letterbox/key}
+          resources:
+            requests: {cpu: 10m, memory: 48Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: passes, mountPath: /var/run/secrets/letterbox, readOnly: true}
+            - {name: key, mountPath: /etc/letterbox, readOnly: true}
+      volumes:
+        # Two short passes, each good for one address: Pave, and the store of secrets in this cluster.
+        - name: passes
+          projected:
+            sources:
+              - serviceAccountToken: {path: pave, audience: "http://api.pavedroads.localhost:7080", expirationSeconds: 600}
+              - serviceAccountToken: {path: shelves, expirationSeconds: 600}
+        # The key that opens the letters. letterbox/up makes it.
+        - name: key
+          secret: {secretName: letterbox-staging, defaultMode: 0440}
+---
+# The store of secrets lets the letterbox in beside External Secrets.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: openbao-from-letterbox, namespace: openbao}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: openbao}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: letterbox}
+      ports: [{port: 8200, protocol: TCP}]
+---
+# Nobody reaches the letterbox. It reaches the store of secrets, and Pave through the door.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: letterbox, namespace: openbao}
+spec:
+  endpointSelector:
+    matchLabels: {app.kubernetes.io/name: letterbox}
+  ingress: [{}]
+  egress:
+    - toEndpoints:
+        - matchLabels: {app.kubernetes.io/name: openbao}
+      toPorts:
+        - ports: [{port: "8200", protocol: TCP}]
+    - toEndpoints:
+        - matchLabels: {"k8s:io.kubernetes.pod.namespace": kube-system, "k8s:k8s-app": kube-dns}
+      toPorts:
+        - ports: [{port: "53", protocol: UDP}, {port: "53", protocol: TCP}]
+          rules:
+            dns: [{matchName: api.pavedroads.localhost}, {matchName: openbao.openbao.svc.cluster.local}]
+    - toCIDR: [198.18.0.0/16]
+      toPorts:
+        - ports: [{port: "7080", protocol: TCP}]
