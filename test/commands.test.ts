@@ -47,6 +47,25 @@ test('the last check refuses only after a look at everything that runs', () => {
   assert.equal(readFileSync(join(folder, 'applied'), 'utf8'), 'validationActions: [Warn]\n'.repeat(3), 'the rules warn, and none refuses')
 })
 
+test('"rules/up on nonprod" switches on one cluster, after a look at it, and leaves the other two alone', () => {
+  play('docker', 'for a; do case $a in *:/out) out=${a%:/out} ;; esac; done; for c in platform nonprod production; do case "$*" in *"/rules/$c.json"*) mkdir -p "$out/$c"; echo "validationActions: [Deny]" > "$out/$c/a.yaml" ;; esac; done')
+  play('curl', 'exit 1'); play('helm', 'echo "[]"')
+  const kubectl = (says: string): void => play('kubectl', `for last; do :; done; case "$*" in *" apply "*) cat "$last"/*.yaml >> "${folder}/applied" ;; *"get pods"*) echo '{"items":[{"metadata":{"name":"keycloak","namespace":"sign-in"},"spec":{}}]}' ;; *"dry-run=server"*) cat > /dev/null; ${says} ;; esac`)
+  kubectl('echo "Warning: SEC-01: this image is not on the list" >&2')
+  const no = bash('rules/up on nonprod')
+  assert.equal(no.status, 1, no.said)
+  assert.equal(readFileSync(join(folder, 'applied'), 'utf8'), 'validationActions: [Warn]\n', 'something would not start again, so it only warns')
+  rmSync(join(folder, 'applied')); kubectl(':')
+  const yes = bash('rules/up on nonprod')
+  assert.equal(yes.status, 0, yes.said)
+  assert.match(yes.said, /nonprod refuses from now on/)
+  assert.equal(readFileSync(join(folder, 'applied'), 'utf8'), 'validationActions: [Warn]\nvalidationActions: [Deny]\n')
+  assert.doesNotMatch(calls(), /kubectl .*k3d-(platform|production)/)
+  assert.notEqual(bash('rules/up on').status, 0, 'without a name nothing happens')
+  assert.notEqual(bash('rules/up on everywhere').status, 0)
+  assert.equal(readFileSync(join(folder, 'applied'), 'utf8').split('\n').length, 3)
+})
+
 test('"./down" keeps the data, says what is lost, and takes the data only for a word', () => {
   for (const name of ['docker', 'k3d', 'systemctl']) play(name)
   play('sudo', 'case "$1" in rm) shift; for a; do case "$a" in /etc/*|-*) ;; *) rm -rf "$a" ;; esac; done ;; esac')
