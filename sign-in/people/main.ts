@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { createLocalJWKSet, jwtVerify } from 'jose'
 import { parse } from 'yaml'
-import { account, Keycloak } from './keycloak.ts'
+import { account, Keycloak, reach } from './keycloak.ts'
 import { headOf, untar, whatOrgSays } from './org.ts'
 import { bringInStep } from './step.ts'
 
@@ -16,7 +16,7 @@ const state = { commit: '', looked: 0, compared: 0, problems: [] as string[] }
 const say = (level: string, text: string) => console.log(JSON.stringify({ at: new Date().toISOString(), level, text }))
 
 async function get(url: string) {
-  const answer = await fetch(url, { headers: { 'user-agent': 'git/2.52' }, signal: AbortSignal.timeout(15_000) })
+  const answer = await reach(url, { headers: { 'user-agent': 'git/2.52' }, signal: AbortSignal.timeout(15_000) })
   if (!answer.ok) throw new Error(`${new URL(url).host} answered ${answer.status}`)
   return new Uint8Array(await answer.arrayBuffer())
 }
@@ -95,7 +95,10 @@ createServer(async (request, response) => {
   } catch (error) { say('error', String(error)); end(403, { error: 'refused' }) }
 }).listen(Number(env('PORT', '8080')))
 
+let trouble = ''
 for (;;) {
-  await oneAtATime(look).catch(error => say('error', String(error)))
-  await new Promise(done => setTimeout(done, 30_000))
+  const now = await oneAtATime(look).then(() => '', error => (error as Error).message)
+  if (now !== trouble) say(now ? 'error' : 'info', now || 'it works again')          // once, not every half minute
+  trouble = now
+  await new Promise(done => setTimeout(done, Number(env('EVERY_MS', '30000'))))
 }
