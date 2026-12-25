@@ -157,6 +157,12 @@ test('an app that knocks on many closed doors calls its team and Security, also 
   play('the old and the new version together', [space(payouts), refused(payouts, 'api', '0x20 0+4x100'), refused(payouts, 'api-next', '0x20 0+4x100')], both('15m', payouts, 'api'))
 })
 
+test('the store of files of payouts may ask for names in vain, but a closed door that it knocks on calls somebody', { skip }, () => {
+  const payouts = cell('payouts', 'critical')
+  play('names that the store of files asks for', [space(payouts), refused(payouts, 'files', '0+7x200', 'DROP_REASON_UNKNOWN')], both('30m', payouts))
+  play('doors that the store of files knocks on', [space(payouts), refused(payouts, 'files', '0x20 0+8x100')], both('15m', payouts, 'files'))
+})
+
 test('one refused call calls nobody, however often it is tried again. Nor does a lost packet, an app in staging, or a figure that was away for a while', { skip }, () => {
   const payouts = cell('payouts', 'critical'), staging = cell('payouts', 'critical', 'staging')
   play('one refused call', [space(payouts), refused(payouts, 'api', '_x20 10 12 12 14x200')], [...both('10m30s', payouts), ...both('13m', payouts)])

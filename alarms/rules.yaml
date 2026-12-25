@@ -143,10 +143,12 @@ spec:
               unless last_over_time(hubble_drop_total{reason=~"POLICY_DENIED|DROP_REASON_UNKNOWN", source_workload!=""}[1d] offset 5m))
             or increase(hubble_drop_total{reason=~"POLICY_DENIED|DROP_REASON_UNKNOWN", source_workload!=""}[5m])
         # By the component that asked. Cilium writes a refused call down twice, as a verdict and as a lost packet, and a refused lookup once. A call that gets no answer is tried again, and each try counts.
+        # Lookups of payouts-files don't count, only its calls: the store of files asks for each name with three endings first, and our closed names refuse all three.
+        # That ends with version 1.1.1 of the type "files". When payouts runs it, this line and the name below go.
         - record: pave:blocked_calls:5m
           expr: |
             sum by (cluster, namespace, component) (label_replace(label_replace(
-              pave:refused:5m{reason="POLICY_DENIED"} / 2 or pave:refused:5m{reason="DROP_REASON_UNKNOWN"},
+              pave:refused:5m{reason="POLICY_DENIED"} / 2 or pave:refused:5m{reason="DROP_REASON_UNKNOWN", source_workload!="payouts-files"},
               "namespace", "$1", "source_namespace", "(.+)"), "component", "$1", "source_workload", "(.+?)(?:-next)?"))
         - alert: ManyBlockedCalls
           expr: (pave:blocked_calls:5m >= 30) * on (cluster, namespace) group_left (app, tier) pave:app
