@@ -4,7 +4,7 @@ backstage:
   image:
     # From our signed store. The word before the @ is the commit of `pave` that it was made from. Only the digest counts.
     repository: store.pavedroads.internal/pavedroads/portal
-    tag: 54f7c97@sha256:271408e626b0cbf1440fbd58cea372ea8a39fc9a88b826d21e5eb5e34cd5cf56
+    tag: 629b139@sha256:ef9888c3dbf1c45b5bd279c16e344c605f435f5c3fa61e7de65d06d64b12c8c9
   podSecurityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
   containerSecurityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
   extraEnv:                                       # takes the place of the whole list in openriti/values-control-plane.yaml
