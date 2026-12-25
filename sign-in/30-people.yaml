@@ -34,7 +34,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: people
-          image: ghcr.io/pavedroads/people:0.1.1
+          image: ghcr.io/pavedroads/people:0.1.2
           env:
             - {name: ORG, value: pavedroads/org}
             - {name: REALM, value: "http://keycloak.sign-in.svc.cluster.local:8080/realms/pavedroads"}

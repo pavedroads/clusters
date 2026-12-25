@@ -304,6 +304,9 @@ test('the whole program: reads org, brings the sign-in in step, and carries out 
   assert.equal(await send(order({}, 'call+jwt')), 403)
   assert.equal(await send(order({ order: 'admin' })), 400)
   assert.match(said, /owen-price was put out by amara-mensah/)
+  const { publicKey: another } = generateKeyPairSync('ed25519')
+  writeFileSync(join(folder, 'keys.json'), JSON.stringify({ keys: [{ ...another.export({ format: 'jwk' }), kid: 'calls', alg: 'EdDSA' }] }))
+  assert.equal(await send(order({ order: 'in' })), 403, 'the approval machine has a new key, and the old one counts no more')
   const proved = async (n: string) => (await (await fetch(`http://127.0.0.1:${port}/v1/proved/${n}`)).json() as any).proved
   assert.deepEqual([await proved('815'), await proved('816'), await proved('4711')], [true, false, false], 'who tried to come in without a line has proved their number')
 })

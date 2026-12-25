@@ -144,14 +144,21 @@ test('while something is down the letter waits, and is opened once', async t => 
   assert.equal(told.size, 0)
 })
 
-test('the whole program', async t => {
-  const l = letter('R-6', 'production'), w = await world(t, [{ ...l, permit: permit(l) }]), folder = mkdtempSync(join(tmpdir(), 'letterbox-'))
+test('the whole program: a new key for permits counts without a restart', async t => {
+  const l = letter('R-6', 'production'), letters = [{ ...l, permit: permit(l) }], w = await world(t, letters), folder = mkdtempSync(join(tmpdir(), 'letterbox-'))
   for (const [name, text] of [['pave', 'pass for pave\n'], ['shelves', 'pass for shelves\n'], ['key', box.own], ['permit.pub', pem(approval.publicKey, 'spki')]]) writeFileSync(join(folder, name), text)
-  const child = spawn(process.execPath, ['main.ts'], { cwd: join(import.meta.dirname, '..'), stdio: ['ignore', 'pipe', 'inherit'], env: { ENVIRONMENT: 'production', PAVE: w.url, SHELVES: w.url, PASSES: folder, KEY_FILE: join(folder, 'key'), PERMIT_KEY_FILE: join(folder, 'permit.pub') } })
+  const child = spawn(process.execPath, ['main.ts'], { cwd: join(import.meta.dirname, '..'), stdio: ['ignore', 'pipe', 'inherit'], env: { ENVIRONMENT: 'production', PAVE: w.url, SHELVES: w.url, PASSES: folder, KEY_FILE: join(folder, 'key'), PERMIT_KEY_FILE: join(folder, 'permit.pub'), EVERY_MS: '50' } })
   t.after(() => child.kill())
   let said = ''; child.stdout.on('data', d => { said += d })
   for (let i = 0; i < 100 && !w.answers['R-6']; i++) await new Promise(done => setTimeout(done, 50))
   assert.deepEqual(w.answers['R-6'], { done: true }, said)
   assert.match(said, /"level":"info","text":"R-6: CARD_PROCESSOR_KEY of refunds\/sender in production is on its shelf"/)
   assert.ok(!said.includes(VALUE))
+  // The approval machine has a new key now, and the old one says nothing any more.
+  writeFileSync(join(folder, 'permit.pub'), pem(generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey, 'spki'))
+  const next = letter('R-7', 'production')
+  await new Promise(done => setTimeout(done, 100))
+  letters.push({ ...next, permit: permit(next) })
+  for (let i = 0; i < 100 && !w.answers['R-7']; i++) await new Promise(done => setTimeout(done, 50))
+  assert.match(w.answers['R-7']?.refused, /The approval machine did not sign this yes/, said)
 })

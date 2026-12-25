@@ -71,8 +71,8 @@ if (word === 'files') {
 }
 
 // Pave only carries the order. It counts when pave-approval signed it.
+// Its public key is read for each order, so a new one counts without a restart.
 const signersFile = env('SIGNERS_FILE', '/etc/people/approval.jwks.json')
-const signers = existsSync(signersFile) ? createLocalJWKSet(JSON.parse(readFileSync(signersFile, 'utf8'))) : undefined
 const used = new Map<string, number>()
 createServer(async (request, response) => {
   const end = (code: number, body: unknown) => response.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body))
@@ -80,8 +80,9 @@ createServer(async (request, response) => {
   if (request.url === '/ready') return end(Date.now() - state.looked < 600_000 ? 200 : 503, state)
   const asked = /^\/v1\/proved\/([1-9][0-9]{0,18})$/.exec(request.url ?? '')
   if (request.method === 'GET' && asked) return keycloak.proved(asked[1]).then(proved => end(200, { proved }), error => { say('error', String(error)); end(503, {}) })
-  if (request.method !== 'POST' || request.url !== '/v1/orders' || !signers) return end(404, {})
+  if (request.method !== 'POST' || request.url !== '/v1/orders' || !existsSync(signersFile)) return end(404, {})
   try {
+    const signers = createLocalJWKSet(JSON.parse(readFileSync(signersFile, 'utf8')))
     let paper = ''
     for await (const part of request) if ((paper += part).length > 10_000) return end(413, {})
     const { payload } = await jwtVerify(paper, signers, { issuer: 'pave-approval', audience: 'people', typ: 'order+jwt', algorithms: ['EdDSA'], maxTokenAge: '5 minutes', requiredClaims: ['jti', 'exp'] })
