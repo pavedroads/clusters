@@ -1,3 +1,23 @@
+# Everybody comes back from `org` by themselves, but who was put out stands only here. So this one has copies too, the same as Pave's (programs/pave-db.yaml).
+# They lie outside this cluster. The account can add one, and neither change nor delete one.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata: {name: sign-in-db, namespace: sign-in}
+spec:
+  configuration:
+    destinationPath: s3://copies-platform/sign-in/
+    endpointURL: http://files.pavedroads.localhost:7080
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId: {name: sign-in-db-copies, key: id}
+      secretAccessKey: {name: sign-in-db-copies, key: secret}
+    wal: {compression: gzip}
+    data: {compression: gzip}
+  instanceSidecarConfiguration:
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 256Mi}
+---
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -21,6 +41,22 @@ spec:
     parameters:
       max_connections: "50"
       shared_buffers: 48MB
+      archive_timeout: 4min      # at most five minutes are lost: a file with changes leaves after this time at the latest
   managed:
     services:
       disabledDefaultServices: [ro, r]
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters: {barmanObjectName: sign-in-db}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata: {name: sign-in-db, namespace: sign-in}
+spec:
+  schedule: "0 30 0 * * *"      # six fields: the first one is for seconds
+  immediate: true
+  backupOwnerReference: self
+  cluster: {name: sign-in-db}
+  method: plugin
+  pluginConfiguration: {name: barman-cloud.cloudnative-pg.io}
