@@ -19,7 +19,7 @@ function proc(environment: object, tcp: string[] = []) {
 test('Yuki looks inside refunds: settings, but no secret', () => {
   const secrets = {
     CARD_PROCESSOR_KEY: 'short', DB_PASSWORD: 'x', AUTHORIZATION: 'Basic 1', LICENCE: 'sk_live_51HqLyjWDarjtT1zdp7dc', PARTNER: 'aZbYcXdWeVfUgThSiRjQ', ACCOUNT: '550e8400-e29b-41d4-a716-446655440000', VOUCHER: 'A1B2-C3D4-E5F6-A7B8',
-    CARD: '4111 1111 1111 1111', PAPER: '-----BEGIN CERTIFICATE-----', JSON: '{"password":"hunter2"}', SUPPORT: 'somebody@example.com', WEBHOOK_URL: 'https://hooks.example/services/T0AB12CD34/B0AB12CD34/XyZ123abc456',
+    CARD: '4111 1111 1111 1111', PAPER: '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----', JSON: '{"password":"hunter2"}', SUPPORT: 'somebody@example.com', WEBHOOK_URL: 'https://hooks.example/services/T0AB12CD34/B0AB12CD34/XyZ123abc456',
   }
   for (const [name, value] of Object.entries(secrets)) assert.ok(!shown(name, value).includes(value), `${name} shows its value`)
   assert.equal(shown('WEBHOOK_URL', secrets.WEBHOOK_URL), 'https://hooks.example/(hidden)')
