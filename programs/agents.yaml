@@ -56,7 +56,7 @@ template:
   metadata: {labels: {app.kubernetes.io/name: task}}
   spec:
     restartPolicy: Never                     # a task never starts again by itself
-    activeDeadlineSeconds: 2100              # 35 minutes. Its own limit is 30, and hands over what is there
+    activeDeadlineSeconds: 2100              # 35 minutes. Its own limit is 30, and hands over what is there. The check of the cards in agents allows no more than 30, because of this line
     terminationGracePeriodSeconds: 5
     automountServiceAccountToken: false      # no pass for Kubernetes
     enableServiceLinks: false
@@ -66,7 +66,7 @@ template:
     initContainers:
       # First it looks from inside whether this workspace is shut. One way is open? Then the task does not begin.
       - name: walls
-        image: store.pavedroads.internal/pavedroads/agents@sha256:514652b691be91bed8198a313ad399f622bcf9cf3696f1d7af3e891a18eb29e6
+        image: store.pavedroads.internal/pavedroads/agents@sha256:5e6ce3ae8622309fd2f32f7f2a248787005b670cef0100392c518e6d722b7af8
         args: [walls]
         env:
           - {name: PAVE_ADDRESS, valueFrom: {fieldRef: {fieldPath: "metadata.annotations['pavedroads.dev/pave']"}}}
@@ -79,7 +79,7 @@ template:
         securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
     containers:
       - name: task
-        image: store.pavedroads.internal/pavedroads/agents@sha256:514652b691be91bed8198a313ad399f622bcf9cf3696f1d7af3e891a18eb29e6
+        image: store.pavedroads.internal/pavedroads/agents@sha256:5e6ce3ae8622309fd2f32f7f2a248787005b670cef0100392c518e6d722b7af8
         args: [task]
         env:
           - {name: TASK, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
@@ -258,7 +258,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: door
-          image: store.pavedroads.internal/pavedroads/agents@sha256:514652b691be91bed8198a313ad399f622bcf9cf3696f1d7af3e891a18eb29e6
+          image: store.pavedroads.internal/pavedroads/agents@sha256:5e6ce3ae8622309fd2f32f7f2a248787005b670cef0100392c518e6d722b7af8
           args: [model-door]
           env:
             - {name: MODEL_ADDRESS, value: "http://127.0.0.1:8081"}      # the stand-in below
@@ -283,7 +283,7 @@ spec:
             - {name: count, mountPath: /count}
         # Plays the model. It goes on the day there is a key.
         - name: stand-in
-          image: store.pavedroads.internal/pavedroads/agents@sha256:514652b691be91bed8198a313ad399f622bcf9cf3696f1d7af3e891a18eb29e6
+          image: store.pavedroads.internal/pavedroads/agents@sha256:5e6ce3ae8622309fd2f32f7f2a248787005b670cef0100392c518e6d722b7af8
           args: [stand-in]
           env:
             - {name: PORT, value: "8081"}

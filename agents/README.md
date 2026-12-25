@@ -2,6 +2,8 @@
 
 An agent of ours gets no computer of its own. For each task it gets a workspace: one pod, made for this task, shut from all sides, and thrown away afterwards.
 
+No real model has worked here yet: there is no key for one. A stand-in with prepared answers plays it, beside the door to the model. All the rest is real. With it an agent went the whole way on 25 December 2026, from a red update to a pull request that two people read, and each limit of a task ended one.
+
 Every five seconds a small program here, the place, asks Pave which tasks are open. Nothing calls into it. For each open task it starts one pod with the name of the task, at most two at once. The others wait, and their time does not run.
 
 | File | What |
