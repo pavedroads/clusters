@@ -58,7 +58,7 @@ spec:
       expression: images.containers + images.initContainers
     - name: home
       expression: "'https://github.com/{{ORG}}/'"
-    # These six ran here before the repository of an app was called app-<type>-<app>, and their images from that time still start. Every other app has no image from before, so this list never grows.
+    # These six ran here before the repository of an app was called product-<type>-<app>, and their images from that time still start: they say app-api-payments, or payments. Every other app has no image from before, so this list never grows.
     # Behind each stands GitHub's number of its repository. It stays when the name changes, so no other repository can take the place of one of them, whatever it is called.
     - name: before
       expression: "{'ledger': '1510913516', 'merchant-app': '1510921023', 'payments': '1510925773', 'payouts': '1510923236', 'practice-letters': '1510902153', 'refunds': '1510921210'}"
@@ -80,16 +80,16 @@ spec:
         !variables.preview
         || variables.mine.all(i, verifyAttestationSignatures(i, attestations.record, [attestors.preview]) > 0)
       message: "SEC-01: no build record of ours for a pull request. Only the image of that pull request starts in its preview."
-    # The record says which repository it was, and for a preview which pull request. The app is what stands behind app-<type>- there: payments for app-api-payments, as `appOf` in `specs` says it too.
+    # The record says which repository it was, and for a preview which pull request. The app is what stands behind product-<type>- there: payments for product-api-payments, as `appOf` in `specs` says it too.
     # The name of the cell says who may run there: dp-<organisation>-<app>-<environment>-<8 characters>, cut and hashed the way OpenRiti does it.
     - expression: >-
         variables.mine.all(i, cel.bind(built, extractPayload(i, attestations.record).predicate.buildDefinition, cel.bind(w, built.externalParameters.workflow,
           w.repository.startsWith(variables.home)
           && w.ref.matches(variables.preview ? '^refs/pull/[0-9]+/merge$' : '^refs/heads/main$')
           && cel.bind(repository, w.repository.substring(variables.home.size()),
-            cel.bind(app, repository.matches('^app-({{TYPES}})-[a-z][a-z0-9]*(-[a-z0-9]+)*$') ? repository.split('-', 3)[2] : (repository in variables.before ? repository : ''),
-              app != '' && app.size() <= {{LONGEST}} && !app.matches('^(app|team)-') && !(app in {{NOT_APPS}})
-              && (!(app in variables.before) || variables.before[app] == built.internalParameters.github.repository_id)
+            cel.bind(app, repository.matches('^(product|app)-({{TYPES}})-[a-z][a-z0-9]*(-[a-z0-9]+)*$') ? repository.split('-', 3)[2] : repository,
+              app.size() <= {{LONGEST}} && !app.matches('^(team|product|app)-') && !(app in {{NOT_APPS}})
+              && (app in variables.before ? variables.before[app] == built.internalParameters.github.repository_id : repository.startsWith('product-'))
               && cel.bind(place, app + (variables.preview ? '-pr-' + w.ref.split('/')[2] : ''),
                 (variables.preview ? ['preview'] : variables.places).exists(e,
                   object.metadata.namespace == 'dp-{{ORG}}-' + (place.size() > 13 ? place.substring(0, 13) : place) + '-' + (e.size() > 12 ? e.substring(0, 12) : e)

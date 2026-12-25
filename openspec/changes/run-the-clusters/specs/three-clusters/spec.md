@@ -44,12 +44,12 @@ Every image that starts in a cluster SHALL come from our own store beside them, 
 
 #### Scenario: The repository gets another name
 
-- **WHEN** the repository of payments is called `app-api-payments` from now on
+- **WHEN** the repository of payments is called `product-api-payments` from now on
 - **THEN** its new images lie beside the old ones as `pavedroads/payments`, and no cell needs another address
 
 #### Scenario: Two repositories for one app
 
-- **WHEN** `org` names `app-api-loyalty` and `app-web-loyalty`
+- **WHEN** `org` names `product-api-loyalty` and `product-web-loyalty`
 - **THEN** our store brings nothing new for loyalty until one of them is left, and every other app goes on
 
 ### Requirement: A cluster is made again from Git

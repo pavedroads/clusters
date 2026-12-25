@@ -63,7 +63,7 @@ No computer for that? `npm ci && npm test` looks at every file here, with Node 2
 | `k3d/`, `base/`, `cilium/`, `gateway/`, `dns/`, `door/` | the clusters and their network |
 | `openriti/`, `link/`, `openbao/`, `data/` | the engine, its links to the clusters, secret values, databases |
 | `sign-in/` | the company sign-in, and who may do what in it |
-| `stores/` | our stores of images, and the program that brings our own images with their proofs. An app lies there under its one name: what GitHub has under `app-api-payments` lies here as `pavedroads/payments` |
+| `stores/` | our stores of images, and the program that brings our own images with their proofs. An app lies there under its one name: what GitHub has under `product-api-payments` lies here as `pavedroads/payments` |
 | `delivery/` | what Flux fetches from Git, and where an app can run |
 | `programs/` | our own programs, one file each, with exactly the rights it needs |
 | `alarms/` | when an alarm rings. `alarms/try` breaks one harmless thing, waits for its alarm, and mends it |
