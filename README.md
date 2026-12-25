@@ -34,7 +34,7 @@ What nobody can do with it yet:
 
 Something you want different on your computer goes into `~/pavedroads/settings`, see [settings.example](machine/settings.example). `machine/machine` without a word names all it can do.
 
-**Everything is down, and you sit at the computer of the demo?** The folder `machine/` lies there in `~/pavedroads/machine`. `cd ~/pavedroads/machine && ./machine` says what it can do, `./machine restart clusters` switches the three clusters off and on. Four minutes later everything runs again, and nobody has to touch it. Inside the machine, this repository lies in `/srv/clusters`.
+**Everything is down, and you sit at the computer of the demo?** The folder `machine/` lies there in `~/pavedroads/machine`. `cd ~/pavedroads/machine && ./machine` says what it can do, `./machine restart clusters` switches the three clusters off and on. Customers can pay again after three and a half minutes, everything runs after five, and nobody has to touch it. Inside the machine, this repository lies in `/srv/clusters`.
 
 **A database is lost?** Take a breath, the copies lie outside the clusters. In `/srv/clusters` type `copies/back`: it lists every database that has copies and says which one is lost. It changes nothing. The page for that day is [copies/README.md](copies/README.md).
 
