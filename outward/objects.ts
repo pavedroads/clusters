@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { partnerPort, read } from './partners.ts'
 
 export function objectsOf(folder: string): object {
-  const labels = { 'pavedroads.dev/from': 'guardrails' }, namespace = 'outward'
+  const labels = { 'pavedroads.dev/from': 'security-guardrails' }, namespace = 'outward'
   const names = [...read(folder, undefined, line => { throw new Error(line) }).keys()]       // here a broken file is an error: nothing goes in
   return {
     apiVersion: 'v1', kind: 'List', items: [

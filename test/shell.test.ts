@@ -34,7 +34,7 @@ describe('no shell in a running program', { skip }, () => {
     must(['create', '-f', '-'], render(text('rules/templates/vap-shell.yaml'), values, text('rules/trust/trusted_root.json'), text('rules/trust/permit.pub')))
     await until('the rule holds', () => NO.test(ask(['sh'])), 15)
   })
-  after(() => { spawnSync('docker', ['rm', '-f', box]) })
+  after(() => { spawnSync('docker', ['rm', '-f', '-v', box]) })
 
   test('the operator of the databases makes a whole copy', () => assert.match(ask(WHOLE_COPY), /does not have a host assigned/, 'the rule lets it in, and only then Kubernetes looks where the database runs'))
 
