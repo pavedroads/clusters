@@ -70,6 +70,16 @@ test('an app that takes calls and never answers calls somebody: the gateway coun
   { at: '1h', alarm: 'CallsFail', rings: [rung(refunds, 'api')] }
 ]))
 
+test('an app that hangs calls somebody also when only other apps call it: they give up after two seconds, and the proxy between them counts that', { skip }, () => {
+  const proxy = (what: string, values: string) => put(`envoy_cluster_upstream_rq_${what}`, { cluster: refunds.cluster, namespace: refunds.namespace, component: 'refunds-api', pod: 'cilium-envoy-7x2kd', envoy_cluster_name: `${refunds.namespace}/refunds-api_8080` }, values)
+  const well = [space(refunds), ...copies(refunds, 'api', '2x2000', '2x2000'), calls(refunds, 'api', '200', '0+50x400')]
+  play('it hangs and they give up', [...well, proxy('total', '0+50x100 5050+52x300'), proxy('completed', '0+50x401'), proxy('active', '1x401')], [
+    { at: '50m', alarm: 'CallsFail', rings: [] },
+    { at: '1h30m', alarm: 'CallsFail', rings: [rung(refunds, 'api')] }
+  ])
+  play('thirty calls that are still open', [...well, proxy('total', '0+50x100 5030+50x300'), proxy('completed', '0+50x401'), proxy('active', '0x100 30x300')], [{ at: '1h', alarm: 'CallsFail', rings: [] }])
+})
+
 test('two bad calls call nobody, however few calls there are', { skip }, () => play('two bad calls', [
   space(refunds), ...copies(refunds, 'api', '2x2000', '2x2000'), calls(refunds, 'api', '200', '0+1x20 20x600'), calls(refunds, 'api', '500', '0x10 1 2x600')
 ], [{ at: '10m', alarm: 'CallsFail', rings: [] }, { at: '1h', alarm: 'CallsFail', rings: [] }]))

@@ -15,3 +15,22 @@ spec:
         - {sourceLabels: [envoy_cluster_name], targetLabel: namespace, regex: "kube_([^_]+)_.+", replacement: "$1"}
         - {sourceLabels: [envoy_cluster_name], targetLabel: component, regex: "kube_[^_]+_([^_]+?)(?:-next)?_[0-9]+", replacement: "$1"}
         - {action: labeldrop, regex: "container|endpoint"}
+---
+# Calls between two apps that the caller gave up, because it did not want to wait any longer. They end without an answer, so Hubble never counts them.
+# Cilium's proxy counts each call that it sent on, each one that ended with an answer, and those that are still open. What is missing was given up.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: given-up, namespace: openriti-observability-plane}
+spec:
+  namespaceSelector: {matchNames: [kube-system]}
+  selector: {matchLabels: {k8s-app: cilium-envoy}}
+  podMetricsEndpoints:
+    - port: envoy-metrics
+      interval: 15s              # as often as Hubble's
+      params: {filter: ['^cluster\.dp-.+\.upstream_rq_(total|completed|active)$']}      # the whole page has more than 11,000 lines
+      metricRelabelings:
+        - {action: keep, sourceLabels: [__name__, envoy_cluster_name], regex: "envoy_cluster_upstream_rq_(total|completed|active);dp-.+"}
+        # <namespace>/<component>_<port>
+        - {sourceLabels: [envoy_cluster_name], targetLabel: namespace, regex: "([^/]+)/.+", replacement: "$1"}
+        - {sourceLabels: [envoy_cluster_name], targetLabel: component, regex: "[^/]+/(.+?)(?:-next)?_[0-9]+", replacement: "$1"}
+        - {action: labeldrop, regex: "container|endpoint"}
