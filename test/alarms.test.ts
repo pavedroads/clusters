@@ -131,6 +131,47 @@ test('a job that ended badly calls somebody at its time, and one that ended well
   ], [{ at: '3h14m', alarm: 'JobDidNotEnd', rings: [] }, { at: '3h16m', alarm: 'JobDidNotEnd', rings: [rung(payouts, 'bad')] }])
 })
 
+/** What Cilium counts: a refused call twice, a refused lookup and a lost packet once. */
+const refused = (c: Cell, name: string, values: string, reason = 'POLICY_DENIED') =>
+  put('hubble_drop_total', { cluster: c.cluster, source_namespace: c.namespace, source_workload: `${c.app}-${name}`, reason, protocol: 'TCP' }, values)
+const both = (at: string, c: Cell, ...names: string[]): Expected[] => [
+  { at, alarm: 'ManyBlockedCalls', rings: names.map(name => rung(c, name)) },
+  { at, alarm: 'ManyBlockedCallsForSecurity', rings: names.map(name => ({ part: `${c.namespace}/${c.app}-${name}`, cluster: c.cluster, tier: c.tier })) }]
+
+test('an app that knocks on many closed doors calls its team and Security, also when it tries them all in a few seconds', { skip }, () => {
+  const payouts = cell('payouts', 'critical')
+  play('many doors at once', [space(payouts), refused(payouts, 'api', '_x20 428x200')], [...both('9m30s', payouts), ...both('10m30s', payouts, 'api'), ...both('16m', payouts)])
+  play('door after door', [space(payouts), refused(payouts, 'api', '0x20 0+8x100')], [...both('10m', payouts), ...both('15m', payouts, 'api')])
+  play('names that nobody may look up', [space(payouts), refused(payouts, 'api', '0x20 0+4x100', 'DROP_REASON_UNKNOWN')], both('15m', payouts, 'api'))
+  play('the old and the new version together', [space(payouts), refused(payouts, 'api', '0x20 0+4x100'), refused(payouts, 'api-next', '0x20 0+4x100')], both('15m', payouts, 'api'))
+})
+
+test('one refused call calls nobody, however often it is tried again. Nor does a lost packet, an app in staging, or a figure that was away for a while', { skip }, () => {
+  const payouts = cell('payouts', 'critical'), staging = cell('payouts', 'critical', 'staging')
+  play('one refused call', [space(payouts), refused(payouts, 'api', '_x20 10 12 12 14x200')], [...both('10m30s', payouts), ...both('13m', payouts)])
+  play('twenty in five minutes', [space(payouts), refused(payouts, 'api', '0+4x200')], both('30m', payouts))
+  play('lost packets', [space(payouts), refused(payouts, 'api', '0+400x200', 'UNSUPPORTED_L3_PROTOCOL'), refused(payouts, 'api', '0+400x200', 'DROP_EP_NOT_READY')], both('30m', payouts))
+  play('staging', [space(staging), refused(staging, 'api', '0+400x200')], both('30m', staging))
+  play('figures were away', [space(payouts), refused(payouts, 'api', '1598x40 stale _x40 1598x200')], [...both('40m30s', payouts), ...both('42m', payouts), ...both('50m', payouts)])
+})
+
+test('payouts was blocked 214 times: its team reads its name, and what Security gets has no label with the name of the app', { skip }, () => {
+  const { app, cluster, namespace, tier } = cell('payouts', 'critical'), component = 'payouts-api', at = { eval_time: '10m30s' }, says = 'was blocked 214 times in five minutes.'
+  writeFileSync(join(folder, 'blocked-214-times.yaml'), stringify({
+    rule_files: ['/alarms/rules.yaml'], evaluation_interval: '30s', group_eval_order: rules.groups.map(group => group.name),
+    tests: [{ interval: '30s', input_series: [space(cell(app, tier)), refused(cell(app, tier), 'api', '_x20 428x200')], alert_rule_test: [
+      { ...at, alertname: 'ManyBlockedCalls', exp_alerts: [{ exp_labels: { alarm: 'many-blocked-calls', environment: 'production', cluster, namespace, app, component, tier }, exp_annotations: { says: `${component} ${says}` } }] },
+      { ...at, alertname: 'ManyBlockedCallsForSecurity', exp_alerts: [{ exp_labels: { alarm: 'many-blocked-calls', to: 'security', cluster, part: `${namespace}/${component}`, tier }, exp_annotations: { says: `${namespace}/${component} ${says}` } }] }
+    ] }]
+  }))
+  const { ok, said } = promtool('test', 'rules', '/alarms/blocked-214-times.yaml')
+  assert.ok(ok, said)
+})
+
+test('the network writes down whose call it refused', () => {
+  assert.ok(objects(files.find(file => file.path === 'cilium/values.yaml')!)[0]!.hubble.metrics.enabled.includes('drop:labelsContext=source_namespace,source_workload'))
+})
+
 test('Silence: when no figure from production has arrived for five minutes, its alarm that always rings is missing', { skip }, () => play('silence', [
   put('up', { cluster: 'production', job: 'kubelet' }, '1x60 _x2000'), put('up', { cluster: 'nonprod', job: 'kubelet' }, '1x2000'), put('up', { job: 'prometheus' }, '1x2000')
 ], [
