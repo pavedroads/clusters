@@ -59,7 +59,7 @@ const ROUTES: { [call: string]: (request: IncomingMessage) => Promise<object> } 
   },
 }
 
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   const path = (request.url ?? '/').split('?')[0], call = `${request.method} ${path}`, file = request.method === 'GET' ? FILES[path] : undefined
   const end = (status: number, said: object) => response.writeHead(status, { ...HEAD, 'content-type': 'application/json' }).end(JSON.stringify(said))
   if (file) return response.writeHead(200, { ...HEAD, 'content-type': `${file[1]}; charset=utf-8` }).end(readFileSync(new URL(file[0], import.meta.url)))
@@ -70,7 +70,10 @@ createServer(async (request, response) => {
     if (call === 'POST /v1/do') { refused.unshift({ at: new Date().toISOString(), why }); refused.length = Math.min(refused.length, 100); say('error', `EMERGENCY KEY refused: ${why}`) } else if (!(error instanceof Refused)) say('error', why)
     end(error instanceof Refused ? 403 : 503, { message: why })
   }
-}).listen(Number(env('PORT', '8080')))
+})
+// The gateway closes a quiet connection after an hour. If we did it first, a touch could arrive at a closing one and be lost.
+server.keepAliveTimeout = 65 * 60_000
+server.listen(Number(env('PORT', '8080')))
 
 // What was cut off by a restart, or did not work, is taken up again.
 async function look() {

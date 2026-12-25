@@ -226,3 +226,7 @@ test('it asks Kubernetes for no more than its role allows, and the page loads no
   for (const file of ['/page.js', '/page.css']) assert.equal((await fetch(base + file)).status, 200)
   assert.equal((await call('/v1/secrets')).status, 404)
 })
+
+test('a quiet connection is closed by the gateway and never by this program, so no touch meets a closing one', async () => {
+  assert.equal((await fetch(`${base}/health`)).headers.get('keep-alive'), 'timeout=3900')
+})
