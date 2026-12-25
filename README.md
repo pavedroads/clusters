@@ -23,7 +23,7 @@ Something you want different on your computer goes into `~/pavedroads/settings`,
 
 `./up` can run as often as you like: what is as it should be stays as it is. `./up steps` names the steps, and `./up signals link` runs only two of them. `./down` takes everything away again.
 
-No computer for that? `npm ci && npm test` looks at every file here, with Node 26, in ten seconds.
+No computer for that? `npm ci && npm test` looks at every file here, with Node 26, in half a minute.
 
 ## What is where
 

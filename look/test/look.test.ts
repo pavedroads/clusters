@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { connections, endOf, files, health, memory, settings, shown } from '../look.ts'
+
+/** A folder of its own. It is gone when the tests end. */
+const made: string[] = [], fresh = (name: string) => { made.push(mkdtempSync(join(tmpdir(), name))); return made.at(-1)! }
+after(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }) })
 
 const program = join(import.meta.dirname, '../main.ts')
 /** A folder like /proc/1, as an app in a cell has it. */
 function proc(environment: object, tcp: string[] = []) {
-  const at = mkdtempSync(join(tmpdir(), 'look-')); mkdirSync(join(at, 'net')); mkdirSync(join(at, 'root/tmp/reports'), { recursive: true }); mkdirSync(join(at, 'root/sys/fs/cgroup'), { recursive: true })
+  const at = fresh('look-'); mkdirSync(join(at, 'net')); mkdirSync(join(at, 'root/tmp/reports'), { recursive: true }); mkdirSync(join(at, 'root/sys/fs/cgroup'), { recursive: true })
   writeFileSync(join(at, 'environ'), Object.entries(environment).map(([k, v]) => `${k}=${v}\0`).join(''))
   writeFileSync(join(at, 'net/tcp'), ['  sl  local_address rem_address   st', ...tcp.map((line, i) => `   ${i}: ${line} 00000000:00000000`)].join('\n'))
   return at
@@ -18,12 +22,12 @@ function proc(environment: object, tcp: string[] = []) {
 
 test('Yuki looks inside refunds: settings, but no secret', () => {
   const secrets = {
-    CARD_PROCESSOR_KEY: 'short', DB_PASSWORD: 'x', AUTHORIZATION: 'Basic 1', LICENCE: 'sk_live_51HqLyjWDarjtT1zdp7dc', PARTNER: 'aZbYcXdWeVfUgThSiRjQ', ACCOUNT: '550e8400-e29b-41d4-a716-446655440000', VOUCHER: 'A1B2-C3D4-E5F6-A7B8',
-    CARD: '4111 1111 1111 1111', PAPER: '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----', JSON: '{"password":"hunter2"}', SUPPORT: 'somebody@example.com', WEBHOOK_URL: 'https://hooks.example/services/T0AB12CD34/B0AB12CD34/XyZ123abc456',
+    CARD_PROCESSOR_KEY: 'short', DB_PASSWORD: 'x', AUTHORIZATION: 'Basic 1', LICENCE: 'lic_live_51HqLyjWDarjtT1zdp7dc', PARTNER: 'aZbYcXdWeVfUgThSiRjQ', ACCOUNT: '550e8400-e29b-41d4-a716-446655440000', VOUCHER: 'A1B2-C3D4-E5F6-A7B8',
+    CARD: '4111 1111 1111 1111', PAPER: '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----', JSON: '{"password":"hunter2"}', SUPPORT: 'somebody@shop.example', WEBHOOK_URL: 'https://hooks.example/services/T0AB12CD34/B0AB12CD34/XyZ123abc456',
   }
   for (const [name, value] of Object.entries(secrets)) assert.ok(!shown(name, value).includes(value), `${name} shows its value`)
   assert.equal(shown('WEBHOOK_URL', secrets.WEBHOOK_URL), 'https://hooks.example/(hidden)')
-  assert.equal(shown('DB_URL', 'postgresql://app:hunter2@db-pooler.dp-refunds.svc:5432/app?sslmode=require&password=hunter2'), 'postgresql://(hidden)@db-pooler.dp-refunds.svc:5432/app(hidden)')
+  assert.equal(shown('DB_URL', 'postgresql://app:hunter2@db-pooler.refunds.example:5432/app?sslmode=require&password=hunter2'), 'postgresql://(hidden)@db-pooler.refunds.example:5432/app(hidden)')
   const plain = { PORT: '8080', REFUND_WINDOW_DAYS: '120', FEE_PER_THOUSAND: '14.5', ENVIRONMENT: 'staging', VERSION: 'v1.2.0', PAYMENTS_URL: 'http://payments.staging.svc:8080', DAYS: 'mon, tue, wed' }
   for (const [name, value] of Object.entries(plain)) assert.equal(shown(name, value), value, name)
   assert.deepEqual(settings(proc({ PORT: 8080, B: '', API_TOKEN: 't' })), ['API_TOKEN = (hidden)', 'B = (empty)', 'PORT = 8080'])

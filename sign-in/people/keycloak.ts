@@ -35,6 +35,9 @@ export function account(p: Person, seed: string) {
   }
 }
 
+/** "fetch failed" helps nobody. This says who does not answer, and why. */
+export const reach = (url: string, init: RequestInit) => fetch(url, init).catch(error => { throw new Error(`${new URL(url).host} does not answer: ${error.cause?.code ?? error.message}`) })
+
 export class Keycloak {
   #realm: string
   #passFile: string
@@ -50,7 +53,7 @@ export class Keycloak {
 
   async #signIn(): Promise<string> {
     if (Date.now() < this.#pass.until) return this.#pass.value
-    const answer = await fetch(`${this.#realm}/protocol/openid-connect/token`, {
+    const answer = await reach(`${this.#realm}/protocol/openid-connect/token`, {
       method: 'POST',
       signal: AbortSignal.timeout(10_000),
       body: new URLSearchParams({
@@ -67,7 +70,7 @@ export class Keycloak {
   }
 
   async #ask(method: string, path: string, body?: unknown): Promise<any> {
-    const answer = await fetch(this.#realm.replace('/realms/', '/admin/realms/') + path, {
+    const answer = await reach(this.#realm.replace('/realms/', '/admin/realms/') + path, {
       method,
       signal: AbortSignal.timeout(10_000),
       headers: { authorization: `Bearer ${await this.#signIn()}`, 'content-type': 'application/json' },

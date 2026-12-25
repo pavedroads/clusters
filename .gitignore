@@ -5,3 +5,4 @@
 # "./up rules" makes these from what runs. They come into Git after somebody has read them.
 /rules/start-images/*.new
 node_modules
+build/

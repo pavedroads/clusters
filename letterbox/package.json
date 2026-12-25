@@ -4,6 +4,7 @@
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=26" },
+  "files": ["main.ts", "round.ts", "agreed.ts", "seal.ts"],
   "scripts": {
     "start": "node main.ts",
     "test": "node --test test/*.test.ts",

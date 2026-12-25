@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { Keycloak } from './keycloak.ts'
 import { headOf, onCall, onlyANumber, tooMany, untar, whatOrgSays } from './org.ts'
 import { codeAt, standIn } from './stand-in.ts'
 import { bringInStep } from './step.ts'
+
+/** A folder of its own. It is gone when the tests end. */
+const made: string[] = [], fresh = (name: string) => { made.push(mkdtempSync(join(tmpdir(), name))); return made.at(-1)! }
+after(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }) })
 
 // JSON is YAML too, so these tests need no package.
 const read = (text: string) => JSON.parse(text)
@@ -31,7 +35,7 @@ test('the answer of Git and a packed folder', () => {
   const sha = 'a'.repeat(40)
   assert.equal(headOf(`001e# service=git-upload-pack\n00000153${sha} HEAD\0multi_ack\n003d${sha} refs/heads/main\n0000`), sha)
   assert.throws(() => headOf('nothing'))
-  const folder = mkdtempSync(join(tmpdir(), 'org-'))
+  const folder = fresh('org-')
   mkdirSync(join(folder, 'org-abc/teams'), { recursive: true })
   writeFileSync(join(folder, 'org-abc/teams/checkout.yaml'), 'name: checkout\n# é\n')
   writeFileSync(join(folder, 'org-abc/empty.yaml'), '')
@@ -174,7 +178,7 @@ async function fake(t: any) {
     end(500)
   }).listen(0)
   await new Promise(done => server.once('listening', done))
-  const file = join(mkdtempSync(join(tmpdir(), 'pass-')), 'pass')
+  const file = join(fresh('pass-'), 'pass')
   writeFileSync(file, 'the pod pass\n')
   const keycloak = new Keycloak(`http://127.0.0.1:${(server.address() as any).port}/realms/pavedroads`, file, 'seed')
   const user = (name: string) => [...users.values()].find(u => u.username === name)
@@ -261,7 +265,7 @@ test('a broken file changes nobody in that team, and too many are held', async t
 })
 
 test('the second way: everybody goes into files before Keycloak starts', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'files-'))
+  const folder = fresh('files-')
   mkdirSync(join(folder, 'org-x/teams'), { recursive: true }); mkdirSync(join(folder, 'to'))
   for (const [path, text] of org({ 'a-real-account': 4711 }, checkout, security)) writeFileSync(join(folder, 'org-x', path), text)
   execFileSync('tar', ['-czf', join(folder, 'org.tgz'), '-C', folder, 'org-x'])
@@ -276,20 +280,23 @@ test('the second way: everybody goes into files before Keycloak starts', async (
 })
 
 test('the whole program: reads org, brings the sign-in in step, and carries out a signed order once', async t => {
-  const f = await fake(t), folder = mkdtempSync(join(tmpdir(), 'main-')), { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const f = await fake(t), folder = fresh('main-'), { publicKey, privateKey } = generateKeyPairSync('ed25519')
   mkdirSync(join(folder, 'org-x/teams'), { recursive: true })
   for (const [path, text] of org({ 'a-real-account': 4711 }, checkout, security)) writeFileSync(join(folder, 'org-x', path), text)
-  execFileSync('tar', ['-czf', join(folder, 'org.tgz'), '-C', folder, 'org-x'])
   writeFileSync(join(folder, 'seed'), 'seed\n')
   writeFileSync(join(folder, 'keys.json'), JSON.stringify({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'calls', alg: 'EdDSA' }] }))
   const port = await freePort()
   const child = spawn(process.execPath, ['--import', './no-network.ts', 'main.ts'], {
     cwd: import.meta.dirname, stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, ORG_TGZ: join(folder, 'org.tgz'), REALM: f.realm, PASS_FILE: f.file, SEED_FILE: join(folder, 'seed'), AGREED_FILE: join(folder, 'none'), SIGNERS_FILE: join(folder, 'keys.json'), PORT: String(port) },
+    env: { ...process.env, ORG_TGZ: join(folder, 'org.tgz'), REALM: f.realm, PASS_FILE: f.file, SEED_FILE: join(folder, 'seed'), AGREED_FILE: join(folder, 'none'), SIGNERS_FILE: join(folder, 'keys.json'), PORT: String(port), EVERY_MS: '50' },
   })
   t.after(() => child.kill())
   let said = ''
   child.stdout.on('data', d => { said += d })
+  for (let i = 0; i < 200 && !said; i++) await new Promise(done => setTimeout(done, 50))
+  await new Promise(done => setTimeout(done, 300))
+  assert.deepEqual(said.match(/"text":".*?"/g), ['"text":"github.com does not answer: EAI_AGAIN"'], 'once, and with a name')
+  execFileSync('tar', ['-czf', join(folder, 'org-new.tgz'), '-C', folder, 'org-x']); renameSync(join(folder, 'org-new.tgz'), join(folder, 'org.tgz'))
   for (let i = 0; i < 200 && f.users.size < 8; i++) await new Promise(done => setTimeout(done, 50))
   assert.equal(f.users.size, 8, said)
   const b = (d: any) => Buffer.from(JSON.stringify(d)).toString('base64url'), now = Math.floor(Date.now() / 1000)
@@ -304,6 +311,7 @@ test('the whole program: reads org, brings the sign-in in step, and carries out 
   assert.equal(await send(order({}, 'call+jwt')), 403)
   assert.equal(await send(order({ order: 'admin' })), 400)
   assert.match(said, /owen-price was put out by amara-mensah/)
+  assert.equal(said.split('it works again').length, 2)
   const { publicKey: another } = generateKeyPairSync('ed25519')
   writeFileSync(join(folder, 'keys.json'), JSON.stringify({ keys: [{ ...another.export({ format: 'jwk' }), kid: 'calls', alg: 'EdDSA' }] }))
   assert.equal(await send(order({ order: 'in' })), 403, 'the approval machine has a new key, and the old one counts no more')
