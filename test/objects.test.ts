@@ -24,6 +24,12 @@ test('every image of others stands on the list, with the digest of its maker', (
   assert.deepEqual(missing, [])
 })
 
+test('a new helper for the copies of a database starts the part that adds it anew, or every new database would get the old one', () => {
+  const [{ sidecarImage, podAnnotations }] = objects(files.find(file => file.path === 'data/values-barman-cells.yaml')!)
+  assert.match(sidecarImage.tag, /@sha256:[0-9a-f]{64}$/)
+  for (const word of ['repository', 'tag']) assert.ok(Object.values(podAnnotations).join().includes(`{{ .Values.sidecarImage.${word} }}`), word)
+})
+
 test('the list names no image twice, and every one by a full digest', () => {
   assert.ok(list.size > 50)
   for (const [name, digest] of list) { assert.match(digest, /^sha256:[0-9a-f]{64}$/, name); assert.match(name, /^[a-z0-9.]+\.[a-z]+\/.+:[\w.-]+$/, name) }

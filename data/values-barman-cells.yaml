@@ -1,2 +1,4 @@
 # Where apps run: the helper beside each database comes from our own signed store, for the same reason.
 sidecarImage: {registry: store.pavedroads.internal, repository: pavedroads/images/barman-cloud, tag: "v0.16.0@sha256:c669259e20ed1e11fad821f735c396c19d929985aa05b9544b13ecc8b5a386d0"}
+# The part that adds the helper reads this name only when it starts. With the same words on its pod, a new name starts it anew. The databases follow, one short start each.
+podAnnotations: {pavedroads.dev/adds: "{{ .Values.sidecarImage.repository }}:{{ .Values.sidecarImage.tag }}"}
