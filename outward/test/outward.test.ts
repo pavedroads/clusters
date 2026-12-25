@@ -19,7 +19,7 @@ const caller = (app: string, environment = 'production', component = 'sender'): 
 /** What Cilium writes down about one program. */
 const endpoint = (ip: string, app: string, environment: string, component: string) => ({ status: {
   networking: { addressing: [{ ipv4: ip }] },
-  identity: { labels: [`k8s:io.cilium.k8s.namespace.labels.pavedroads.dev/app=${app}`, `k8s:io.cilium.k8s.namespace.labels.openriti.dev/environment=${environment}`, `k8s:pavedroads.dev/component=${component}`, 'k8s:pavedroads.dev/app=somebody-else'] },
+  identity: { labels: [`k8s:io.cilium.k8s.namespace.labels.pavedroads.dev/app=${app}`, `k8s:io.cilium.k8s.namespace.labels.openriti.dev/environment=${environment}`, `k8s:pavedroads.dev/component=${component}`, 'k8s:pavedroads.dev/app=somebody-else', 'k8s:io.kubernetes.pod.namespace=dp-1'] },
 } })
 
 test('a partner has the port that the cell maker opens', () => {
@@ -64,16 +64,18 @@ test('who calls is what the cluster says, and an old answer does not count for l
   await Promise.all([who('192.0.2.1'), who('192.0.2.1')])
   assert.equal(asked, 1, 'a stranger who knocks all the time costs nothing')
   list = [endpoint('192.0.2.1', 'refunds', 'staging', 'sender')]; time = 5_001
-  assert.equal((await who('192.0.2.1'))!.app, 'refunds', 'the address went to another app')
+  assert.deepEqual(await who('192.0.2.1'), caller('refunds', 'staging'), 'the address went to another app')
   broken = true; time = 200_000
-  assert.equal((await who('192.0.2.1'))!.app, 'refunds', 'Kubernetes is silent for a while')
+  assert.deepEqual(await who('192.0.2.1'), caller('refunds', 'staging'), 'Kubernetes is silent for a while')
   time = 400_000
   await assert.rejects(who('192.0.2.1'))
-  assert.equal(callersIn([{ status: {} }, {}]).size, 0)
+  const addressing = [{ ipv4: '192.0.2.3' }]
+  assert.equal(callersIn([{ status: {} }, {}, { status: { networking: { addressing } } }, { status: { networking: { addressing }, identity: { labels: ['reserved:init'] } } }]).size, 0, 'a program that has just started')
+  assert.equal(callersIn([{ status: { networking: { addressing }, identity: { labels: ['k8s:io.kubernetes.pod.namespace=kube-system'] } } }]).get('192.0.2.3'), 'no app')
 })
 
 // From here on the whole program, with one address on this computer for each caller, and a door that takes the replies for refunds.
-const ADDRESS = { payouts: '127.0.0.11', refunds: '127.0.0.12', payments: '127.0.0.13', 'merchant-app': '127.0.0.14', nobody: '127.0.0.15' }, KEY = 'the key of this app, invented'
+const ADDRESS = { payouts: '127.0.0.11', refunds: '127.0.0.12', payments: '127.0.0.13', 'merchant-app': '127.0.0.14', nobody: '127.0.0.15', other: '127.0.0.16' }, KEY = 'the key of this app, invented'
 const books = join(folder, 'books.jsonl'), replies: { host?: string, path?: string, signature: string, body: string }[] = []
 let lines = '', child: ChildProcess, environment: Record<string, string>
 async function start() {
@@ -85,7 +87,7 @@ async function start() {
 async function until(good: () => unknown) { for (let i = 0; i < 200 && !await good(); i++) await new Promise(done => setTimeout(done, 25)); assert.ok(await good(), good.toString()) }
 before(async () => {
   cpSync(files, partners, { recursive: true }); mkdirSync(down)
-  const cluster = createServer((_, a) => a.end(JSON.stringify({ items: [endpoint(ADDRESS.payouts, 'payouts', 'production', 'payout-file'), endpoint(ADDRESS.refunds, 'refunds', 'production', 'sender'), endpoint(ADDRESS.payments, 'payments', 'production', 'api'), endpoint(ADDRESS['merchant-app'], 'merchant-app', 'production', 'web')] }))).listen(0, '127.0.0.1')
+  const cluster = createServer((_, a) => a.end(JSON.stringify({ items: [{ status: { networking: { addressing: [{ ipv4: ADDRESS.other }] }, identity: { labels: ['k8s:io.kubernetes.pod.namespace=kube-system'] } } }, endpoint(ADDRESS.payouts, 'payouts', 'production', 'payout-file'), endpoint(ADDRESS.refunds, 'refunds', 'production', 'sender'), endpoint(ADDRESS.payments, 'payments', 'production', 'api'), endpoint(ADDRESS['merchant-app'], 'merchant-app', 'production', 'web')] }))).listen(0, '127.0.0.1')
   const door = createServer(async (q, a) => { let body = ''; for await (const part of q) body += part; const first = !replies.length; replies.push({ host: q.headers.host, path: q.url, signature: String(q.headers['partner-signature']), body }); a.writeHead(first ? 503 : 204).end() }).listen(0, '127.0.0.1')
   await Promise.all([cluster, door].map(s => new Promise(done => s.once('listening', done))))
   environment = { PARTNERS: partners, DOWN: down, BOOKS: books, ENDPOINTS_URL: `http://127.0.0.1:${(cluster.address() as any).port}`, HEALTH_PORT: '0', LOOK_EVERY_MS: '100', REPLY_AFTER_MS: '300', TRY_AGAIN_MS: '100', DOOR: `127.0.0.1:${(door.address() as any).port}` }
@@ -161,7 +163,8 @@ test('A slow card, and a business that is not real', async () => {
 test('Somebody says they are refunds', async () => {
   const said = await call('merchant-app', 'card-processor', 'POST /refunds', { amount: 1 }, { 'x-forwarded-for': ADDRESS.refunds, 'x-app': 'refunds' })
   assert.deepEqual(said, { status: 403, body: { message: 'card-processor is not open to merchant-app. Ask Security: pave partner request card-processor --app merchant-app' } })
-  assert.equal((await call('nobody', 'card-processor', 'POST /refunds', {})).status, 403)
+  assert.deepEqual(await call('other', 'card-processor', 'POST /refunds', {}), { status: 403, body: { message: 'Only an app of ours reaches card-processor, and this caller is none.' } })
+  assert.deepEqual(await call('nobody', 'card-processor', 'POST /refunds', {}), { status: 503, body: { message: `We can't see yet who is calling. Try again in a second.` } }, 'a job that has just started asks again after 503, and never after 403')
 })
 
 test('only the data that Security agreed to leaves us', async () => {

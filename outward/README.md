@@ -24,7 +24,7 @@ A word that is not in the file is refused, however deep it lies. Four words go e
 
 - The same `Idempotency-Key` gives the same answer (200 instead of 201), and no money moves twice. With another body it is 409.
 - **The later call** of the card processor goes to `POST /callbacks/card-processor` at the public address of the app: `{"reference": "ref_…", "state": "paid"}`, or `failed` when the amount ends in 13. The header is `Partner-Signature: t=<seconds>,v1=<HMAC-SHA-256 of "<t>.<body>" with the key of the app, in hex>`. When nobody answers, it tries again until the signature is five minutes old.
-- A no: 401 no key or one with less than 16 letters, 400 a call that makes no sense, 403 not open, 422 a word too many, 503 the partner is down.
+- A no: 401 no key or one with less than 16 letters, 400 a call that makes no sense, 403 not open, 422 a word too many, 503 the partner is down, or we can't see yet who calls: a program that has just started waits a second and asks again.
 - Sums, answers and replies stand in one file (`books.ts`), so a restart changes nothing. The key of an app is never written down.
 
 A real partner needs one more part: the call goes on to the address in the file. That part is not built.
