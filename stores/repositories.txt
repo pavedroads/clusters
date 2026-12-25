@@ -20,4 +20,5 @@ pavedroads/look
 pavedroads/look-door
 pavedroads/by-hand
 pavedroads/blocked
+pavedroads/last-check-test
 pavedroads/staff-door

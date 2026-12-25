@@ -92,6 +92,7 @@ production-1       400  8 of 18 copies of our components, two of each           
 production-1       330  a second version of two apps, while a release runs        as above, and one database
 production-1       250  two PostgreSQL with their helper for copies               guess, 125 each, "medium"
 production-1        42  the program that brings blocked images                    measured
+production-1        42  the hourly test of the last check, some seconds an hour   as the one above
 
 production-2        60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
 production-2       425  Kubernetes: kubelet, containerd, the helper of each pod   measured 57 + 367 with 23 pods
