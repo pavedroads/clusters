@@ -21,7 +21,7 @@ components:
 | The app file says | Who comes in |
 |---|---|
 | `staff`, or it is a preview | everybody who stands in a team of ours. A guest does not |
-| `team/settlement` | the people of Settlement. Being an owner opens nothing here |
+| `team/settlement`, or several teams | the people of these teams. Being an owner opens nothing here |
 
 It reads this from the route that Pave makes out of the app file, every three seconds. Nothing that a browser sends counts. A route without the word, or two routes for one address that say two things, let nobody in.
 

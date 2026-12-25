@@ -46,7 +46,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: staff-door
-          image: ghcr.io/pavedroads/staff-door:0.0.2@sha256:ad01b9b3f6d0aeb554cf7b958cff8677432823c494ecc9ffbfe2d6a00c87d7ce
+          image: ghcr.io/pavedroads/staff-door:0.0.3@sha256:fba6d6f57c7e612b8b1f1aec5d4dc61a427d859838b98dd17e46115a7c172d83
           env:
             - {name: ADDRESS, value: "pavedroads.localhost:7080"}
             - {name: ISSUER, value: "http://login.pavedroads.localhost:7080/realms/pavedroads"}
