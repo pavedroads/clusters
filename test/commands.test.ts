@@ -47,6 +47,18 @@ test('the last check refuses only after a look at everything that runs', () => {
   assert.equal(readFileSync(join(folder, 'applied'), 'utf8'), 'validationActions: [Warn]\n'.repeat(3), 'the rules warn, and none refuses')
 })
 
+test('a room that is full is no refusal of the last check, and a refusal in a full room still counts', () => {
+  play('helm', 'echo "[]"')
+  const full = 'echo \'Error from server (Forbidden): error when creating "STDIN": pods "again-r-1" is forbidden: exceeded quota: two-at-once, requested: pods=1, used: pods=2, limited: pods=2\' >&2; exit 1'
+  const look = (says: string) => {
+    play('kubectl', `case "$*" in *"get pods"*) echo '{"items":[{"metadata":{"name":"r-1","namespace":"agent-tasks"},"spec":{}}]}' ;; *"dry-run=server"*) cat > /dev/null; ${says} ;; esac`)
+    return bash('rules/would-start.sh k3d-platform')
+  }
+  assert.match(look(full).said, /1 pods that run .* 0 would be refused/)
+  assert.match(look(`echo "Warning: SEC-01: no build record of ours." >&2; ${full}`).said, /agent-tasks\/again-r-1[\s\S]* 1 would be refused/)
+  assert.match(look('echo "Error from server (Forbidden): pods is forbidden: violates PodSecurity" >&2; exit 1').said, /agent-tasks\/again-r-1[\s\S]* 1 would be refused/)
+})
+
 test('"rules/up on nonprod" switches on one cluster, after a look at it, and leaves the other two alone', () => {
   play('docker', 'for a; do case $a in *:/out) out=${a%:/out} ;; esac; done; for c in platform nonprod production; do case "$*" in *"/rules/$c.json"*) mkdir -p "$out/$c"; echo "validationActions: [Deny]" > "$out/$c/a.yaml" ;; esac; done')
   play('curl', 'exit 1'); play('helm', 'echo "[]"')
