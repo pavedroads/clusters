@@ -33,6 +33,15 @@ test('./check asks the running clusters for the right things: "can-i get pods/lo
   for (const what of asked) assert.ok(!what.includes('/'), what)
 })
 
+test('in production it ends programs, and never data: no room of an app, no database, no copy, no volume', () => {
+  const file = files.find(file => file.path === 'link/data-stays.yaml')!, [rule, binding] = objects(file)
+  const kept = rule.spec.matchConstraints.resourceRules.filter((it: any) => it.operations.includes('DELETE')).flatMap((it: any) => it.resources.map((what: string) => `${it.apiGroups[0]}/${what}`))
+  const data = ['/namespaces', '/persistentvolumeclaims', 'postgresql.cnpg.io/clusters', 'postgresql.cnpg.io/backups', 'postgresql.cnpg.io/scheduledbackups', 'barmancloud.cnpg.io/objectstores']
+  for (const what of data) { const [group, name] = what.split('/') as [string, string]; assert.ok(may('delete', group, name), `${what}: the role does not even allow it, so it can leave this list`); assert.ok(kept.includes(what), what) }
+  assert.deepEqual(binding.spec.validationActions, ['Deny'])
+  assert.match(text('steps/planes.sh'), /= production \]; then .*link\/data-stays\.yaml/)
+})
+
 test('and still brings an app', () => {
   for (const [group, what] of [['', 'namespaces'], ['apps', 'deployments'], ['batch', 'cronjobs'], ['external-secrets.io', 'externalsecrets'], ['cilium.io', 'ciliumnetworkpolicies'], ['postgresql.cnpg.io', 'clusters']] as const) assert.ok(may('patch', group, what), what)
 })

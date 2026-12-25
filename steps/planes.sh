@@ -25,6 +25,7 @@ one_plane() {
   for e in "${ENVIRONMENTS[@]}"; do if [ "$(home_of "$e")" = "$c" ]; then account_for_copies "$e"; fi; done
   chart "$c" openriti-data-plane openriti-data-plane openriti-data-plane -f "openriti/values-data-plane-$c.yaml" "${more[@]}" --timeout 15m
   k "$c" apply -f gateway/staff.yaml -f link/extra-role.yaml
+  if [ "$c" = production ]; then k "$c" apply -f link/data-stays.yaml; fi
   k "$c" -n openriti-data-plane wait deployment --all --for=condition=Available --timeout=900s
 }
 planes() { each one_plane "${PLANES[@]}"; }

@@ -49,6 +49,7 @@ for c in "${PLANES[@]}"; do
   is "$c: the platform may bring an app" "$(k "$c" auth can-i create deployments.apps --all-namespaces --as "$who" 2>/dev/null || true)" yes
   has "$c: and changes nothing else" "$(k "$c" -n kube-system create configmap from-the-platform --dry-run=server --as "$who" 2>&1 || true)" "may change apps only"
 done
+is "production: and takes no data away" "$(k production get validatingadmissionpolicybinding link-keeps-data -o jsonpath='{.spec.validationActions[*]}' 2>/dev/null || true)" Deny
 is "the link to the signals stands" "$(k platform get clusterobservabilityplane platform -o jsonpath='{.status.agentConnection.connected}')" true
 has "platform does not reach the Kubernetes of production" "$(ask platform curl -sk -m 5 -o /dev/null -w '%{http_code}' https://198.18.3.2:6443/version)" "^000"
 
