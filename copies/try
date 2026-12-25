@@ -1,54 +1,64 @@
 #!/usr/bin/env bash
-# Is the copy of a database worth something? Brings it back beside the first one, up to this second, compares every table, and takes the second one away.
+# Is the copy of a database worth something? Brings it back beside the first one, up to this second, compares the two, and takes the second one away.
 #   copies/try CLUSTER NAMESPACE DATABASE          such as: copies/try platform pave pave-db
+#   copies/try CLUSTER NAMESPACE DATABASE keep     leaves the second one, DATABASE-back, for a day when only something in the first one is wrong
 # The first one goes on working, and nothing in it changes. The second one gets no calls: a wall stands around it from its first second.
-# "copies/try ... keep" leaves the second one, for a day when the first one is lost: then point the program to DATABASE-back.
-cd "$(dirname "$0")/.." || exit; . ./lib.sh
-[ $# -ge 3 ] || { sed -n '3,5s/^# *//p' "$0"; exit 3; }
+# Is the first one lost? Then this is the wrong command. The right one is copies/back, and the page for that day is copies/README.md.
+cd "$(dirname "$0")/.." || exit; . ./lib.sh; . copies/lib.sh
+[ $# -ge 3 ] || { sed -n '3,6s/^# *//p' "$0"; exit 3; }
 c=$1 ns=$2 db=$3 keep=${4:-} back=$3-back
-in_db() { k "$c" -n "$ns" exec "$1-1" -c postgres -- psql -U postgres -d "$2" -XAtqc "$3" < /dev/null; }      # in_db CLUSTER DATABASE QUESTION
-rows="select n.nspname || '.' || t.relname || ' ' || (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I.%I', n.nspname, t.relname), false, true, '')))[1]
-  from pg_class t join pg_namespace n on n.oid = t.relnamespace where t.relkind in ('r', 'p') and n.nspname not in ('pg_catalog', 'information_schema') order by 1"
-first=$(k "$c" -n "$ns" get cluster.postgresql.cnpg.io "$db" -o json)
-name=$(jq -r '.spec.bootstrap.initdb.database // "app"' <<< "$first")
+first=$(k "$c" -n "$ns" get "$CLUSTER" "$db" -o json) || { echo "$db is not there. If it is lost: copies/back $c $ns $db"; exit 1; }
+name=$(jq -r '.spec.bootstrap.initdb.database // "app"' <<< "$first") owner=$(jq -r '.spec.bootstrap.initdb.owner // "app"' <<< "$first")
 
 newest() { k "$c" -n "$ns" get backups.postgresql.cnpg.io -o json | jq -r --arg db "$db" '[.items[] | select(.spec.cluster.name == $db and .status.phase == "completed")] | max_by(.status.stoppedAt) | .status.stoppedAt // ""'; }
-if [ -z "$(newest)" ]; then
-  echo "$db has no whole copy yet, so one is made now"
-  k "$c" -n "$ns" create -f - <<Y
-{apiVersion: postgresql.cnpg.io/v1, kind: Backup, metadata: {generateName: $db-now-}, spec: {cluster: {name: $db}, method: plugin, pluginConfiguration: {name: barman-cloud.cloudnative-pg.io}}}
-Y
-  for _ in $(seq 120); do [ -n "$(newest)" ] && break; sleep 2; done
-fi
-[ -n "$(newest)" ] || { echo "No whole copy of $db ended well. Look at: kubectl -n $ns describe backups.postgresql.cnpg.io"; exit 1; }
+[ -n "$(newest)" ] || { echo "$db has no whole copy yet, so one is made now"; whole_copy "$c" "$ns" "$db"; }
 echo "the newest whole copy is from $(newest)"
 
-# The counts and the place in the log of changes belong together: when somebody writes in between, we look again.
-for _ in $(seq 20); do
-  was=$(in_db "$db" "$name" "$rows"); place=$(in_db "$db" "$name" "select pg_create_restore_point('copies-try')"); [ "$was" = "$(in_db "$db" "$name" "$rows")" ] && break; was=''
-done
-[ -n "$was" ] || { echo "Somebody writes into $db all the time. Try again in a quieter minute."; exit 1; }
-file=$(in_db "$db" "$name" "select pg_walfile_name('$place')"); in_db "$db" "$name" 'select pg_switch_wal()' > /dev/null
-SECONDS=0
-for _ in $(seq 60); do [[ ! "$(in_db "$db" "$name" 'select last_archived_wal from pg_stat_archiver')" < "$file" ]] && break; sleep 1; done
-[[ ! "$(in_db "$db" "$name" 'select last_archived_wal from pg_stat_archiver')" < "$file" ]] || { echo "The last changes of $db did not reach the copies within a minute."; exit 1; }
-echo "the last change left for the copies after $SECONDS s"
+was='' place=''
+if may_ask "$c" "$ns"; then
+  # The counts and the place in the log of changes belong together: when somebody writes in between, we look again.
+  for _ in $(seq 20); do
+    was=$(in_db "$c" "$ns" "$db" "$name" "$ROWS"); place=$(in_db "$c" "$ns" "$db" "$name" "select pg_create_restore_point('copies-try')"); [ "$was" = "$(in_db "$c" "$ns" "$db" "$name" "$ROWS")" ] && break; was=''
+  done
+  [ -n "$was" ] || { echo "Somebody writes into $db all the time. Try again in a quieter minute."; exit 1; }
+  file=$(in_db "$c" "$ns" "$db" "$name" "select pg_walfile_name('$place')"); in_db "$c" "$ns" "$db" "$name" 'select pg_switch_wal()' > /dev/null
+  left() { [[ ! "$(in_db "$c" "$ns" "$db" "$name" 'select last_archived_wal from pg_stat_archiver')" < "$file" ]]; }
+  SECONDS=0
+  for _ in $(seq 60); do left && break; sleep 1; done
+  left || { echo "The last changes of $db did not reach the copies within a minute."; exit 1; }
+  echo "the last change left for the copies after $SECONDS s"
+else
+  echo "Nobody opens the database of an app from here. So its copy comes back as far as it reaches, and the two are compared by their size."
+fi
 
 SECONDS=0
+wall=$(k "$c" -n "$ns" get ciliumnetworkpolicies.cilium.io "$db" -o json --ignore-not-found 2> /dev/null || true)
 {
-  jq --arg back "$back" --arg ns "$ns" '{apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: {name: $back, namespace: $ns}, spec: {podSelector: {matchLabels: {"cnpg.io/cluster": $back}}, policyTypes: ["Ingress"],
-    ingress: [{from: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": "cnpg-system"}}}], ports: [{port: 8000, protocol: "TCP"}]}]}}' <<< "$first"
-  jq --arg back "$back" --arg db "$db" --arg place "$place" '{apiVersion, kind, metadata: {name: $back, namespace: .metadata.namespace}, spec: (.spec | {instances: 1, imageName, storage, resources, postgresql: {parameters: (.postgresql.parameters // {} | with_entries(select(.key | IN("max_connections", "shared_buffers"))))},
+  if [ -n "$wall" ]; then      # beside an app nothing goes in or out by itself. The second one may fetch the copies like the first one, and no app may call it
+    jq --arg back "$back" --arg db "$db" 'def mine: walk(if . == $db then $back else . end); {apiVersion, kind, metadata: {name: $back, namespace: .metadata.namespace}, spec: {endpointSelector: (.spec.endpointSelector | mine), egress: (.spec.egress | mine),
+      ingress: [{fromEndpoints: [{matchLabels: {"k8s:io.kubernetes.pod.namespace": "cnpg-system"}}], toPorts: [{ports: [{port: "8000", protocol: "TCP"}]}]}]}}' <<< "$wall"
+  else
+    jq --arg back "$back" --arg ns "$ns" '{apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: {name: $back, namespace: $ns}, spec: {podSelector: {matchLabels: {"cnpg.io/cluster": $back}}, policyTypes: ["Ingress"],
+      ingress: [{from: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": "cnpg-system"}}}], ports: [{port: 8000, protocol: "TCP"}]}]}}' <<< "$first"
+  fi
+  # It has no "plugins", so it only reads the copies and never adds one.
+  jq --arg back "$back" --arg db "$db" --arg place "$place" --arg name "$name" --arg owner "$owner" --arg helper "$HELPER" '{apiVersion, kind, metadata: {name: $back, namespace: .metadata.namespace}, spec: (.spec | {instances: 1, imageName, storage, resources, postgresql: {parameters: (.postgresql.parameters // {} | with_entries(select(.key | IN("max_connections", "shared_buffers"))))},
     enablePDB: false, managed: {services: {disabledDefaultServices: ["ro", "r"]}},
-    bootstrap: {recovery: {source: "copies", recoveryTarget: {targetLSN: $place}}},
-    externalClusters: [{name: "copies", plugin: {name: "barman-cloud.cloudnative-pg.io", parameters: {barmanObjectName: (.plugins[] | select(.name == "barman-cloud.cloudnative-pg.io").parameters.barmanObjectName), serverName: $db}}}]})}' <<< "$first"
+    bootstrap: {recovery: ({source: "copies", database: $name, owner: $owner} + if $place == "" then {} else {recoveryTarget: {targetLSN: $place}} end)},
+    externalClusters: [{name: "copies", plugin: {name: $helper, parameters: {barmanObjectName: (.plugins[] | select(.name == $helper).parameters.barmanObjectName), serverName: $db}}}]})}' <<< "$first"
 } | k "$c" apply -f - > /dev/null
-gone() { k "$c" -n "$ns" delete "clusters.postgresql.cnpg.io/$back" "networkpolicy/$back" --ignore-not-found --timeout=120s > /dev/null; }
+gone() { k "$c" -n "$ns" delete "$CLUSTER/$back" "$([ -n "$wall" ] && echo ciliumnetworkpolicies.cilium.io || echo networkpolicy)/$back" --ignore-not-found --timeout=120s > /dev/null; }
 [ "$keep" = keep ] || trap 'gone; rm -rf "${TMP:?}"' EXIT
-k "$c" -n "$ns" wait "clusters.postgresql.cnpg.io/$back" --for=condition=Ready --timeout=900s > /dev/null
+k "$c" -n "$ns" wait "$CLUSTER/$back" --for=condition=Ready --timeout=900s > /dev/null
 echo "$back answers after $SECONDS s"
 
-is=$(in_db "$back" "$name" "$rows")
-paste -d ' ' <(echo "$was") <(echo "$is" | awk '{print "and " $NF}')
-if [ "$was" = "$is" ]; then echo "every table has as many rows as the first one had at $place"; else echo "the two differ"; exit 1; fi
-if [ "$keep" = keep ]; then echo "$back stays"; else echo "$back is taken away again"; fi
+if [ -n "$was" ]; then
+  is=$(in_db "$c" "$ns" "$back" "$name" "$ROWS")
+  paste -d ' ' <(echo "$was") <(echo "$is" | awk '{print "and " $NF}')
+  if [ "$was" = "$is" ]; then echo "every table has as many rows as the first one had at $place"; else echo "the two differ"; exit 1; fi
+else
+  through_its_door "$c" "$ns" "$back" "$name" "$ROWS" | sed 's/^/  /'
+  size="cnpg_pg_database_size_bytes{datname=\"$name\"}"
+  echo "the first one has $(figure "$c" "$ns" "$db" "$size") bytes, the second one $(figure "$c" "$ns" "$back" "$size")"
+fi
+if [ "$keep" = keep ]; then echo "$back stays. When you are done with it: kubectl --context k3d-$c -n $ns delete $CLUSTER/$back"; else echo "$back is taken away again"; fi

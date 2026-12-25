@@ -46,6 +46,7 @@ start() {
     k platform -n sign-in rollout status deploy/keycloak --timeout=600s
     return
   fi
+  . copies/lib.sh; back_first platform sign-in/10-database.yaml || return 1      # was it lost? Then it comes back from its copies, as soon as it has some
   k platform apply -f sign-in/10-database.yaml
   k platform -n sign-in wait cluster.postgresql.cnpg.io/sign-in-db --for=condition=Ready --timeout=600s
   k platform apply -k sign-in
