@@ -4,7 +4,7 @@ import { createServer, request, type IncomingMessage, type Server, type ServerRe
 import { setTimeout as wait } from 'node:timers/promises'
 import { Books } from './books.ts'
 import { endpoints, whoIs } from './callers.ts'
-import { mayCall, partnerPort, read, tooMuch, words, type Partner } from './partners.ts'
+import { mayCall, partnerPort, read, tooMuch, words, type Caller, type Partner } from './partners.ts'
 import { answerAs } from './pretend.ts'
 
 const env = (name: string, otherwise: string) => process.env[name] ?? otherwise
@@ -26,10 +26,12 @@ async function text(request: IncomingMessage): Promise<string> {
 
 async function serve(name: string, asked: IncomingMessage, response: ServerResponse) {
   const url = new URL(asked.url ?? '/', 'http://here'), method = asked.method ?? 'GET'
-  let caller, fields: string[] = [], status = 500, body: object = {}
+  let caller: Caller | undefined, fields: string[] = [], status = 500, body: object = {}
   const refuse = (status: number, why?: string) => { if (why) throw Object.assign(new Error(why), { status }) }
   try {
-    caller = await who(asked.socket.remoteAddress ?? '').catch(() => refuse(503, `We can't see who is calling right now. Try again in a minute.`)) ?? undefined
+    const found = await who(asked.socket.remoteAddress ?? '').catch(() => refuse(503, `We can't see who is calling right now. Try again in a minute.`))
+    if (!found) refuse(503, `We can't see yet who is calling. Try again in a second.`)      // never 403: an app takes that for a no
+    if (found !== 'no app') caller = found ?? undefined
     const sent = await text(asked), partner = partners.get(name)
     let said: unknown = Object.fromEntries(url.searchParams)
     if (sent) try { said = JSON.parse(sent) } catch { refuse(400, 'Send JSON. Then we can see which data leaves us.') }
