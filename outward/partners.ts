@@ -36,14 +36,25 @@ export function read(folder: string, before = new Map<string, Partner>(), troubl
   return all
 }
 
+const FREE = ['reference', 'currency', 'day', 'payouts']       // words that say nothing about a person
+const things = (value: unknown) => value !== null && typeof value === 'object'
+/** Every word in what an app sends, however deep it lies. A value without a word is never fine. */
+export const words = (said: unknown): string[] => !things(said) ? [] : [...new Set(Object.entries(said as object).flatMap(([word, value]) =>
+  !Array.isArray(said) ? [word, ...words(value)] : things(value) ? words(value) : ['a value without a word']))]
+
 const plain = (word: string) => word.toLowerCase().replace(/[-_]/g, '')       // company-number, company_number and companyNumber are one word
 
-/** Nothing when the call may go. Otherwise the sentence for whoever wrote the app. */
-export function no(partner: Partner, caller: Caller | undefined, fields: string[]): string | undefined {
+const ask = (partner: Partner, caller: Caller) => `Ask Security: pave partner request ${partner.name} --app ${caller.app}`
+
+/** Nothing when this app reaches this partner. Otherwise the sentence for whoever wrote the app. */
+export function mayCall(partner: Partner, caller: Caller | undefined): string | undefined {
   if (!caller) return `Only an app of ours reaches ${partner.name}, and this caller is none.`
-  const ask = `pave partner request ${partner.name} --app ${caller.app}`, open = Object.hasOwn(partner.openTo, caller.app) ? partner.openTo[caller.app] : undefined
-  if (!open) return `${partner.name} is not open to ${caller.app}. Ask Security: ${ask}`
+  if (!Object.hasOwn(partner.openTo, caller.app)) return `${partner.name} is not open to ${caller.app}. ${ask(partner, caller)}`
   if (!partner.addresses[caller.environment]?.length) return `${partner.name} has no address for ${caller.environment}, so nothing leaves from there. Security can add one: guardrails/partners/${partner.name}.yaml`
-  const more = fields.filter(f => !open.sends.some(s => plain(s) === plain(f)))
-  if (more.length) return `${caller.app} may send ${open.sends.join(', ')} to ${partner.name}, but not ${more.join(', ')}. Ask Security: ${ask}`
+}
+
+/** Nothing when these words may leave us. */
+export function tooMuch(partner: Partner, caller: Caller, fields: string[]): string | undefined {
+  const { sends } = partner.openTo[caller.app], more = fields.filter(f => ![...sends, ...FREE].some(s => plain(s) === plain(f)))
+  if (more.length) return `${caller.app} may send ${sends.join(', ')} to ${partner.name}, but not ${more.join(', ')}. ${ask(partner, caller)}`
 }

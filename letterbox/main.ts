@@ -10,7 +10,7 @@ const environment = env('ENVIRONMENT')
 const settings = {
   environment, say,
   pave: env('PAVE', 'http://api.pavedroads.localhost:7080'),
-  shelves: env('SHELVES', 'http://openbao.openbao.svc:8200'),
+  shelves: env('SHELVES', 'http://openbao.openbao.svc.cluster.local:8200'),
   passFor: (whom: 'pave' | 'shelves') => readFileSync(`${env('PASSES', '/var/run/secrets/letterbox')}/${whom}`, 'utf8').trim(),
   key: file('KEY_FILE'),
   permitKey: environment === 'production' ? file('PERMIT_KEY_FILE') : undefined,

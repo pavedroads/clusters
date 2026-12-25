@@ -8,16 +8,24 @@ An app that names a partner under `calls` finds its address in a setting, such a
 2. **Is the partner open to this app, here?** That stands in `partners/<name>.yaml` of [guardrails](https://github.com/pavedroads/guardrails).
 3. **May this data leave us?** Only the words under `sends` in the same file.
 
-A no is one sentence that says how to ask: "bank is not open to refunds. Ask Security: pave partner request bank --app refunds". When Security takes an app or a partner out of the file, the way is closed about a minute later.
+A no is one sentence that says how to ask: "bank is not open to refunds. Ask Security: pave partner request bank --app refunds". When Security takes an app or a partner out of the file, the way closes about a minute later.
 
-**Our partners are pretend ones,** because our firm is invented. The program answers in their place, and says so in every answer:
+A word that is not in the file is refused, however deep it lies. Four words go everywhere, because they say nothing about a person: `reference`, `currency`, `day`, `payouts`.
 
-| Call | Answer |
-|---|---|
-| `POST /<anything>` with JSON | 201 `{"id": "…", "state": "accepted", "pretend": true}`. The same `Idempotency-Key` gives the same `id`, so nothing is paid twice |
-| `GET /<anything>/<id>` | 200 `{"id": "…", "state": "done"}` |
+**Our partners are pretend ones,** because our firm is invented. The program plays them, and says so in the header `x-pretend`. Every call shows `Authorization: Bearer <key>`, every POST an `Idempotency-Key`. Money is a whole number of pence.
 
-A partner with `calls: [refunds]` also answers two seconds later: `POST /callbacks/<partner>` at the public address of the app, signed in `x-signature` with HMAC-SHA-256 over the text. The key is the one that the app showed as `Authorization: Bearer <key>`.
+| Partner | Call | Answer |
+|---|---|---|
+| card-processor | `POST /charges {"amount", "currency", "token", "reference"}` | 201 `{"charge": "ch_…", "state": "taken"}`. `declined` for `tok_declined_…`, two seconds later for `tok_slow_…` |
+| card-processor | `POST /refunds {"amount", "currency", "token": "ch_…", "reference"}` | 202 `{"state": "pending"}`. Five seconds later it calls the app |
+| bank | `POST /payout-files {"day", "payouts": [{"business-name", "account", "amount"}]}` | 202 `{"taken": 2}` |
+| bank | `GET /balance` | `{"balance", "currency", "at"}`: charges, minus refunds, minus payouts, for each environment |
+| identity-check | `POST /checks {"name", "address", "company-number"}` | `{"state": "real"}`, or `not-found` when the number ends in 9 |
+
+- The same `Idempotency-Key` gives the same answer (200 instead of 201), and no money moves twice. With another body it is 409.
+- **The later call** of the card processor goes to `POST /callbacks/card-processor` at the public address of the app: `{"reference": "ref_…", "state": "paid"}`, or `failed` when the amount ends in 13. The header is `Partner-Signature: t=<seconds>,v1=<HMAC-SHA-256 of "<t>.<body>" with the key of the app, in hex>`. When nobody answers, it tries again until the signature is five minutes old.
+- A no: 401 no key or one with less than 16 letters, 400 a call that makes no sense, 403 not open, 422 a word too many, 503 the partner is down.
+- Sums, answers and replies stand in one file (`books.ts`), so a restart changes nothing. The key of an app is never written down.
 
 A real partner needs one more part: the call goes on to the address in the file. That part is not built.
 

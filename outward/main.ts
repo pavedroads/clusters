@@ -1,17 +1,21 @@
 // The one way out to a partner. Each partner has a port of its own. Every call leaves one line: who, to whom, which words, never a value.
 import { existsSync } from 'node:fs'
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { setTimeout as wait } from 'node:timers/promises'
+import { Books } from './books.ts'
 import { endpoints, whoIs } from './callers.ts'
-import { no, partnerPort, read, type Partner } from './partners.ts'
-import { answerAs, replyOf } from './pretend.ts'
+import { mayCall, partnerPort, read, tooMuch, words, type Partner } from './partners.ts'
+import { answerAs } from './pretend.ts'
 
 const env = (name: string, otherwise: string) => process.env[name] ?? otherwise
 const FOLDER = env('PARTNERS', '/etc/partners')       // the files of guardrails/partners
 const DOWN = env('DOWN', '/etc/down')                 // for a drill: a file with the name of a partner takes that partner down
-const REPLY_AFTER = Number(env('REPLY_AFTER_MS', '2000')), LOOK_EVERY = Number(env('LOOK_EVERY_MS', '5000'))
+const DOOR = env('DOOR', '')                          // for tests: where every reply goes, whatever its name
+const LOOK_EVERY = Number(env('LOOK_EVERY_MS', '5000')), TRY_AGAIN = Number(env('TRY_AGAIN_MS', '5000'))
 const say = (level: string, text: string, more: object = {}) => console.log(JSON.stringify({ at: new Date().toISOString(), level, text, ...more }))
 
 const who = whoIs(process.env.ENDPOINTS_URL ? async () => (await (await fetch(process.env.ENDPOINTS_URL!)).json() as any).items : endpoints)
+const books = new Books(env('BOOKS', '/var/lib/outward/books.jsonl'))
 let partners = new Map<string, Partner>()
 
 async function text(request: IncomingMessage): Promise<string> {
@@ -20,31 +24,53 @@ async function text(request: IncomingMessage): Promise<string> {
   return all
 }
 
-async function serve(name: string, request: IncomingMessage, response: ServerResponse) {
-  const url = new URL(request.url ?? '/', 'http://here'), method = request.method ?? 'GET'
+async function serve(name: string, asked: IncomingMessage, response: ServerResponse) {
+  const url = new URL(asked.url ?? '/', 'http://here'), method = asked.method ?? 'GET'
   let caller, fields: string[] = [], status = 500, body: object = {}
+  const refuse = (status: number, why?: string) => { if (why) throw Object.assign(new Error(why), { status }) }
   try {
-    caller = await who(request.socket.remoteAddress ?? '').catch(() => { throw Object.assign(new Error(`We can't see who is calling right now. Try again in a minute.`), { status: 503 }) })
-    const sent = await text(request), partner = partners.get(name)
-    let said: unknown
-    try { said = sent ? JSON.parse(sent) : {} } catch { throw Object.assign(new Error('Send JSON. Then we can see which data leaves us.'), { status: 400 }) }
-    fields = [...new Set([...(Array.isArray(said) ? said : [said]).flatMap(one => Object.keys(one ?? {})), ...url.searchParams.keys()])]
-    const why = partner ? no(partner, caller, fields) : `${name} is closed for everybody.`
-    if (why) throw Object.assign(new Error(why), { status: 403 })
-    if (existsSync(`${DOWN}/${name}`)) throw Object.assign(new Error(`${name} does not answer.`), { status: 503 })
-    const asked = { method, path: url.pathname, key: String(request.headers['idempotency-key'] ?? '') || undefined, pass: /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1] }
-    const answer = answerAs(partner!, caller!, asked), reply = replyOf(partner!, caller!, asked, answer);
+    caller = await who(asked.socket.remoteAddress ?? '').catch(() => refuse(503, `We can't see who is calling right now. Try again in a minute.`)) ?? undefined
+    const sent = await text(asked), partner = partners.get(name)
+    let said: unknown = Object.fromEntries(url.searchParams)
+    if (sent) try { said = JSON.parse(sent) } catch { refuse(400, 'Send JSON. Then we can see which data leaves us.') }
+    if (said === null || typeof said !== 'object') refuse(400, 'Send words with values, such as {"amount": 1250}.')
+    fields = [...new Set([...words(said), ...url.searchParams.keys()])]
+    refuse(403, partner ? mayCall(partner, caller) : `${name} is closed for everybody.`)
+    refuse(422, tooMuch(partner!, caller!, fields))
+    refuse(503, existsSync(`${DOWN}/${name}`) ? `${name} does not answer.` : undefined)
+    const answer = answerAs(partner!, caller!, { method, path: url.pathname, said, key: String(asked.headers['idempotency-key'] ?? ''), pass: /^Bearer (.+)$/.exec(asked.headers.authorization ?? '')?.[1] ?? '' }, books);
     ({ status, body } = answer)
-    if (reply) setTimeout(() => fetch(reply.url, { method: 'POST', body: reply.body, headers: { 'content-type': 'application/json', 'x-signature': reply.signature }, signal: AbortSignal.timeout(10_000) })
-      .then(r => say('info', `${name} replied to ${caller!.app}: ${r.status}`), e => say('warn', `${name} could not reply to ${caller!.app}: ${e.cause?.code ?? e.message}`)), REPLY_AFTER).unref()
+    if (answer.after) await wait(answer.after)
   } catch (error) {
     status = (error as any).status ?? 500
     body = { message: status === 500 ? 'Something went wrong here. Platform can see it.' : (error as Error).message }
     if (status === 500) say('error', String(error))
   }
-  response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+  response.writeHead(status, { 'content-type': 'application/json', 'x-pretend': 'this partner is invented' }).end(JSON.stringify(body))
   say(status < 400 ? 'info' : 'warn', `${caller ? `${caller.app}/${caller.component} in ${caller.environment}` : 'somebody unknown'} called ${name}: ${status}`, { method, path: url.pathname, fields, ...(status < 400 ? {} : { why: (body as any).message }) })
 }
+
+/** The status, or why there was none. */
+const post = (url: string, body: string, headers: Record<string, string>) => new Promise<any>(done => {
+  const { host, pathname } = new URL(url), [hostname, port] = (DOOR || host).split(':')
+  request({ hostname, port, path: pathname, method: 'POST', headers: { ...headers, host }, signal: AbortSignal.timeout(5_000) }, answer => { answer.resume(); done(answer.statusCode) })
+    .on('error', (e: any) => done(e.code ?? e.message)).end(body)
+})
+
+/** A partner that answers later tries again until its signature is five minutes old. */
+const trying = new Map<string, number>()
+async function reply() {
+  for (const [key, { url, body, signature, at }] of books.owed) {
+    if (Date.now() < (trying.get(key) ?? at)) continue
+    const [partner, app] = key.split('/'), late = Date.now() - at
+    trying.set(key, Date.now() + Math.max(TRY_AGAIN, late))
+    const answer = await post(url, body, { 'content-type': 'application/json', 'partner-signature': signature })
+    say(answer < 300 ? 'info' : 'warn', `${partner} replied to ${app}: ${answer}`)
+    if (answer < 300 || late > 280_000) { books.write({ key, replied: true }); trying.delete(key) }
+  }
+  setTimeout(reply, 250)
+}
+void reply()
 
 const open = new Map<string, Server>()
 let trouble = new Set<string>()
@@ -54,7 +80,7 @@ function look() {
   for (const line of now) if (!trouble.has(line)) say('error', line)
   trouble = now
   for (const name of partners.keys()) if (!open.has(name)) {
-    open.set(name, createServer((request, response) => void serve(name, request, response)).listen(partnerPort(name)))
+    open.set(name, createServer((asked, response) => void serve(name, asked, response)).listen(partnerPort(name)))
     say('info', `${name} has the port ${partnerPort(name)}`)
   }
 }
