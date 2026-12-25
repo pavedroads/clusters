@@ -10,11 +10,12 @@ code() { curl -s -m 20 -o /dev/null -w '%{http_code}' -H "Host: $1.pavedroads.lo
 ask() { k "$1" -n check exec pod/ask -- "${@:2}" 2>&1 || true; }          # one command inside a pod of that cluster
 
 echo "== the clusters"
+for c in "${CLUSTERS[@]}"; do k "$c" delete namespace check check-staging --ignore-not-found --timeout=90s >/dev/null; done      # an earlier check may still be tidying up
 for c in "${CLUSTERS[@]}"; do
   is "$c: every node is ready" "$(k "$c" get nodes -o json | jq '[.items[].status.conditions[] | select(.type == "Ready" and .status != "True")] | length')" 0
   is "$c: every pod runs or is done" "$(k "$c" get pods -A -o json | jq -r '[.items[] | select(.status.phase != "Succeeded") | select(([.status.containerStatuses[]?.ready] | all | not) or .status.phase != "Running") | .metadata.name] | join(" ")')" ""
   k "$c" create namespace check --dry-run=client -o yaml | k "$c" apply -f - >/dev/null
-  k "$c" -n check get pod ask >/dev/null 2>&1 || k "$c" -n check run ask --image=docker.io/curlimages/curl:8.23.0 --restart=Never --command -- sleep 3600 >/dev/null
+  k "$c" -n check get pod ask >/dev/null 2>&1 || k "$c" -n check run ask --image=curlimages/curl:8.23.0 --restart=Never --command -- sleep 3600 >/dev/null
   k "$c" -n check wait pod/ask --for=condition=Ready --timeout=120s >/dev/null || no "$c: the pod for the questions does not start"
 done
 

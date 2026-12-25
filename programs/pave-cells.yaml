@@ -109,12 +109,12 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: cells
-          image: ghcr.io/pavedroads/pave:0.0.4@sha256:2829d5175e168b6c2a5a54d8f493b8c504fbb8673f7f7bbe04b7fb9465488ca7
+          image: ghcr.io/pavedroads/pave:0.0.22@sha256:d12c445b00c4b1f8561046a3acc3802f369f540f39195420f69fb0b648a1077b
           args: [cells]
           env:
             # Where the clusters get the images of the apps. The store "images" stands in for ghcr.io until the signed store holds them.
             # Then: store.pavedroads.internal/pavedroads
-            - {name: REGISTRY, value: ghcr.io/pavedroads}
+            - {name: REGISTRY, value: store.pavedroads.internal/pavedroads}
             # Address of the store for copies, its number, its bucket. Empty: production makes no copies.
             - {name: COPIES, value: "http://files.pavedroads.localhost:7080 198.18.3.250 copies-production"}
             # "yes", because the private gateway asks for a sign-in (staff-door/). With "no" no page for our own people opens, also no preview.

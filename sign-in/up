@@ -29,11 +29,11 @@ prepare() {
   fi
 }
 
-# Is the image of "people" in our store? Asking is quicker than waiting for a pod that cannot start.
+# Is the image of "people" in our signed store? The filler brings it within minutes. Asking is quicker than waiting for a pod that cannot start.
 people_image() {
-  local tag; tag=$(sed -n 's|.*image: ghcr.io/pavedroads/people:||p' sign-in/30-people.yaml)
-  curl -fsS -o /dev/null -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' "http://$FROM/v2/ghcr.io/pavedroads/people/manifests/${tag#*@}" 2>/dev/null ||
-    { echo "The image ghcr.io/pavedroads/people:$tag is not in the store of images. Until it is there nobody has an account"; return 1; }
+  local image; image=$(sed -n 's|.*image: store.pavedroads.internal/||p' sign-in/30-people.yaml)
+  signed_api "${image%@*}/manifests/${image#*@}" -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json' --retry 18 --retry-delay 10 2>/dev/null ||
+    { echo "The image $image is not in the signed store. Until it is there nobody has an account. docker logs filler says why"; return 1; }
 }
 
 start() {

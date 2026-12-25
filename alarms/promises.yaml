@@ -1,0 +1,13 @@
+# What each app promises, from its app file. The release controller shows it, and the rules compare the calls with it.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: promises, namespace: openriti-observability-plane, labels: {release: observability-metrics-prometheus}}
+spec:
+  namespaceSelector: {matchNames: [pave]}
+  selector: {matchLabels: {app.kubernetes.io/name: pave-releases}}
+  podMetricsEndpoints:
+    - port: figures
+      interval: 60s
+      honorLabels: true          # `app` and `component` are those of the promise, not those of the program that shows it
+      metricRelabelings:
+        - {action: keep, sourceLabels: [__name__], regex: "pave_goal_(seconds|availability)"}

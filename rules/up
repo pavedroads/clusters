@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The last check before a program starts. "./up rules" calls it, always last: it refuses whatever is not signed.
 #   rules/up                     all steps, in order. Safe to run again
-#   rules/up kyverno look        only these: Kyverno runs and refuses nothing yet, and "look" says what the rules would refuse
+#   rules/up try                 the rules refuse nothing and only warn, and "look" shows what they would refuse. For the days before
 #   rules/up fence               Kyverno may talk to our store, to Kubernetes and to nobody else. Not part of "all steps": do it when everything works
 #   rules/up off nonprod         takes the rules of one cluster away again. Kyverno stays. For the days of building only
 cd "$(dirname "$0")/.." || exit 1; . ./lib.sh
@@ -18,6 +18,7 @@ one_kyverno() {
 kyverno() { each one_kyverno "${CLUSTERS[@]}"; }
 
 files() { # files CLUSTER: the rules of this cluster, filled in, below $TMP
+  local ours; mapfile -t ours < <(grep -l '^# clusters: ' programs/*.yaml sign-in/*.yaml)      # each says where it runs, and names its image by digest
   mkdir -p "$TMP/trust" "$TMP/rules/$1"
   cp rules/trust/trusted_root.json "$TMP/trust/"
   if [ -s "$PERMIT" ]; then cp "$PERMIT" "$TMP/trust/permit.pub"; else
@@ -25,22 +26,30 @@ files() { # files CLUSTER: the rules of this cluster, filled in, below $TMP
     openssl ecparam -name prime256v1 -genkey -noout | openssl ec -pubout -out "$TMP/trust/permit.pub" 2>/dev/null
   fi
   docker run --rm --network none --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/rules:/rules:ro" -v "$GUARD:/security:ro" -v "$TMP/trust:/trust:ro" -v "$TMP/rules:/out" \
-    "$RUN_IMAGE" /rules/render.ts "/rules/$1.json" /trust "/out/$1" /security > /dev/null
+    -v "$PWD/programs:/programs:ro" -v "$PWD/sign-in:/sign-in:ro" "$RUN_IMAGE" /rules/render.ts "/rules/$1.json" /trust "/out/$1" /security "${ours[@]/#//}" > /dev/null
 }
 
-rules() {
+lists() { # what others built and the cluster needs before the check can answer. Our own programs stand in programs/
   local c spaces
   for c in "${CLUSTERS[@]}"; do
-    if [ ! -s "rules/start-images/$c.txt" ]; then
-      mapfile -t spaces < <(jq -r '.start[]' "rules/$c.json")
-      rules/start-images.sh "k3d-$c" "${spaces[@]}" > "rules/start-images/$c.txt"
-      echo "$c: rules/start-images/$c.txt is new, made from what runs now. Read it: whatever stands there starts without a signature"
-    fi
+    [ ! -s "rules/start-images/$c.txt" ] || continue
+    mapfile -t spaces < <(jq -r '.start[]' "rules/$c.json"); mkdir -p rules/start-images
+    rules/start-images.sh "k3d-$c" "${spaces[@]}" | awk '!/\/pavedroads\// || /\/pavedroads\/images\//' > "rules/start-images/$c.txt"
+    echo "$c: rules/start-images/$c.txt is new, made from what runs now. Read it: whatever stands there starts without a signature"
+  done
+}
+
+rules() { # rules [warn]
+  local c
+  lists
+  for c in "${CLUSTERS[@]}"; do
     files "$c"
+    if [ "${1:-}" = warn ]; then sed -i 's/validationActions: \[Deny\]/validationActions: [Warn]/; s/failurePolicy: Fail/failurePolicy: Ignore/' "$TMP/rules/$c"/*.yaml; fi
     k "$c" apply --server-side --force-conflicts -f "$TMP/rules/$c"
     k "$c" wait imagevalidatingpolicies --all --for=jsonpath='{.status.conditionStatus.ready}'=true --timeout=180s
   done
 }
+try() { rules warn; look; }
 
 look() { # Would everything that runs now start again?
   local c bad=0
@@ -59,5 +68,5 @@ fence() {
 
 if [ "${1:-}" = off ]; then number "${2:-}" > /dev/null; files "$2"; k "$2" delete --ignore-not-found -f "$TMP/rules/$2"; echo "$2 starts everything again, also what nobody signed"; exit; fi
 if [ $# = 0 ]; then set -- "${STEPS[@]}"; fi
-for step; do [[ " ${STEPS[*]} fence " == *" $step "* ]] || { echo "no step $step. There are: ${STEPS[*]} fence, and off CLUSTER"; exit 3; }; done
+for step; do [[ " ${STEPS[*]} try fence " == *" $step "* ]] || { echo "no step $step. There are: ${STEPS[*]} try fence, and off CLUSTER"; exit 3; }; done
 for step; do printf '\n-- %s\n' "$step"; "$step"; done
