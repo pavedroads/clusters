@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
-# Takes the three clusters and everything that "up" made away again, inside the machine "clusters". Asks nothing.
-#   ./down              everything, also the keys and the copies of data
-#   ./down --keep       keeps the keys and the copies (/srv/secrets, /srv/files), so that "up" brings back the same platform
-# The images in /srv/store stay in both cases, because it takes long to fetch them again.
+# Takes the three clusters and everything that "up" made away again, inside the machine "clusters". Asks nothing, and says first what is lost.
+#   ./down               the data stays: the keys, the copies and files of apps, our signed images. "up" makes the clusters again with them
+#   ./down --with-data   the data too. Nobody can bring it back
+# The images that others built (/srv/store) stay in both cases, because it takes long to fetch them again.
 cd "$(dirname "$0")"
-case "${1:-}" in "" | --keep) ;; *) sed -n '2,5p' "$0"; exit 3 ;; esac      # a word it does not know must not take everything away
+case "${1:-}" in "" | --with-data) ;; *) sed -n '2,5p' "$0"; exit 3 ;; esac      # a word it does not know must not take everything away
 . ./lib.sh
+alone up
+echo "What stands only on the disks of the clusters goes now: the values in OpenBao (in \"platform\" that is the key of the App pave), the lines and figures, and every database since its last copy."
 docker ps -aq --filter label=app=pavedroads | xargs -r docker rm -f >/dev/null      # door, stores and whatever else "box" made. First, because k3d does not remove a network with strangers in it
 for c in "${CLUSTERS[@]}"; do k3d cluster delete "$c" >/dev/null 2>&1 || true; docker network rm "k3d-$c" >/dev/null 2>&1 || true; done
 docker network rm store >/dev/null 2>&1 || true
-if [ "${1:-}" != --keep ]; then sudo rm -rf "${CLUSTERS_SECRETS:?}" "${COPIES:?}"; fi
+if [ "${1:-}" = --with-data ]; then sudo rm -rf "${CLUSTERS_SECRETS:?}" "${COPIES:?}" "${SIGNED_STORE:?}"; fi
 sudo sed -i '/ store\.pavedroads\.internal$/d' /etc/hosts
 sudo systemctl disable clusters.service clusters-files.service 2>/dev/null || true; sudo systemctl stop clusters-files.service 2>/dev/null || true
 sudo rm -f /etc/systemd/system/clusters.service /etc/systemd/system/clusters-files.service; sudo systemctl daemon-reload
 left=$({ docker ps -aq --filter label=app=pavedroads; docker ps -aq --filter label=app=k3d; docker network ls -q --filter label=app=pavedroads; docker volume ls -q --filter label=app=k3d; } | wc -l)
-if [ "$left" = 0 ]; then echo "nothing of ours is left"; else echo "$left things are left:"; docker ps -a --filter label=app=k3d; docker network ls --filter label=app=pavedroads; docker volume ls --filter label=app=k3d; exit 1; fi
+if [ "$left" != 0 ]; then echo "$left things are left:"; docker ps -a --filter label=app=k3d; docker network ls --filter label=app=pavedroads; docker volume ls --filter label=app=k3d; exit 1; fi
+if [ "${1:-}" = --with-data ]; then echo "Nothing of ours is left but the images of others in $STORE."; else echo "No cluster is left. The data is still here: $CLUSTERS_SECRETS (keys), $COPIES (copies and files), $SIGNED_STORE (our images). ./down --with-data takes it away too."; fi

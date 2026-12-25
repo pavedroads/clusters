@@ -6,7 +6,11 @@ openSearchSetup: {enabled: false}
 adapter: {enabled: false}
 opentelemetry-collector:
   resources: {requests: {memory: 64Mi}}          # the module asks for 100. It may still take its 200
-  extraEnvs: []                                  # the sender needs no password of the store
+  # The sender needs no password of the store, but the door wants to know which cluster hands something in. The module has no place for that, so it stands on the command line, by name only.
+  extraEnvs:
+    - {name: SIGNALS_PASS, valueFrom: {secretKeyRef: {name: signals-pass, key: header}}}
+  command:
+    extraArgs: ['"--config=yaml:exporters::otlp::headers::authorization: ${env:SIGNALS_PASS}"']
 opentelemetryCollectorCustomizations:
   tailSampling: {enabled: true, spansPerSecond: 100, numTraces: 2000, expectedNewTracesPerSec: 50}
   http:

@@ -58,6 +58,9 @@ spec:
     - expression: >-
         variables.programs.all(c, c.?env.orValue([]).all(e, !e.name.matches('{{LOADS}}')))
       message: "SEC-01: a setting that makes the program load other code."
+    # "NODE_" here and "OPTIONS" in a ConfigMap make one name, and nobody sees both at once.
+    - expression: variables.programs.all(c, c.?envFrom.orValue([]).all(e, e.?prefix.orValue('') == ''))
+      message: "SEC-01: settings come in under their own names, without a prefix. Otherwise nobody sees which name comes out."
     - expression: >-
         variables.apps.all(c, c.?volumeMounts.orValue([]).all(m, {{MOUNTS}}.exists(p, m.mountPath == p || m.mountPath.startsWith(p + '/')) && !m.mountPath.contains('..')))
       message: "SEC-01: files may be put into {{MOUNTS_WORDS}} only, never over the program."

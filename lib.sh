@@ -28,6 +28,15 @@ home_of() { if [ "$1" = production ]; then echo production; else echo nonprod; f
 k() { local c=$1; shift; kubectl --context "k3d-$c" "$@"; }
 nodes() { local r; for r in server agent; do docker ps -a --filter "label=k3d.cluster=$1" --filter "label=k3d.role=$r" --format '{{.Names}}' | sort; done; }
 
+# alone WHAT [SECONDS]    one at a time: a second run in the middle of the first one would take its half-made work for an accident. Whoever comes second waits so long, and then hears who is at it.
+alone() {
+  local lock="$HOME/.clusters-$1"
+  [[ " ${ALONE_WITH:-} " != *" $1 "* ]] || return 0      # a script that this one started
+  exec {held}>> "$lock"
+  flock --wait "${2:-0}" "$held" || { echo "Somebody else is at work here: $(cat "$lock.who" 2>/dev/null). Nothing was changed. Wait until they are done." >&2; exit 4; }
+  echo "$0, process $$, since $(date +%T)" > "$lock.who"; export ALONE_WITH="${ALONE_WITH:-} $1"
+}
+
 caps() { awk '$1 == "cap" { n = toupper($2); gsub("-", "_", n); printf "export CAP_%s=%dm\n", n, $3 }' sizes.list; }
 fits() { awk '$1 == "limit" { l = $2 } $1 == "cap" { s += $3 } END { if (s > l) { printf "sizes.list adds up to %d MiB, the machine has %d\n", s, l; exit 1 } }' sizes.list; }
 
@@ -45,7 +54,7 @@ chart() {
   local c=$1 ns=$2 rel=$3 name=$4 v sum mark have a; shift 4
   read -r v sum < <(awk -v n="$name" '$1 == n { print $3, $4 }' charts.list) || { echo "charts.list does not know $name"; return 1; }
   echo "$sum  charts/$name-$v.tgz" | sha256sum -c --quiet
-  mark=$({ echo "$sum" "$@"; for a in "$@"; do if [ -f "$a" ]; then cat "$a"; fi; done; } | sha256sum | cut -c1-16)
+  mark=$({ echo "$sum" "$@"; for a in "$@"; do if [ -f "$a" ]; then cat "$a"; elif [ -f "${a#*=}" ]; then cat "${a#*=}"; fi; done; } | sha256sum | cut -c1-16)      # "-f FILE" and "--set-file name=FILE"
   have=$(helm --kube-context "k3d-$c" history "$rel" -n "$ns" --max 1 -o json 2>/dev/null | jq -r '.[0] | .status + " " + .description' || true)
   case "$have" in
     "deployed $mark") echo "$rel $v is as it should be"; return ;;
@@ -57,6 +66,14 @@ chart() {
 }
 
 key() { [ -s "$CLUSTERS_SECRETS/$1" ] || { mkdir -p "$(dirname "$CLUSTERS_SECRETS/$1")"; ( umask 077; printf %s "$(openssl rand -hex 24)" > "$CLUSTERS_SECRETS/$1" ); }; }
+
+# sender CLUSTER    the name and the password with which this cluster hands in its figures and traces. Prints what the door may know of it
+sender() {
+  local f=$CLUSTERS_SECRETS/signals/$1
+  key "signals/$1"
+  ( umask 077; printf %s "$1" > "$f.name"; printf 'Basic %s' "$(printf '%s:%s' "$1" "$(<"$f")" | base64 -w0)" > "$f.header" )
+  openssl passwd -5 -salt "$(sha256sum < "$f" | cut -c1-16)" -stdin < "$f"
+}
 
 # secret CLUSTER NAMESPACE NAME FIELD=FILE...    FILE is a path below the folder of secrets. No value ever stands on a command line.
 secret() {

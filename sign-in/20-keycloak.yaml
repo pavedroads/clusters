@@ -1,3 +1,4 @@
+# clusters: platform
 apiVersion: v1
 kind: ServiceAccount
 metadata: {name: keycloak, namespace: sign-in}

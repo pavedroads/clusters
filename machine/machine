@@ -47,12 +47,13 @@ image() { # the system inside a machine, by checksum. It counts only when a disk
 }
 
 settings() { # the first settings of each machine: our own public key, and one more for each file in keys/
-  local all t
+  local all t more=()
   [ -f "$home/key" ] || ssh-keygen -q -t ed25519 -N "" -C "demo machine" -f "$home/key"
-  all="$(cat "$home/key.pub" "$home"/keys/*.pub 2>/dev/null | awk 'NF > 1 {printf "%s\"%s %s\"", s, $1, $2; s = ", "}')"
+  for t in "$home"/keys/*.pub; do [ ! -f "$t" ] || more+=("$t"); done      # on a new computer there is none yet
+  all="$(cat "$home/key.pub" "${more[@]}" | awk 'NF > 1 {printf "%s\"%s %s\"", s, $1, $2; s = ", "}')"
   for t in "$here"/config/*.template.yaml; do sed "s|KEYS|$all|" "$t" > "${t%.template.yaml}.yaml"; done
   # The machines read these as users of their own.
-  chmod 755 "$here/config" "$IMAGES" "$KEYS"; chmod 644 "$here"/config/*.yaml; chmod 644 "$KEYS"/*.pub 2>/dev/null || true
+  chmod 755 "$here/config" "$IMAGES" "$KEYS"; chmod 644 "$here"/config/*.yaml; [ ${#more[@]} = 0 ] || chmod 644 "${more[@]}"
   cat > "$home/ssh_config" <<END
 # Made by \`machine up\`. The way in is a file inside the container, so no port is needed.
 Host clusters approval
@@ -66,6 +67,13 @@ Host clusters approval
   UserKnownHostsFile $home/known_hosts
   ProxyCommand docker exec -i pavedroads-%n-1 socat STDIO UNIX-CONNECT:/run/vm/ssh
 END
+}
+
+has_key() { # the approval machine waits for the key that opens its OpenBao, and only "key init" makes it
+  docker run --rm --pull never --network none --read-only --cap-drop ALL --user 10002:10002 -v pavedroads_approval-key-store:/store:ro --entrypoint test pavedroads-key -s /store/openbao-seal.age 2>/dev/null || {
+    echo "The approval machine needs a key first, and there is none on this computer. Two commands make it:" >&2
+    echo "  cp ~/.ssh/id_ed25519.pub '$KEYS/owner.pub'      your own public SSH key. Only its other half opens the spare copy" >&2
+    echo "  $0 key init" >&2; exit 2; }
 }
 
 ready() { # waits until a machine answers and has finished its first start
@@ -83,7 +91,8 @@ disk() { # qemu-img in a container without network and without any right. Only t
 }
 
 case "${1:-}" in
-  up) shift; settings; image "$CLUSTERS_GUEST"; image "$APPROVAL_GUEST"
+  up) shift; if [[ $# -eq 0 || " $* " == *" approval "* ]]; then has_key; fi
+      settings; image "$CLUSTERS_GUEST"; image "$APPROVAL_GUEST"
       compose build -q --with-dependencies "$@"; compose up -d "$@"
       for n in clusters approval; do   # all of them, or only those that were named
         if [[ $# -eq 0 || " $* " == *" $n "* ]] && running "$n"; then ready "$n"; fi
@@ -109,7 +118,8 @@ case "${1:-}" in
       esac ;;
   check) exec "$here/check" ;;
   compose) shift; settings; compose "$@" ;;
-  bring) into clusters 'sudo install -d -o "$(id -u)" -g "$(id -g)" /srv/clusters'
+  bring) [ -f "$here/../up" ] && [ -f "$here/../lib.sh" ] && [ ! -e "$here/../key" ] || { echo "The folder above $here is not the repository \"clusters\", so nothing was copied. Run machine/machine bring in a clone of it." >&2; exit 2; }
+      into clusters 'sudo install -d -o "$(id -u)" -g "$(id -g)" /srv/clusters'
       rsync -a --delete --exclude /.git --exclude-from "$here/../.gitignore" -e "ssh -F $home/ssh_config" "$here/../" clusters:/srv/clusters/ ;;
   *) sed -n '2,15p' "$0"; exit 2 ;;
 esac

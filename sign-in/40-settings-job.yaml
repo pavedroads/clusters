@@ -1,3 +1,4 @@
+# clusters: platform
 apiVersion: v1
 kind: ServiceAccount
 metadata: {name: sign-in-settings, namespace: sign-in}

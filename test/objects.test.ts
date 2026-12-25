@@ -43,6 +43,14 @@ test('every image of ours is named by its digest, so that nobody can put another
   for (const file of programs) for (const { where, it } of containers(file)) if (ours(it.image)) assert.match(it.image, /@sha256:[0-9a-f]{64}$/, where)
 })
 
+test('whoever builds the platform from Git gets every image of ours: from the signed store, which takes them from GitHub', () => {
+  const byHand = new Set<string>()      // these lie only where somebody put them by hand, until `pave` has built and signed them
+  for (const file of files.filter(file => /^(programs|sign-in)\/.*\.yaml$/.test(file.path))) for (const [, store, name] of file.text.matchAll(/^ *(?:- )?(?:image|repository): *["']?([a-z.]+)\/pavedroads\/([a-z-]+)/gm)) if (store !== 'store.pavedroads.internal') byHand.add(name!)
+  for (const name of byHand) assert.ok(['pave', 'portal'].includes(name), `${name}: name it as store.pavedroads.internal/pavedroads/${name}@sha256:...`)
+  const brought = text('stores/repositories.txt').split('\n')
+  for (const file of programs) for (const { it } of containers(file)) if (ours(it.image)) assert.ok(brought.includes(it.image.replace(/^[^/]+\//, '').replace(/[:@].*/, '')), `stores/repositories.txt does not name ${it.image}`)
+})
+
 test('every program of ours has a limit, no right to more, a disk that it can only read, and is not root', () => {
   for (const file of programs) for (const { where, it, pod } of containers(file)) {
     assert.ok(it.resources?.limits?.memory, `${where}: no limit for the memory`)

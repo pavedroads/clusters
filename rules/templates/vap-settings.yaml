@@ -1,4 +1,4 @@
-# A pod can take all lines of a ConfigMap or Secret as settings (envFrom), and the rule on pods sees only the name of that object. So the lines are read here.
+# A pod can take all lines of a ConfigMap or Secret as settings (envFrom), and the rule on pods sees only the name of that object. So the lines are read here, and the kind of a Secret too.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -14,6 +14,9 @@ spec:
   validations:
     - expression: "!object.?data.orValue({}).exists(name, name.matches('{{LOADS}}'))"
       message: "SEC-01: a setting that makes the program load other code."
+    # Kubernetes fills such a Secret with a pass for the cluster itself, and a pod could take it as a file.
+    - expression: "object.?type.orValue('') != 'kubernetes.io/service-account-token'"
+      message: "SEC-01: no pass for the cluster itself. An app gets a pass for the app that it calls, through reach in its file."
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

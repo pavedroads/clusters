@@ -1,4 +1,4 @@
-// The 21 cases of the last check, in a real cluster. Nothing starts: each pod is only shown to the cluster (--dry-run=server), and Kyverno and Kubernetes answer as they would.
+// The 24 cases of the last check, in a real cluster. Nothing starts: each pod is only shown to the cluster (--dry-run=server), and Kyverno and Kubernetes answer as they would.
 //   CASES=cases.json node --test rules/test/last-check.test.ts
 // Each case is asked twice, because an answer that was kept could be another one. Then once more with the internet off.
 import assert from "node:assert/strict";
@@ -43,6 +43,9 @@ const cases: [string, () => { ok: boolean; said: string }, RegExp | "starts"][] 
   ["blocked by Security, although somebody said yes to it", () => start(app("blocked")), /Security blocked this image/],
   ["with another start command", () => start(app("ours"), { command: ["/nodejs/bin/node", "-e", "1"] }), /the command it was signed with/],
   ["with a setting that loads other code", () => start(app("ours"), { env: [{ name: "NODE_OPTIONS", value: "--require /tmp/x.js" }] }), /load other code/],
+  ["with such a setting put together from two halves", () => start(app("ours"), { envFrom: [{ prefix: "NODE_", configMapRef: { name: "any" } }] }), /under their own names/],
+  ["with such a setting in the program that runs first", () => start(app("ours"), {}, { initContainers: [{ name: "x", image: app("ours"), envFrom: [{ prefix: "NODE_", configMapRef: { name: "any" } }] }] }), /under their own names/],
+  ["a Secret that Kubernetes fills with a pass for the cluster", () => kubectl(["create", "--dry-run=server", "-f", "-"], { apiVersion: "v1", kind: "Secret", type: "kubernetes.io/service-account-token", metadata: { name: "last-check", annotations: { "kubernetes.io/service-account.name": "default" } } }), /no pass for the cluster itself/],
   ["in a cell that somebody changed by hand", () => start(app("ours"), {}, { initContainers: [{ name: "x", image: app("noPermit") }] }), /nobody said yes/],
   ["with a container that was added later", () => add(app("ours")), /nothing may be added/],
   ["with a wait before it stops", () => start(app("ours"), { lifecycle: { preStop: { sleep: { seconds: 10 } } } }), "starts"],

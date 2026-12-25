@@ -1,7 +1,7 @@
 # When an alarm rings. Prometheus in "platform" works these out every 30 seconds, from the figures of all three clusters.
 # Nobody is called from here. The check on the approval machine reads which alarms ring (route.yaml), and opens the issue.
 #
-# Every alarm has the label "alarm", the last word of its page: https://pavedroads.dev/alarms/<alarm>/
+# Every alarm has the label "alarm", the last word of its page: https://pavedroads.github.io/handbook/alarms/<alarm>/
 #   about an app               app, component (<app>-<component>, as OpenRiti calls it), tier, environment, cluster
 #   about a part of our own    part (<namespace>/<name>, or what is missing), tier, cluster
 # "tier" says when somebody is called: critical day and night, standard in working hours, low on the morning list.
