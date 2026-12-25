@@ -14,6 +14,14 @@ what_pave_needs() { # nothing in pave-settings is secret
     --from-file=clusters.jwks.json="$TMP/clusters.jwks.json" --from-file=approval.jwks.json=rules/trust/approval.jwks.json
   settings sign-in approval-keys --from-file=approval.jwks.json=rules/trust/approval.jwks.json
   secret platform pave records-copy id=files/records.name secret=files/records      # the copy of every run record goes there. The account can add, and take nothing away
+  news_key
+}
+
+news_key() { # `org` locks for Pave what strangers may not read: who was in a team without a line, and each night a copy of the boards. A key that is there stays
+  local key=$CLUSTERS_SECRETS/pave/news.pem
+  [ -s "$key" ] || ( umask 077; mkdir -p "$(dirname "$key")"; openssl genpkey -algorithm X25519 -out "$key" )
+  secret platform pave news-key key=pave/news.pem
+  printf 'org/settings/pave.pub has to be this, or Pave cannot open it:\n%s\n' "$(openssl pkey -in "$key" -pubout)"
 }
 
 key_of_the_staff_door() { # each cluster signs the cookies of its own people. A new key only means that everybody signs in once more
