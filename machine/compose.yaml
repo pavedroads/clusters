@@ -14,9 +14,10 @@ x-small: &small
   logging: &logging {driver: local, options: {max-size: 20m, max-file: "3"}}
 
 # Walls own a network, and are the only ones that may set rules, only there.
+# Their image has no name here, so each of the three gets one of its own. Compose writes into an image for whom it was built: with one name for all, the last one built took the name,
+# the others looked out of date, and `machine up` started both machines again while all was well.
 x-walls: &walls
   <<: *small
-  image: pavedroads-walls
   build: {context: ., target: walls}
   user: "0:0"
   cap_add: [NET_ADMIN]
