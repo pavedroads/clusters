@@ -1,6 +1,11 @@
 # What each piece may take, in MiB (1024 x 1024 bytes). "node check-sizes.ts" adds it up and refuses what does not fit.
 # "cap" is the hard limit of a place: Docker stops a cluster at it, so one cluster never takes the memory of another.
 # "measured": what the program held in an idle hour, by ./measure, 25 December 2026. "asks", "guess": it did not run yet.
+#
+# The nodes of our machine run with more than their "cap" since 25 December 2026, because five apps went through their first versions side by side:
+# platform 7424, nonprod 6784, production-1 4736, production-2 3072. Together that is 1536 more than the machine has, and it holds only as long as not all of them are full at once.
+# So before the next "./power sizes" somebody decides: a larger machine (MEMORY), or fewer versions side by side. The command makes no node smaller than what its programs hold.
+#
 # where            MiB  what                                                      how we know
 limit            22528  the virtual machine                                       MEMORY in machine/compose.yaml
 cap platform      7040
