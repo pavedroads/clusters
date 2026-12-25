@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Makes a whole copy of a database now, and waits until it is there. One comes each night by itself. This is for the day on which that one failed, or for the minute before something risky.
+#   copies/now CLUSTER NAMESPACE DATABASE          such as: copies/now platform pave pave-db
+# The database goes on working, and nothing is changed or taken away.
+cd "$(dirname "$0")/.." || exit; . ./lib.sh; . copies/lib.sh
+[ $# = 3 ] || { sed -n '2,4s/^# *//p' "$0"; exit 3; }
+SECONDS=0
+whole_copy "$@"
+echo "A whole copy of $3 is there, after $SECONDS s."
