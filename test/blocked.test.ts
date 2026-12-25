@@ -75,6 +75,20 @@ describe('an image that Security blocks', { skip }, () => {
     must(['-n', 'payouts', 'delete', 'pod', 'payouts-api-6b9f7c5d8-abcde', '--wait=false'])
   })
 
+  test('blocked/ask says which cluster refuses an image, and who runs it now', () => {
+    must(['create', '-f', '-'], pod('payouts-api-6b9f7c5d8-fghij', B))
+    const play = (tool: string, says: string) => writeFileSync(join(folder, tool), `#!/usr/bin/env bash\n${says}\n`, { mode: 0o755 })
+    // Two of the three clusters are the one that answers here. The third one is silent when it is told so.
+    play('kubectl', `context=$2; shift 2\n[ "$context" != "$SILENT" ] || { echo "Unable to connect to the server: dial tcp: i/o timeout" >&2; exit 1; }\nexec docker exec -i ${box} kubectl --kubeconfig /tmp/kubeconfig "$@"`)
+    const ask = (letters: string, silent = '') => { const { status, stdout } = spawnSync('bash', [`${root}blocked/ask`, `sha256:${letters}`], { encoding: 'utf8', env: { ...process.env, SILENT: silent, PATH: `${folder}:${process.env.PATH}` } }); return [status, stdout.trim().split('\n')] }
+    const each = (says: string[]): string[] => ['platform', 'nonprod', 'production'].flatMap(cluster => says.map((line, n) => n ? line : `${cluster}: ${line}`))
+    assert.deepEqual(ask(A), [0, each(['refuses it. Ask why with: pave why R-1093'])])
+    assert.deepEqual(ask(B), [1, each(['it is not blocked here', '  runs: payouts/payouts-api-6b9f7c5d8-fghij'])])
+    assert.deepEqual(ask(A, 'k3d-nonprod'), [1, ['platform: refuses it. Ask why with: pave why R-1093', 'nonprod: does not answer, so nobody knows', '  who runs it can\'t be seen', 'production: refuses it. Ask why with: pave why R-1093']])
+    assert.deepEqual(ask('latest'), [2, ['Say which image: blocked/ask sha256:<64 letters>']])
+    must(['-n', 'payouts', 'delete', 'pod', 'payouts-api-6b9f7c5d8-fghij', '--wait=false'])
+  })
+
   test('it starts in no namespace, below no tag, and not beside another program', () => {
     for (const space of ['kube-system', 'flux-system', 'default']) refused(start('x', A, {}, space))
     refused(start('x', B, { containers: [{ name: 'main', image: `docker.io/library/anything:1.0@sha256:${A}` }] }))
