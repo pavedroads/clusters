@@ -1,0 +1,17 @@
+{
+  "name": "by-hand",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "start": "node main.ts",
+    "test": "node --test test/*.test.ts",
+    "types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

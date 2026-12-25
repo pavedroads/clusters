@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emergency key</title>
+<link rel="stylesheet" href="/page.css">
+<main>
+  <h1>Emergency key</h1>
+  <p>For the night when Pave, GitHub or the platform cluster does not answer. If Pave works, use it: <code>pave release rollback</code>.</p>
+  <p>Your key can do two things to an app in production. <strong>Go back</strong> sends every call to the version before. <strong>Stop</strong> ends the app, and its data stays. Each needs your touch, and Security learns who it was.</p>
+  <p id="says" role="status" aria-live="polite"></p>
+  <ul id="apps"></ul>
+  <details>
+    <summary>I have no key here yet</summary>
+    <p>Do this on a quiet day. Write your GitHub name, press the button, and touch your key. Then put the line that appears into the list of keys in <code>clusters/programs/by-hand.yaml</code>. It counts after two people agreed, one of them from Security.</p>
+    <p><label>Your GitHub name <input id="name" autocomplete="off" spellcheck="false" maxlength="39"></label> <button id="make" type="button">Make the line</button></p>
+    <pre id="line" hidden></pre>
+  </details>
+</main>
+<script type="module" src="/page.js"></script>

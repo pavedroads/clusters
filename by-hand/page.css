@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; --line: light-dark(#d5d9df, #3a4048); --quiet: light-dark(#59616c, #a7afba); --stop: light-dark(#a3231b, #ff8f86) }
+body { font: 1.05rem/1.55 system-ui, sans-serif; margin: 0 }
+main { max-width: 42rem; margin: 3rem auto; padding: 0 1rem }
+h1 { font-size: 1.6rem }
+ul { list-style: none; padding: 0; border-top: 1px solid var(--line) }
+li { display: grid; grid-template-columns: 1fr auto auto; gap: .6rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--line) }
+li small { grid-column: 1 / -1; color: var(--quiet) }
+button { font: inherit; padding: .45rem .9rem; border: 1px solid currentcolor; border-radius: .4rem; background: transparent; color: inherit; cursor: pointer }
+button.stop { color: var(--stop) }
+button:disabled { opacity: .45; cursor: default }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid light-dark(#1a5fb4, #8ab8f0); outline-offset: 2px }
+input { font: inherit; padding: .35rem .5rem }
+#says { min-height: 1.6em; font-weight: 600 }
+#says.no { color: var(--stop) }
+pre { overflow-x: auto; padding: .8rem; border: 1px solid var(--line); border-radius: .4rem }
+@media (max-width: 30rem) { li { grid-template-columns: 1fr 1fr } li b { grid-column: 1 / -1 } }
