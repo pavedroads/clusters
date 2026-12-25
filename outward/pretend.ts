@@ -46,6 +46,8 @@ export function answerAs(partner: Partner, caller: Caller, asked: Asked, books: 
   const key = [partner.name, caller.app, place, asked.key].join('/'), said = createHash('sha256').update(call + JSON.stringify(asked.said)).digest('hex'), before = books.answers.get(key)
   if (before) {
     if (before.said !== said) throw no(409, 'This Idempotency-Key belongs to another call.')
+    const { reply } = part(asked.said, 0)          // whoever asks again has not heard it
+    if (reply && partner.calls.includes(caller.app) && !books.owed.has(key)) books.write({ key, reply: replyOf(partner, caller, reply, asked.pass) })
     return { ...before.answer!, status: before.answer!.status === 201 ? 200 : before.answer!.status }
   }
   const { answer, pence: moved, reply } = part(asked.said, 0), line: Line = { key, said, answer, place, pence: moved }

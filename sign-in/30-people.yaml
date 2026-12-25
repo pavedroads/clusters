@@ -10,6 +10,24 @@ metadata: {name: people-agreed, namespace: sign-in}
 data:
   agreed: ""
 ---
+# Who was put out, and whose time as a guest is over. The program writes it after each order, so none stands here. Only the second way of the sign-in reads it (files-only.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: people-out, namespace: sign-in}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: people, namespace: sign-in}
+rules:
+  - {apiGroups: [""], resources: [configmaps], resourceNames: [people-out], verbs: [patch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: people, namespace: sign-in}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: people}
+subjects:
+  - {kind: ServiceAccount, name: people, namespace: sign-in}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -43,6 +61,8 @@ spec:
             - {name: SEED_FILE, value: /etc/people-seed/seed}
             - {name: AGREED_FILE, value: /etc/people-agreed/agreed}
             - {name: SIGNERS_FILE, value: /etc/people-signers/approval.jwks.json}
+            - {name: OUT_LIST, value: "https://kubernetes.default.svc/api/v1/namespaces/sign-in/configmaps/people-out"}
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/cluster/ca.crt}
           ports:
             - {name: http, containerPort: 8080}
           readinessProbe:
@@ -60,6 +80,7 @@ spec:
             capabilities: {drop: [ALL]}
           volumeMounts:
             - {name: pass, mountPath: /var/run/secrets/sign-in, readOnly: true}
+            - {name: cluster, mountPath: /var/run/secrets/cluster, readOnly: true}
             - {name: seed, mountPath: /etc/people-seed, readOnly: true}
             - {name: agreed, mountPath: /etc/people-agreed, readOnly: true}
             - {name: signers, mountPath: /etc/people-signers, readOnly: true}
@@ -71,6 +92,11 @@ spec:
                   path: token
                   audience: http://login.pavedroads.localhost:7080/realms/pavedroads
                   expirationSeconds: 600
+        - name: cluster      # opens one list of Kubernetes, and nothing else
+          projected:
+            sources:
+              - serviceAccountToken: {path: token, expirationSeconds: 3600}
+              - configMap: {name: kube-root-ca.crt, items: [{key: ca.crt, path: ca.crt}]}
         - name: seed
           secret: {secretName: people-seed, defaultMode: 0440}
         - name: agreed

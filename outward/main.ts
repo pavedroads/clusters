@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { setTimeout as wait } from 'node:timers/promises'
-import { Books } from './books.ts'
+import { Books, type Reply } from './books.ts'
 import { endpoints, whoIs } from './callers.ts'
 import { mayCall, partnerPort, read, tooMuch, words, type Caller, type Partner } from './partners.ts'
 import { answerAs } from './pretend.ts'
@@ -25,10 +25,11 @@ async function text(request: IncomingMessage): Promise<string> {
 }
 
 async function serve(name: string, asked: IncomingMessage, response: ServerResponse) {
-  const url = new URL(asked.url ?? '/', 'http://here'), method = asked.method ?? 'GET'
+  const url = URL.parse(asked.url ?? '/', 'http://here'), path = url?.pathname ?? 'an address that nobody can read', method = asked.method ?? 'GET'
   let caller: Caller | undefined, fields: string[] = [], status = 500, body: object = {}
   const refuse = (status: number, why?: string) => { if (why) throw Object.assign(new Error(why), { status }) }
   try {
+    if (!url) throw Object.assign(new Error('Nobody can read this address. It begins with one /, such as /charges.'), { status: 400 })
     const found = await who(asked.socket.remoteAddress ?? '').catch(() => refuse(503, `We can't see who is calling right now. Try again in a minute.`))
     if (!found) refuse(503, `We can't see yet who is calling. Try again in a second.`)      // never 403: an app takes that for a no
     if (found !== 'no app') caller = found ?? undefined
@@ -40,7 +41,7 @@ async function serve(name: string, asked: IncomingMessage, response: ServerRespo
     refuse(403, partner ? mayCall(partner, caller) : `${name} is closed for everybody.`)
     refuse(422, tooMuch(partner!, caller!, fields))
     refuse(503, existsSync(`${DOWN}/${name}`) ? `${name} does not answer.` : undefined)
-    const answer = answerAs(partner!, caller!, { method, path: url.pathname, said, key: String(asked.headers['idempotency-key'] ?? ''), pass: /^Bearer (.+)$/.exec(asked.headers.authorization ?? '')?.[1] ?? '' }, books);
+    const answer = answerAs(partner!, caller!, { method, path, said, key: String(asked.headers['idempotency-key'] ?? ''), pass: /^Bearer (.+)$/.exec(asked.headers.authorization ?? '')?.[1] ?? '' }, books);
     ({ status, body } = answer)
     if (answer.after) await wait(answer.after)
   } catch (error) {
@@ -49,7 +50,7 @@ async function serve(name: string, asked: IncomingMessage, response: ServerRespo
     if (status === 500) say('error', String(error))
   }
   response.writeHead(status, { 'content-type': 'application/json', 'x-pretend': 'this partner is invented' }).end(JSON.stringify(body))
-  say(status < 400 ? 'info' : 'warn', `${caller ? `${caller.app}/${caller.component} in ${caller.environment}` : 'somebody unknown'} called ${name}: ${status}`, { method, path: url.pathname, fields, ...(status < 400 ? {} : { why: (body as any).message }) })
+  say(status < 400 ? 'info' : 'warn', `${caller ? `${caller.app}/${caller.component} in ${caller.environment}` : 'somebody unknown'} called ${name}: ${status}`, { method, path, fields, ...(status < 400 ? {} : { why: (body as any).message }) })
 }
 
 /** The status, or why there was none. */
@@ -59,20 +60,23 @@ const post = (url: string, body: string, headers: Record<string, string>) => new
     .on('error', (e: any) => done(e.code ?? e.message)).end(body)
 })
 
-/** A partner that answers later tries again until its signature is five minutes old. */
-const trying = new Map<string, number>()
-async function reply() {
-  for (const [key, { url, body, signature, at }] of books.owed) {
-    if (Date.now() < (trying.get(key) ?? at)) continue
-    const [partner, app] = key.split('/'), late = Date.now() - at
-    trying.set(key, Date.now() + Math.max(TRY_AGAIN, late))
-    const answer = await post(url, body, { 'content-type': 'application/json', 'partner-signature': signature })
-    say(answer < 300 ? 'info' : 'warn', `${partner} replied to ${app}: ${answer}`)
-    if (answer < 300 || late > 280_000) { books.write({ key, replied: true }); trying.delete(key) }
-  }
-  setTimeout(reply, 250)
+/** A partner that answers later tries again until its signature is five minutes old. One call at a time to each app in each environment, so an app that never answers holds up only itself. */
+const trying = new Map<string, number>(), busy = new Set<string>()
+async function replyTo(key: string, { url, body, signature, at }: Reply) {
+  const [partner, app] = key.split('/'), late = Date.now() - at
+  trying.set(key, Date.now() + Math.max(TRY_AGAIN, late))
+  const answer = await post(url, body, { 'content-type': 'application/json', 'partner-signature': signature })
+  say(answer < 300 ? 'info' : 'warn', `${partner} replied to ${app}: ${answer}`)
+  if (answer < 300 || late > 280_000) { books.write({ key, replied: true }); trying.delete(key) }
 }
-void reply()
+setInterval(() => {
+  for (const [key, owed] of books.owed) {
+    const to = new URL(owed.url).host
+    if (busy.has(to) || Date.now() < (trying.get(key) ?? owed.at)) continue
+    busy.add(to)
+    replyTo(key, owed).catch(error => say('error', String(error))).finally(() => busy.delete(to))
+  }
+}, 250)
 
 const open = new Map<string, Server>()
 let trouble = new Set<string>()

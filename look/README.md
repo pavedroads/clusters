@@ -11,11 +11,13 @@ The tool starts beside the running program, as one more container in the same po
 | `memory` | memory and its limit, threads, open files, since when it runs |
 | `connections` | where it listens, and whom it speaks to, by the names in its settings |
 | `files` | what it wrote into `/tmp`: names and sizes, never what stands in them |
-| `settings` | its settings. Whatever could be a secret is hidden, and when in doubt it is |
+| `settings` | the names in the app, and the values of those that its `app.yaml` calls `settings`, with the few that the platform adds. Every other value is hidden, whatever its name is. All are hidden when nobody can read the `app.yaml` |
 | `lines` | that is `pave app logs`: a program can't read the lines of another one |
 | `end` | ends the look |
 
-It changes nothing. Each word that somebody types becomes a line in the log. **It ends by itself**, at the time in its name, and at the latest after one hour. The app runs on untouched.
+It changes nothing. Each word that somebody types becomes a line in the log. **It ends by itself**, at the time in its name, and at the latest after one hour. The app runs on.
+
+**It takes about 35 MiB of the app's own memory**, because Kubernetes counts it to the same pod. An app that stands less than 50 MiB below its limit can be ended by a look, so give it more memory first.
 
 **How it is started** (Pave does it, with `pods/ephemeralcontainers`):
 

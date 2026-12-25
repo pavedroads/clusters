@@ -1,8 +1,11 @@
-// What a look inside shows of a running app. It only reads, and it never shows a secret: whatever is not surely harmless is hidden.
+// What a look inside shows of a running app. It only reads, and it never shows a secret: only what the app file calls a setting is shown.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { lookup } from 'node:dns/promises'
+import { parse } from 'yaml'
 
 const HIDDEN = '(hidden)'
+/** What the platform and the image of the app add themselves. None of them is a secret, and an address loses the name and the password in it. */
+const OURS = /^(PORT|PATH|HOME|HOSTNAME|NODE_VERSION|SSL_CERT_FILE|OTEL_EXPORTER_OTLP_ENDPOINT|KUBERNETES_[A-Z0-9_]+|[A-Z][A-Z0-9_]*_URL)$/
 const SECRET_NAME = /key|secret|token|pass|pwd|credential|private|salt|seed|cookie|session|auth|sign|cert|dsn|mail|phone/i
 /** Short plain words and small numbers. A long word, or letters and digits mixed, could be a key. Many digits could be a card. */
 function harmless(value: string): boolean {
@@ -10,7 +13,22 @@ function harmless(value: string): boolean {
   return /^-?[a-z0-9 .,:_/-]{1,60}$/i.test(value) && words.every(word => word.length <= 15) && mixed.length <= 8 && value.replace(/\D/g, '').length <= 12
 }
 
-/** The value of one setting, as somebody with a look may see it. */
+/** Which names may be shown? The app file says it: by our contract nothing under `settings` is a secret, and every secret stands under `secrets`. Undefined: nobody can read the file, so nothing is shown. */
+export function mayShow(file: string): ((name: string) => boolean) | undefined {
+  const plain = new Set<string>(), secret = new Set<string>()
+  const walk = (said: unknown) => {
+    if (said === null || typeof said !== 'object') return
+    for (const [key, value] of Object.entries(said)) {
+      if (key === 'settings' && value !== null && typeof value === 'object') for (const name of Object.keys(value)) plain.add(name)
+      if (key === 'secrets' && value !== null && typeof value === 'object') for (const name of Array.isArray(value) ? value : Object.keys(value)) secret.add(String(name))
+      walk(value)
+    }
+  }
+  try { const said = parse(readFileSync(file, 'utf8')); if (typeof said?.components !== 'object') return undefined; walk(said) } catch { return undefined }
+  return name => !secret.has(name) && (plain.has(name) || OURS.test(name))
+}
+
+/** The value of one setting that may be shown. A second look at its name and its form hides what somebody wrote under `settings` by mistake. */
 export function shown(name: string, value: string): string {
   if (value === '') return '(empty)'
   if (SECRET_NAME.test(name)) return HIDDEN
@@ -24,7 +42,12 @@ export function shown(name: string, value: string): string {
 /** `proc` is the folder of the app's first program: /proc/1, because the look shares the app's view of its programs. */
 export const environmentOf = (proc: string): [string, string][] => readFileSync(`${proc}/environ`, 'utf8').split('\0').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)])
 
-export const settings = (proc: string): string[] => environmentOf(proc).sort(([a], [b]) => a < b ? -1 : 1).map(([name, value]) => `${name} = ${shown(name, value)}`)
+/** The app file lies in the image of the app, beside its program. */
+export function settings(proc: string, file = `${proc}/root/app/app.yaml`): string[] {
+  const may = mayShow(file)
+  return [...(may ? [] : ['The app.yaml of this app can\'t be read, so nobody can tell a setting from a secret. Every value is hidden.']),
+    ...environmentOf(proc).sort(([a], [b]) => a < b ? -1 : 1).map(([name, value]) => `${name} = ${value === '' ? '(empty)' : may?.(name) ? shown(name, value) : HIDDEN}`)]
+}
 
 const STATES: { [number: string]: string } = { '01': 'open', '02': 'waits for an answer', '06': 'just closed', '08': 'the other side has closed' }
 const address = (text: string) => {

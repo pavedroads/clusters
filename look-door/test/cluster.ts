@@ -28,6 +28,9 @@ function read(bytes: Buffer): { kind: number, text: Buffer }[] {
 export async function cluster(t: TestContext, { settings = { REFUND_WINDOW_DAYS: '120', CARD_PROCESSOR_KEY: 'sk-nobody-may-see' } as Record<string, string>, refuse = '' } = {}) {
   const proc = mkdtempSync(join(tmpdir(), 'app-')); mkdirSync(join(proc, 'root/tmp'), { recursive: true })
   writeFileSync(join(proc, 'environ'), Object.entries(settings).map(([k, v]) => `${k}=${v}\0`).join(''))
+  // The app file in the image of the app says what is a setting. Whatever has KEY in its name is a secret here.
+  const secret = (name: string) => name.includes('KEY'), names = Object.entries(settings)
+  mkdirSync(join(proc, 'root/app')); writeFileSync(join(proc, 'root/app/app.yaml'), JSON.stringify({ name: 'refunds', components: { api: { settings: Object.fromEntries(names.filter(([k]) => !secret(k))), secrets: names.map(([k]) => k).filter(secret) } } }))
   const copy = (name: string, component = 'refunds-api', ready = true): Copy => ({ name, component, ready, tools: [] })
   const copies = [copy('refunds-api-b'), copy('refunds-api-a'), copy('refunds-api-0', 'refunds-api', false), copy('refunds-api-next-a', 'refunds-api-next')]
   const asked: string[] = [], ways = new Set<Socket>(), state = { refuse }, children: ChildProcessWithoutNullStreams[] = []

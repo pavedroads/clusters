@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { connections, endOf, environmentOf, files, health, memory, settings } from './look.ts'
 
-const PROC = process.env.LOOK_AT ?? '/proc/1'        // LOOK_AT is for tests: in a cell nobody can give this program a setting
+const PROC = process.env.LOOK_AT ?? '/proc/1', FILE = process.env.LOOK_FILE        // both are for tests: in a cell nobody can give this program a setting
 const WORDS: { [word: string]: [what: string, run: () => string[] | Promise<string[]>] } = {
   state: ['all of the following at once', async () => (await Promise.all(['health', 'memory', 'connections', 'files', 'settings'].map(async word => [`-- ${word}`, ...await show(word)]))).flat()],
   health: ['what the app says about itself', () => health(PROC)],
   memory: ['memory, threads, open files, and since when it runs', () => memory(PROC)],
   connections: ['where it listens, and whom it speaks to', () => connections(PROC)],
   files: ['what it wrote into /tmp: names and sizes', () => files(PROC)],
-  settings: ['its settings. What could be a secret is hidden', () => settings(PROC)],
+  settings: ['its settings. Everything that app.yaml does not call a setting is hidden', () => settings(PROC, FILE)],
   lines: ['where its lines are', () => ['The lines of an app are not in here. In your own window: pave app logs <app> --env <environment>']],
   end: ['ends this look now', () => { setTimeout(() => process.exit(0), 100); return ['This look is over.'] }],
 }

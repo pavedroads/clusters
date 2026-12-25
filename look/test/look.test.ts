@@ -5,7 +5,7 @@ import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { connections, endOf, files, health, memory, settings, shown } from '../look.ts'
+import { connections, endOf, files, health, mayShow, memory, settings, shown } from '../look.ts'
 
 /** A folder of its own. It is gone when the tests end. */
 const made: string[] = [], fresh = (name: string) => { made.push(mkdtempSync(join(tmpdir(), name))); return made.at(-1)! }
@@ -30,7 +30,32 @@ test('Yuki looks inside refunds: settings, but no secret', () => {
   assert.equal(shown('DB_URL', 'postgresql://app:hunter2@db-pooler.refunds.example:5432/app?sslmode=require&password=hunter2'), 'postgresql://(hidden)@db-pooler.refunds.example:5432/app(hidden)')
   const plain = { PORT: '8080', REFUND_WINDOW_DAYS: '120', FEE_PER_THOUSAND: '14.5', ENVIRONMENT: 'staging', VERSION: 'v1.2.0', PAYMENTS_URL: 'http://payments.staging.svc:8080', DAYS: 'mon, tue, wed' }
   for (const [name, value] of Object.entries(plain)) assert.equal(shown(name, value), value, name)
-  assert.deepEqual(settings(proc({ PORT: 8080, B: '', API_TOKEN: 't' })), ['API_TOKEN = (hidden)', 'B = (empty)', 'PORT = 8080'])
+})
+
+test('a secret with a harmless name and a harmless form stays hidden: only what app.yaml calls a setting is shown', () => {
+  const file = join(fresh('app-'), 'app.yaml'), environment = { BANK_PIN: '4711', ACCESS_CODE: 'K7Q2P9XA', PARTNER_UNLOCK: 'opensesame', HOOK_URL: 'https://hooks.example', REFUND_WINDOW_DAYS: '120', LEVEL: 'info', API_TOKEN: 't', LEDGER_URL: 'http://ledger.staging.svc:8080', B: '', PORT: 8080 }
+  writeFileSync(file, `name: refunds
+components:
+  api:
+    settings: {REFUND_WINDOW_DAYS: 120, API_TOKEN: t}
+    secrets: [BANK_PIN, HOOK_URL]
+  sender:
+    environments:
+      production:
+        settings: {LEVEL: info}
+    secrets:
+      - ACCESS_CODE
+`)
+  const at = proc(environment), all = (lines: string[]) => Object.fromEntries(lines.filter(line => line.includes(' = ')).map(line => line.split(' = ')))
+  assert.deepEqual(all(settings(at, file)), { ACCESS_CODE: '(hidden)', API_TOKEN: '(hidden)', B: '(empty)', BANK_PIN: '(hidden)', HOOK_URL: '(hidden)', LEDGER_URL: 'http://ledger.staging.svc:8080', LEVEL: 'info', PARTNER_UNLOCK: '(hidden)', PORT: '8080', REFUND_WINDOW_DAYS: '120' })
+  for (const broken of ['', 'components: [', '- a list', 'name: refunds\n']) {
+    writeFileSync(file, broken)
+    const said = settings(at, file)
+    assert.match(said[0], /can't be read, so nobody can tell a setting from a secret/, broken)
+    assert.deepEqual([...new Set(Object.values(all(said)))].sort(), ['(empty)', '(hidden)'], broken)
+  }
+  assert.equal(mayShow(join(file, 'nowhere')), undefined)
+  assert.match(settings(at)[0], /Every value is hidden/, 'without another word it reads the file in the image of the app: /app/app.yaml')
 })
 
 test('whom the app speaks to, by the names in its settings', async () => {
@@ -63,8 +88,9 @@ test('the whole tool beside a running program: it answers words, says what was a
   assert.match(memory(at).join('\n'), /runs since 20\d\d-.*\nmemory of the program: \d+ MiB[^]*threads: \d+\nopen files and connections: \d+/)
   assert.deepEqual((await health(proc({ PORT: port }))).map(line => line.replace(/\d+ ms/, 'n ms')), ['/health says 200 after n ms', '/ready says 503 after n ms'])
 
+  const file = join(fresh('app-'), 'app.yaml'); writeFileSync(file, 'components: {api: {settings: {REFUND_WINDOW_DAYS: 120}, secrets: [CARD_PROCESSOR_KEY]}}\n')
   const run = (words: string[], ...args: string[]) => new Promise<{ code: number | null, said: string }>(done => {
-    const look = spawn(process.execPath, [program, ...args], { env: { LOOK_AT: at }, stdio: ['pipe', 'pipe', 'inherit'] }); let said = ''
+    const look = spawn(process.execPath, [program, ...args], { env: { LOOK_AT: at, LOOK_FILE: file }, stdio: ['pipe', 'pipe', 'inherit'] }); let said = ''
     t.after(() => look.kill('SIGKILL'))
     look.stdout.on('data', d => { said += d }); look.on('close', code => done({ code, said }))
     for (const word of words) look.stdin.write(`${word}\n`)

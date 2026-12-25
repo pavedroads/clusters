@@ -91,6 +91,8 @@ test('production takes a value only with a yes for exactly this value', async t 
     ['without a permit', undefined, /Nobody agreed/],
     ['with an old permit', permit(l, { timestamp: at(-hour), end: at(-hour + 600_000) }), /has ended/],
     ['with a permit that lasts longer than ten minutes', permit(l, { end: at(hour) }), /has ended/],
+    ['with a permit dated ahead', permit(l, { timestamp: at(24 * hour), end: at(24 * hour + 600_000) }), /dated ahead/],
+    ['with a permit without a date', permit(l, { timestamp: undefined }), /dated ahead/],
     ['with a permit without an end', permit(l, { end: undefined }), /has ended/],
     ['for another value', permit({ ...l, sealed: letter('R-1077', 'production').sealed }), /another value/],
     ['for another app', permit(l, { app: 'payouts' }), /another secret/],
@@ -115,7 +117,8 @@ test('the permit that guardrails makes is the one we read', () => {
   const { environment: _, ...where } = place('production'), l = { record: 'R-1077', ...where, sealed, permit }
   agreed(l, place('production'), publicKey, new Date('2026-12-25T10:09:59Z'))
   agreed({ ...l, permit: JSON.stringify(permit) }, place('production'), publicKey, new Date('2026-12-25T10:00:00Z'))
-  assert.throws(() => agreed(l, place('production'), publicKey, new Date('2026-12-25T10:10:00Z')), /has ended/)
+  assert.throws(() => agreed(l, place('production'), publicKey, new Date('2026-12-25T10:10:00Z')), /has ended\. Set it once more/)
+  assert.throws(() => agreed(l, place('production'), publicKey, new Date('2026-12-25T10:10:00Z'), new Date('2026-12-25T10:05:00Z')), /may be in use already\. To be sure, set it once more: pave secret set /, 'it was started anew after the yes, so it can not know')
 })
 
 test('Staging asks for a password of production', async t => {

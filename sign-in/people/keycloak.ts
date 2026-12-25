@@ -16,12 +16,15 @@ const shown = (name: string) => {
   return { firstName: first, lastName: rest.join(' ') }
 }
 
+/** Whoever Security put out stays out, whatever the line in `org` says. A guest whose time is over needs a team, or a new line as a guest. */
+const comesIn = (p: Person, putOut?: string) => !p.away && (!putOut || (putOut === WAS_GUEST && !onlyANumber(p)))
+
 // The whole account of one person, as Keycloak takes it.
-export function account(p: Person, seed: string) {
+export function account(p: Person, seed: string, putOut?: string) {
   const own = p.invented ? standIn(seed, p.name) : undefined
   return {
-    username: p.name, enabled: !p.away, ...shown(p.name),
-    attributes: own ? { mark: [own.mark] } : {},
+    username: p.name, enabled: comesIn(p, putOut), ...shown(p.name),
+    attributes: { ...(own ? { mark: [own.mark] } : {}), ...(putOut ? { putOut: [putOut] } : {}) },
     groups: p.groups.map(g => `/${g}`),
     federatedIdentities: p.number ? [{ identityProvider: 'github', userId: p.number, userName: p.number }] : [],
     credentials: own ? [
@@ -131,7 +134,7 @@ export class Keycloak {
       if (p.number) await this.#ask('POST', `/users/${now.id}/federated-identity/github`, { identityProvider: 'github', userId: p.number, userName: p.number })
       changed = true
     }
-    const enabled = !p.away && (!now.putOut || (now.putOut === WAS_GUEST && !onlyANumber(p)))
+    const enabled = comesIn(p, now.putOut)
     if (enabled !== now.enabled) {
       await this.#ask('PUT', `/users/${now.id}`, this.#said(p.name, enabled, now.mark, now.putOut))
       changed = true

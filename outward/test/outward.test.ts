@@ -3,11 +3,14 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { createHmac } from 'node:crypto'
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'
+import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { callersIn, whoIs } from '../callers.ts'
+import { Books } from '../books.ts'
 import { mayCall, partnerPort, read, tooMuch, words, type Caller } from '../partners.ts'
+import { answerAs } from '../pretend.ts'
 
 /** A folder of its own. It is gone when the tests end. */
 const made: string[] = [], fresh = (name: string) => { made.push(mkdtempSync(join(tmpdir(), name))); return made.at(-1)! }
@@ -75,7 +78,7 @@ test('who calls is what the cluster says, and an old answer does not count for l
 })
 
 // From here on the whole program, with one address on this computer for each caller, and a door that takes the replies for refunds.
-const ADDRESS = { payouts: '127.0.0.11', refunds: '127.0.0.12', payments: '127.0.0.13', 'merchant-app': '127.0.0.14', nobody: '127.0.0.15', other: '127.0.0.16' }, KEY = 'the key of this app, invented'
+const ADDRESS = { payouts: '127.0.0.11', refunds: '127.0.0.12', payments: '127.0.0.13', 'merchant-app': '127.0.0.14', nobody: '127.0.0.15', other: '127.0.0.16', silent: '127.0.0.17' }, KEY = 'the key of this app, invented'
 const books = join(folder, 'books.jsonl'), replies: { host?: string, path?: string, signature: string, body: string }[] = []
 let lines = '', child: ChildProcess, environment: Record<string, string>
 async function start() {
@@ -87,8 +90,9 @@ async function start() {
 async function until(good: () => unknown) { for (let i = 0; i < 200 && !await good(); i++) await new Promise(done => setTimeout(done, 25)); assert.ok(await good(), good.toString()) }
 before(async () => {
   cpSync(files, partners, { recursive: true }); mkdirSync(down)
-  const cluster = createServer((_, a) => a.end(JSON.stringify({ items: [{ status: { networking: { addressing: [{ ipv4: ADDRESS.other }] }, identity: { labels: ['k8s:io.kubernetes.pod.namespace=kube-system'] } } }, endpoint(ADDRESS.payouts, 'payouts', 'production', 'payout-file'), endpoint(ADDRESS.refunds, 'refunds', 'production', 'sender'), endpoint(ADDRESS.payments, 'payments', 'production', 'api'), endpoint(ADDRESS['merchant-app'], 'merchant-app', 'production', 'web')] }))).listen(0, '127.0.0.1')
-  const door = createServer(async (q, a) => { let body = ''; for await (const part of q) body += part; const first = !replies.length; replies.push({ host: q.headers.host, path: q.url, signature: String(q.headers['partner-signature']), body }); a.writeHead(first ? 503 : 204).end() }).listen(0, '127.0.0.1')
+  const cluster = createServer((_, a) => a.end(JSON.stringify({ items: [{ status: { networking: { addressing: [{ ipv4: ADDRESS.other }] }, identity: { labels: ['k8s:io.kubernetes.pod.namespace=kube-system'] } } }, endpoint(ADDRESS.payouts, 'payouts', 'production', 'payout-file'), endpoint(ADDRESS.silent, 'refunds', 'staging', 'sender'), endpoint(ADDRESS.refunds, 'refunds', 'production', 'sender'), endpoint(ADDRESS.payments, 'payments', 'production', 'api'), endpoint(ADDRESS['merchant-app'], 'merchant-app', 'production', 'web')] }))).listen(0, '127.0.0.1')
+  // refunds in staging takes a call and never answers.
+  const door = createServer(async (q, a) => { if (q.headers.host!.startsWith('refunds.staging.')) return; let body = ''; for await (const part of q) body += part; const first = !replies.length; replies.push({ host: q.headers.host, path: q.url, signature: String(q.headers['partner-signature']), body }); a.writeHead(first ? 503 : 204).end() }).listen(0, '127.0.0.1')
   await Promise.all([cluster, door].map(s => new Promise(done => s.once('listening', done))))
   environment = { PARTNERS: partners, DOWN: down, BOOKS: books, ENDPOINTS_URL: `http://127.0.0.1:${(cluster.address() as any).port}`, HEALTH_PORT: '0', LOOK_EVERY_MS: '100', REPLY_AFTER_MS: '300', TRY_AGAIN_MS: '100', DOOR: `127.0.0.1:${(door.address() as any).port}` }
   await start()
@@ -137,6 +141,31 @@ test('The card processor replies later, signed, and tries again when nobody answ
   assert.equal(await balance(), had - 500, 'a refund that failed moves nothing')
 })
 
+test('Whoever did not hear the reply asks again, and hears it once more. No money moves twice', async () => {
+  const asked = { amount: 200, currency: 'GBP', token: 'ch_0123456789abcdef', reference: 'ref_again' }, had = await balance(), before = replies.length
+  for (const turn of [1, 2]) {
+    assert.deepEqual(await call('refunds', 'card-processor', 'POST /refunds', asked, { 'idempotency-key': 'again' }), { status: 202, body: { state: 'pending' } })
+    await until(() => replies.length === before + turn)
+    assert.deepEqual(JSON.parse(replies.at(-1)!.body), { reference: 'ref_again', state: 'paid' })
+  }
+  assert.equal(await balance(), had - 200)
+})
+
+test('Ten thousand card payments later the bank still knows its file', () => {
+  const file = join(fresh('books-'), 'books.jsonl'), here = new Books(file), who = caller('payouts'), cards = read(files).get('card-processor')!, bank = read(files).get('bank')!
+  const pay = (key: string, books: Books) => answerAs(cards, caller('payments'), { method: 'POST', path: '/charges', said: charge(100), key, pass: KEY }, books)
+  const send = (books: Books) => answerAs(bank, who, { method: 'POST', path: '/payout-files', said: { day: '2026-12-28', payouts: [{ account: '1', amount: 5000 }] }, key: '2026-12-28.json', pass: KEY }, books)
+  const back = (books: Books) => answerAs(cards, caller('refunds'), { method: 'POST', path: '/refunds', said: { amount: 300, token: 'ch_1' }, key: 'ref_1', pass: KEY }, books)
+  send(here); back(here)
+  for (let n = 0; n < 10_010; n++) pay(`pay_${n}`, here)
+  assert.ok(here.answers.size <= 10_002)
+  for (const books of [here, new Books(file)]) {
+    const had = books.sums.get('production')
+    send(books); back(books)
+    assert.equal(books.sums.get('production'), had, 'also after a restart')
+  }
+})
+
 test('a restart changes nothing: the sums, the answers and the replies that are still owed', async () => {
   const had = await balance(), asked = { amount: 100, currency: 'GBP', token: 'ch_0123456789abcdef', reference: 'ref_3' }, before = replies.length
   await call('refunds', 'card-processor', 'POST /refunds', asked, { 'idempotency-key': 'over the restart' })
@@ -179,6 +208,24 @@ test('a call that makes no sense is told so', async () => {
   await says(401, charge(1), { authorization: '' }); await says(401, charge(1), { authorization: 'Bearer wrong' })
   await says(400, charge(1), { 'idempotency-key': '' }); await says(400, charge(1.5)); await says(400, charge(-1)); await says(400, 'amount=1'); await says(400, '"Jane"')
   await says(413, 'x'.repeat(100_001)); await says(404, charge(1), {}, 'POST /elsewhere')
+})
+
+test('An address that nobody can read is told so, and the way out stays open for everybody else', async () => {
+  const raw = await new Promise<string>((done, no) => {
+    let said = ''
+    const line = connect(partnerPort('card-processor'), '127.0.0.1', () => line.write('GET // HTTP/1.1\r\nhost: here\r\nconnection: close\r\n\r\n'))
+    line.on('data', d => { said += d }).on('end', () => done(said)).on('error', no)
+  })
+  assert.match(raw, /^HTTP\/1\.1 400 [^]*Nobody can read this address/)
+  assert.equal((await call('payments', 'card-processor', 'POST /charges', charge(100))).status, 201)
+})
+
+test('An app that takes a reply and never answers holds up only itself', async () => {
+  const refund = (reference: string) => ({ amount: 100, currency: 'GBP', token: 'ch_0123456789abcdef', reference }), at = Date.now()
+  for (const reference of ['ref_a', 'ref_b', 'ref_c']) await call('silent', 'card-processor', 'POST /refunds', refund(reference))
+  await call('refunds', 'card-processor', 'POST /refunds', refund('ref_quick'))
+  await until(() => replies.some(r => r.body.includes('ref_quick')))
+  assert.ok(Date.now() - at < 3_000, 'not after the five seconds that each silent one takes')
 })
 
 test('The card processor is down', async () => {

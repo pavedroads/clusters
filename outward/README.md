@@ -8,7 +8,7 @@ An app that names a partner under `calls` finds its address in a setting, such a
 2. **Is the partner open to this app, here?** That stands in `partners/<name>.yaml` of [guardrails](https://github.com/pavedroads/guardrails).
 3. **May this data leave us?** Only the words under `sends` in the same file.
 
-A no is one sentence that says how to ask: "bank is not open to refunds. Ask Security: pave partner request bank --app refunds". When Security takes an app or a partner out of the file, the way closes about a minute later.
+A no is one sentence that says how to ask: "bank is not open to refunds. Ask Security: pave partner request bank --app refunds". When Security takes an app or a partner out of the file, the way closes by itself, within five minutes: each cluster fetches the files each minute (`blocked`), and here they are read anew. A partner that is new needs one step on the machine of the clusters, `./up partners`, because it gets an address of its own.
 
 A word that is not in the file is refused, however deep it lies. Four words go everywhere, because they say nothing about a person: `reference`, `currency`, `day`, `payouts`.
 
@@ -31,4 +31,4 @@ A real partner needs one more part: the call goes on to the address in the file.
 
 Try it: `npm ci && npm test`. For a drill, take a partner down: `kubectl -n outward create configmap down --from-literal=card-processor=yes`, and delete it afterwards.
 
-Every call leaves one line: which app, which partner, which words, never a value. `outward/up` brings the partner files into the clusters.
+Every call leaves one line: which app, which partner, which words, never a value.

@@ -86,7 +86,7 @@ before(async () => {
 after(() => { child.kill('SIGKILL'); setTimeout(() => process.exit(), 100) })
 const call = async (path: string, body?: object) => { const a = await fetch(base + path, body ? { method: 'POST', body: JSON.stringify(body) } : {}); return { status: a.status, body: await a.json() as any } }
 const press = async (act: string, app = 'refunds') => (await call('/v1/ask', { do: act, app })).body.challenge
-const use = async () => (await call('/v1/uses')).body.uses[0]
+const use = async () => (await call('/v1/uses')).body.uses.at(-1)      // the newest one stands at the end
 
 test('Chloe at night: refunds goes back with the emergency key, and Security learns who did it', async () => {
   assert.deepEqual((await call('/v1/apps')).body, { apps: [{ app: 'ledger', canGoBack: false }, { app: 'refunds', canGoBack: true }], keys: [chloe.id] })
@@ -110,6 +110,28 @@ test('stop: nothing of the app runs, and going back later brings the copies agai
   await call('/v1/do', chloe.touch(await press('back')))
   await until(async () => (await use())?.state === 'back at the version before')
   assert.deepEqual(copies(), { 'refunds-api': 3, 'refunds-api-next': 0, 'refunds-sender': 0, 'refunds-sender-next': 1 })
+})
+
+test('Stop counts also while the app is still going back, and Security sees both', async () => {
+  starts = false      // the version before does not start, so going back waits up to three minutes
+  await call('/v1/do', chloe.touch(await press('back'))); await until(() => copies()['refunds-api'] === 3)
+  assert.equal((await call('/v1/do', chloe.touch(await press('stop')))).body.says, 'refunds stops. Its data stays.')
+  await until(async () => (await use())?.state === 'stopped. Its data stays')
+  assert.deepEqual(Object.values(copies()), [0, 0, 0, 0])
+  assert.match(lines, /EMERGENCY KEY: refunds is stopped\. Its data stays/)
+  assert.deepEqual((await call('/v1/uses')).body.uses.map((u: any) => [u.do, u.state]), [['back', 'left to a newer touch'], ['stop', 'stopped. Its data stays']])
+  starts = true
+  for (let i = 0; i < 6; i++) for (const act of ['back', 'stop']) { await call('/v1/do', chloe.touch(await press(act))); await until(async () => (await use())?.state.startsWith(act === 'back' ? 'back at' : 'stopped')) }
+  assert.equal((await call('/v1/uses')).body.uses.length, 10, 'the last ten stay on the cell')
+})
+
+test('what only the bad version has stops too, and the page names it', async () => {
+  deployment('refunds-mailer', 1, IMAGE.bad); deployment('refunds-same', 2, IMAGE.old)
+  await call('/v1/do', chloe.touch(await press('back')))
+  await until(async () => (await use())?.state === 'back at the version before. It has no mailer, so that stopped')
+  assert.deepEqual([copies()['refunds-mailer'], copies()['refunds-same']], [0, 2])
+  inGit = `version: v1.1.0\nimage: ${IMAGE.old}\n`
+  await until(() => things.get(`/api/v1/namespaces/${CELL}`).metadata.labels['pavedroads.dev/by-hand'] === undefined)
 })
 
 test('the delivery leaves the app alone until Git says the same', async () => {

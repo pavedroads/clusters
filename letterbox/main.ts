@@ -6,10 +6,10 @@ const env = (name: string, otherwise?: string) => process.env[name] ?? otherwise
 const file = (name: string) => readFileSync(env(name), 'utf8')
 const say = (level: string, text: string) => console.log(JSON.stringify({ at: new Date().toISOString(), level, text }))
 
-const environment = env('ENVIRONMENT')
+const environment = env('ENVIRONMENT'), since = new Date()
 // The keys are read before each round, so a new one counts without a restart.
 const settings = () => ({
-  environment, say,
+  environment, since, say,
   pave: env('PAVE', 'http://api.pavedroads.localhost:7080'),
   shelves: env('SHELVES', 'http://openbao.openbao.svc.cluster.local:8200'),
   passFor: (whom: 'pave' | 'shelves') => readFileSync(`${env('PASSES', '/var/run/secrets/letterbox')}/${whom}`, 'utf8').trim(),

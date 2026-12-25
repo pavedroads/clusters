@@ -8,6 +8,8 @@ Security writes one line into `guardrails/blocked.yaml`, or Pave does it after "
 
 **It stops nothing.** An image that runs already goes on, and Security hears which program it is. They decide whether to pause it.
 
+**It closes a partner too.** Where the way out to partners stands (`outward`), it brings `guardrails/partners` the same way, so an app or a partner that Security takes out of a file is out within five minutes. There a file may also go, because fewer files open less. When `main` has no partner file at all, it changes nothing.
+
 ## Take a line back
 
 1. Two people take the line out of `guardrails/blocked.yaml`, one of them from Security.
@@ -18,8 +20,8 @@ Security writes one line into `guardrails/blocked.yaml`, or Pave does it after "
 | File | What |
 |---|---|
 | `list.ts` | reads the list. One line that nobody can read, and the whole list counts as unread |
-| `round.ts` | one round, every twenty seconds: what is new, what is gone, what still runs |
-| `archive.ts` | takes the file out of what Flux fetched |
+| `round.ts` | one round, every twenty seconds: what is new, what is gone, what still runs, and which partner files changed |
+| `archive.ts` | takes the files out of what Flux fetched |
 | `main.ts` | the calls to Kubernetes and Flux, and the figures for the alarms |
 | `lift` | the step by hand |
 | `../programs/blocked.yaml` | the two rules, the list, and the four rights of this program |

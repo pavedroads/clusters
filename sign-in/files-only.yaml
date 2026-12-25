@@ -1,6 +1,9 @@
 # The second way: Keycloak without a database, and nobody asks its admin interface. The program "people" writes everybody into files before each start.
 # A changed team file counts after a restart, and then everybody signs in again:
 #   kubectl --context k3d-platform -n sign-in rollout restart deploy/keycloak
+# Whoever Security put out stays out: the list people-out says who that is, and without it nobody comes in. Nobody takes the orders of the approval page here.
+# To put somebody out, write their name into that list and start Keycloak anew:
+#   kubectl --context k3d-platform -n sign-in edit configmap people-out        owen-price: put out by hand
 spec:
   template:
     spec:
@@ -22,6 +25,7 @@ spec:
             - {name: realm, mountPath: /realm, readOnly: true}
             - {name: everybody, mountPath: /import}
             - {name: seed, mountPath: /etc/people-seed, readOnly: true}
+            - {name: out, mountPath: /etc/people-out, readOnly: true}
       containers:
         - name: keycloak
           args:
@@ -48,3 +52,5 @@ spec:
           emptyDir: {medium: Memory, sizeLimit: 8Mi}
         - name: seed
           secret: {secretName: people-seed, defaultMode: 0440}
+        - name: out
+          configMap: {name: people-out}

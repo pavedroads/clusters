@@ -43,7 +43,9 @@ export const onlyANumber = (p: Person) => !p.away && !p.guest && p.groups.every(
 
 export function whatOrgSays(files: Map<string, string>, parse: (text: string) => any, now = new Date()): Said {
   const today = now.toISOString().slice(0, 10)
-  const list = (name: string): [string, any][] => Object.entries(parse(files.get(name) ?? '{}') ?? {})
+  /** A list that nobody can read stops everything: half of what `org` says is worse than what it said before. */
+  const readable = <T>(name: string, work: () => T): T => { try { return work() } catch (error) { throw new Error(`${name} in org can't be read, so nobody's account changes until it can: ${(error as Error).message.split('\n')[0]}`) } }
+  const list = (name: string): [string, any][] => readable(name, () => Object.entries(parse(files.get(name) ?? '{}') ?? {}))
   const said: Said = { people: new Map(), accounts: 0, waiting: [], problems: [] }
   if (!files.has('accounts.yaml')) throw new Error('org has no accounts.yaml')
 
@@ -58,7 +60,7 @@ export function whatOrgSays(files: Map<string, string>, parse: (text: string) =>
   const numbers = [...accounts.values()].map(a => a.number)
   if (new Set(numbers).size !== numbers.length) throw new Error('accounts.yaml: one number stands beside two names')
 
-  const oncall = onCall(files.get('rota.yaml'), parse, now)
+  const oncall = readable('rota.yaml', () => onCall(files.get('rota.yaml'), parse, now))
 
   const give = (name: string, invented: boolean, groups: string[], away: boolean, plays?: string) => {
     const account = invented ? undefined : accounts.get(name)
