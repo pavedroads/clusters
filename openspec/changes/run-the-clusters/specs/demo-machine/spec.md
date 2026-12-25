@@ -62,14 +62,16 @@ When the computer restarts, each virtual machine SHALL stop properly, and then e
 
 ### Requirement: The size is a list
 
-A list SHALL say how much memory each piece needs and how much each place may take. A check SHALL refuse a list whose pieces together need more than the machine has: 22 GB for the clusters and what stands beside them. That is room for our five apps in Node: two copies of each and two releases at once in production, three apps at once in development. A piece that wants more than its line SHALL stop alone.
-
-The places together MAY take a little more than the machine has, because not all of them start a second version in the same minute. The list SHALL say how much, and the check SHALL refuse more than that. When the machine is full all the same, production SHALL be the last to give memory back.
+A list SHALL say how much memory each piece needs. A check SHALL refuse a list whose pieces together need more than the machine has: 22 GB for the clusters and what stands beside them. That is room for our five apps in Node: two copies of each and two releases at once in production, three apps at once in development. A piece that wants more than its line SHALL stop alone.
 
 #### Scenario: Room for more lines
 
 - **WHEN** Elin gives the log lines 1 GB more, and the list gives away more than there is
 - **THEN** the check refuses, and names the largest pieces
+
+### Requirement: Production is the last to give memory back
+
+The places together MAY take a little more than the machine has, because not all of them start a second version in the same minute. The list SHALL say how much, and the check SHALL refuse more than that. When the machine is full all the same, production SHALL be the last to give memory back.
 
 #### Scenario: Everybody wants memory at once
 
