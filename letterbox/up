@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The keys of the letterboxes, one pair for each environment. `./up letters` calls it. Safe to run again: a key that is there stays.
+# The private half goes into its own cluster and nowhere else. The public half belongs into letterbox/keys/, and from there into the command `pave`.
+cd "$(dirname "$0")/.." || exit; . ./lib.sh
+[ -s rules/trust/permit.pub ] || { echo "rules/trust/permit.pub is missing: the letterbox of production could not check a permit"; exit 1; }
+for e in development staging production; do
+  c=nonprod; if [ "$e" = production ]; then c=production; fi
+  key=$CLUSTERS_SECRETS/letters/$e.pem; public=letterbox/keys/letters-$e.pub
+  [ -s "$key" ] || ( umask 077; mkdir -p "$(dirname "$key")"; openssl genpkey -algorithm X25519 -out "$key" )
+  secret "$c" openbao "letterbox-$e" "key=letters/$e.pem"
+  openssl pkey -in "$key" -pubout -out "$TMP/$e.pub"
+  if cmp -s "$TMP/$e.pub" "$public"; then echo "$public is as it should be"; else printf 'Put this into %s, and bring out a new command:\n%s\n' "$public" "$(cat "$TMP/$e.pub")"; fi
+done
+k production create configmap permit-key -n openbao --from-file=permit.pub=rules/trust/permit.pub --dry-run=client -o yaml | k production apply --server-side --force-conflicts -f -

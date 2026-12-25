@@ -1,0 +1,18 @@
+apiVersion: pavedroads.dev/v1
+kind: Partner
+name: card-processor
+owner: security
+purpose: Takes card payments, and sends money back
+addresses:
+  staging: [test.cards.example]
+  production: [api.cards.example]
+openTo:
+  payments:
+    sends: [amount, token]
+    ends: 2027-12-24
+    record: P-3
+  refunds:
+    sends: [amount, token]
+    ends: 2027-12-24
+    record: P-4
+calls: [refunds]

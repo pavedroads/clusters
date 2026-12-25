@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Brings the partner files of `guardrails` into the clusters that hold apps. Safe to run again: a file that is gone closes its partner.
+#   outward/up            takes main of guardrails
+#   outward/up FOLDER     takes the partner files in this folder
+cd "$(dirname "$0")/.." || exit; . ./lib.sh
+from=${1:-}
+if [ -z "$from" ]; then
+  from=$TMP/partners; mkdir -p "$from"
+  curl -fsSL --retry 3 https://codeload.github.com/pavedroads/guardrails/tar.gz/refs/heads/main | tar -xz -C "$from" --strip-components=2 --wildcards 'guardrails-main/partners/*.yaml'
+fi
+[ -n "$(ls "$from"/*.yaml 2>/dev/null)" ] || { echo "There is no partner file in $from. Nothing was changed"; exit 1; }
+image=$(sed -n 's|^ *image: \(ghcr.io/pavedroads/outward[:@][^ ]*\).*|\1|p' programs/outward.yaml)
+docker run --rm --network none --read-only --cap-drop ALL -v "$(cd "$from" && pwd):/partners:ro" "$FROM/$image" objects.ts /partners > "$TMP/partners.json"
+for c in "${PLANES[@]}"; do
+  k "$c" apply --server-side --force-conflicts -f "$TMP/partners.json" > /dev/null
+  for old in $(k "$c" -n outward get service -l pavedroads.dev/from=guardrails -o json | jq -r --slurpfile now "$TMP/partners.json" '.items[].metadata.name | select(IN($now[0].items[] | select(.kind == "Service") | .metadata.name) | not)'); do k "$c" -n outward delete service "$old"; done
+  echo "$c: open to $(jq -r '[.items[] | select(.kind == "Service") | .metadata.name] | join(", ")' "$TMP/partners.json")"
+done

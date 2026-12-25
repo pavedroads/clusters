@@ -1,0 +1,22 @@
+{
+  "about": "A permit for a secret, made with statement.ts of guardrails. The key that signed it was thrown away.",
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEuP5ptf251XtPW0iN4s2VNlDEHS1y\nSfu7WOYDomW/1fzn/v4c0jiuakYVv5mhw/HDmQY4dRy+TJ+hauWDLtNsEg==\n-----END PUBLIC KEY-----\n",
+  "sealed": "4UHFFwYkmfONmRaduF307iYWt7ElOsNtCVioYjoaKXyCHj0b4gI7F57sVrBE9mTgzAReDQifOW0MjJWL5ClNpD7uHsLKNYCAA9ZkpejBn1tp",
+  "permit": {
+    "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+    "verificationMaterial": {
+      "publicKey": {
+        "hint": "99755734b80c2bd9b22eeafcd61b2466"
+      }
+    },
+    "dsseEnvelope": {
+      "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJuYW1lIjoiZ2hjci5pby9wYXZlZHJvYWRzL3JlZnVuZHMiLCJkaWdlc3QiOnsic2hhMjU2IjoiMTgxNWFmMDJiN2NmNjIxYjViOTEzMjE0YzZlN2QzMTNiYmI4YzRjZmNmZTY4OTY3NjRkNmE1M2NhN2Q1YTczNiJ9fV0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3BhdmVkcm9hZHMuZGV2L2V2aWRlbmNlL3Blcm1pdC92MSIsInByZWRpY2F0ZSI6eyJhcHAiOiJyZWZ1bmRzIiwiZW52aXJvbm1lbnQiOiJwcm9kdWN0aW9uIiwic2VjcmV0Ijoic2VuZGVyL0NBUkRfUFJPQ0VTU09SX0tFWSIsInNlYWxlZCI6InNoYTI1NjoxODE1YWYwMmI3Y2Y2MjFiNWI5MTMyMTRjNmU3ZDMxM2JiYjhjNGNmY2ZlNjg5Njc2NGQ2YTUzY2E3ZDVhNzM2IiwicmVjb3JkIjoiUi0xMDc3IiwiYXBwcm92ZWRCeSI6Im93ZW4tcHJpY2UiLCJ0aW1lc3RhbXAiOiIyMDI2LTEyLTI1VDEwOjAwOjAwLjAwMFoiLCJlbmQiOiIyMDI2LTEyLTI1VDEwOjEwOjAwLjAwMFoifX0=",
+      "payloadType": "application/vnd.in-toto+json",
+      "signatures": [
+        {
+          "sig": "MEUCIGqPwagcH8rXCkVhDdcfIpm8q5Pzd0GWOGDSJAQZb52JAiEA8MKvZnuB+1Vvd1VBrpxWjl9IANpt10mX3aGyvjJLScw="
+        }
+      ]
+    }
+  }
+}

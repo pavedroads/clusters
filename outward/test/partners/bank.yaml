@@ -1,0 +1,13 @@
+apiVersion: pavedroads.dev/v1
+kind: Partner
+name: bank
+owner: security
+purpose: Pays businesses out, and keeps customers' money
+addresses:
+  staging: [test.bank.example]
+  production: [api.bank.example]
+openTo:
+  payouts:
+    sends: [business-name, account, amount]
+    ends: 2027-12-24
+    record: P-5
