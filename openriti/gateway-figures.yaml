@@ -1,0 +1,17 @@
+# Calls that never got an answer. The network counts answers, so a program that takes calls and says nothing would look as if nobody called.
+# The gateway gives up on it after 15 seconds and counts that.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: gateways, namespace: openriti-observability-plane}
+spec:
+  namespaceSelector: {matchNames: [openriti-data-plane]}
+  selector: {matchLabels: {app.kubernetes.io/component: proxy, kgateway: kube-gateway}}
+  podMetricsEndpoints:
+    - port: http-monitoring
+      interval: 30s
+      metricRelabelings:
+        - {action: keep, sourceLabels: [__name__, envoy_cluster_name], regex: "envoy_cluster_upstream_rq_timeout;kube_dp-.+"}
+        # kube_<namespace>_<component>_<port>, and the second version of a component is still the same component
+        - {sourceLabels: [envoy_cluster_name], targetLabel: namespace, regex: "kube_([^_]+)_.+", replacement: "$1"}
+        - {sourceLabels: [envoy_cluster_name], targetLabel: component, regex: "kube_[^_]+_([^_]+?)(?:-next)?_[0-9]+", replacement: "$1"}
+        - {action: labeldrop, regex: "container|endpoint"}

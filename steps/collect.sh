@@ -6,7 +6,7 @@ one_collector() {
   chart "$c" $SIGNALS observability-logs-opensearch observability-logs-opensearch -f openriti/values-logs-data-plane.yaml --set "fluentBitCustomizations.clusterInstance=$c" --timeout 15m
   chart "$c" $SIGNALS observability-tracing-opensearch observability-tracing-opensearch -f openriti/values-traces-data-plane.yaml --set-json 'opentelemetry-collector.extraEnvs=[]' --timeout 15m
   k "$c" -n $SIGNALS patch prometheusagent openriti-prometheus-agent --type merge -p "{\"spec\":{\"externalLabels\":{\"cluster\":\"$c\"}}}"      # without it nobody can tell the clusters apart
-  k "$c" apply -f openriti/topics-figures.yaml
+  k "$c" apply -f openriti/topics-figures.yaml -f openriti/gateway-figures.yaml
   k "$c" -n $SIGNALS wait deployment --all --for=condition=Available --timeout=900s
   k "$c" -n $SIGNALS rollout status ds/fluent-bit --timeout=600s
   one_network "$c"      # once more: now the network's figures can be collected
