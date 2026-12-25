@@ -6,7 +6,7 @@ metadata: {name: deployments, namespace: flux-system}
 spec:
   interval: 30s
   timeout: 60s
-  url: https://github.com/pavedroads/deployments
+  url: https://github.com/pavedroads/platform-deployments
   ref: {branch: main}
   # Only the cell files.
   ignore: |
@@ -19,7 +19,7 @@ metadata: {name: guardrails, namespace: flux-system}
 spec:
   interval: 1m
   timeout: 60s
-  url: https://github.com/pavedroads/guardrails
+  url: https://github.com/pavedroads/security-guardrails
   ref: {branch: main}
   ignore: |
     /*
@@ -31,7 +31,7 @@ metadata: {name: golden-paths, namespace: flux-system}
 spec:
   interval: 1m
   timeout: 60s
-  url: https://github.com/pavedroads/golden-paths
+  url: https://github.com/pavedroads/platform-golden-paths
   ref: {branch: main}
   ignore: |
     /*

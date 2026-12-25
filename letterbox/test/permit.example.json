@@ -1,5 +1,5 @@
 {
-  "about": "A permit for a secret, made with statement.ts of guardrails. The key that signed it was thrown away.",
+  "about": "A permit for a secret, made with statement.ts of security-guardrails. The key that signed it was thrown away.",
   "publicKey": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEuP5ptf251XtPW0iN4s2VNlDEHS1y\nSfu7WOYDomW/1fzn/v4c0jiuakYVv5mhw/HDmQY4dRy+TJ+hauWDLtNsEg==\n-----END PUBLIC KEY-----\n",
   "sealed": "4UHFFwYkmfONmRaduF307iYWt7ElOsNtCVioYjoaKXyCHj0b4gI7F57sVrBE9mTgzAReDQifOW0MjJWL5ClNpD7uHsLKNYCAA9ZkpejBn1tp",
   "permit": {

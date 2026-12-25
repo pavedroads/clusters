@@ -1,5 +1,5 @@
 # clusters: platform nonprod production
-# An image that Security blocks starts in no cluster, five minutes after its line stands on main of guardrails (blocked.yaml). The code of the program: blocked/
+# An image that Security blocks starts in no cluster, five minutes after its line stands on main of security-guardrails (blocked.yaml). The code of the program: blocked/
 # Kubernetes itself refuses the image, so this holds also while Kyverno, GitHub or the program below is down. The last check (rules/) compares with a second copy, which only "./up rules" renews.
 # The list of this cluster: the 64 letters of an image, and the run record that says why. The program below brings the lines, so none stands here.
 apiVersion: v1
@@ -43,7 +43,7 @@ spec:
   paramRef: {name: blocked, namespace: flux-system, parameterNotFoundAction: Deny}      # no list is not an empty list
   validationActions: [Deny]
 ---
-# Lines come in, and none goes by itself, whoever asks. Taking one back is a step by hand: two people take it out of guardrails, then blocked/lift names it here.
+# Lines come in, and none goes by itself, whoever asks. Taking one back is a step by hand: two people take it out of security-guardrails, then blocked/lift names it here.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata: {name: sec-01-blocked-list}
@@ -59,7 +59,7 @@ spec:
     - expression: >-
         request.operation != 'UPDATE' || oldObject.?data.orValue({}).all(line, line in object.?data.orValue({})
           || ('system:masters' in request.userInfo.groups && object.metadata.?annotations[?'pavedroads.dev/lifts'].orValue('') == line))
-      message: "No line goes from the list of blocked images by itself. Two people take it out of guardrails first, then: blocked/lift"
+      message: "No line goes from the list of blocked images by itself. Two people take it out of security-guardrails first, then: blocked/lift"
     - expression: request.operation == 'DELETE' || object.?data.orValue({}).all(line, line.matches('^[0-9a-f]{64}$'))
       message: "A line in the list of blocked images is the 64 letters of an image."
 ---
@@ -75,7 +75,7 @@ metadata: {name: blocked, namespace: flux-system}
 spec:
   interval: 1m
   timeout: 60s
-  url: https://github.com/pavedroads/guardrails
+  url: https://github.com/pavedroads/security-guardrails
   ref: {branch: main}
   ignore: |
     /*

@@ -8,7 +8,7 @@ How Git gets into the clusters, and what one person can do by hand when that way
 
 ### Requirement: Clusters follow Git
 
-What a cell file on main of `deployments` says SHALL be what runs. A change of it SHALL be noticed within a minute, and one by hand in a cluster put back within five. OpenRiti's own page only shows it. Only the shares of a release (`pave/releases`) and previews (`workflows/previews`) come from Pave instead. While Pave is down, a version that the owners brought in (`deployments/cells`) SHALL get all calls once it is healthy.
+What a cell file on main of `platform-deployments` says SHALL be what runs. A change of it SHALL be noticed within a minute, and one by hand in a cluster put back within five. OpenRiti's own page only shows it. Only the shares of a release (`platform-pave/releases`) and previews (`platform-workflows/previews`) come from Pave instead. While Pave is down, a version that the owners brought in (`platform-deployments/cells`) SHALL get all calls once it is healthy.
 
 #### Scenario: A change by hand
 
@@ -26,7 +26,7 @@ A file that can't be read or applied SHALL hold up only its own app and environm
 
 ### Requirement: Rules and cluster parts are one signed package
 
-The rules (`guardrails/rules`) and the parts of a cluster SHALL reach it as one signed package that `clusters` builds, with a version (`workflows/tool-release`) and a number: the next one after the newest in our store. No cluster SHALL fetch a lower one. Non-production takes it first. The other two SHALL follow after 30 healthy minutes, each with a permit. While Pave is down, a cluster SHALL take a package without a version, if a permit names its digest (`guardrails/approval`).
+The rules (`security-guardrails/rules`) and the parts of a cluster SHALL reach it as one signed package that `platform-clusters` builds, with a version (`platform-workflows/tool-release`) and a number: the next one after the newest in our store. No cluster SHALL fetch a lower one. Non-production takes it first. The other two SHALL follow after 30 healthy minutes, each with a permit. While Pave is down, a cluster SHALL take a package without a version, if a permit names its digest (`security-guardrails/approval`).
 
 #### Scenario: A bad package
 
@@ -35,7 +35,7 @@ The rules (`guardrails/rules`) and the parts of a cluster SHALL reach it as one 
 
 ### Requirement: What only closes goes at once
 
-A package that only blocks an image or closes a partner (`guardrails/rules`) SHALL be in every cluster within five minutes, also while Pave is down: then Security starts the build by hand. One person from Security is enough, and it does not wait in non-production. One that only opens a partner waits its 30 minutes there, but needs no second yes (`guardrails/partners`).
+A package that only blocks an image or closes a partner (`security-guardrails/rules`) SHALL be in every cluster within five minutes, also while Pave is down: then Security starts the build by hand. One person from Security is enough, and it does not wait in non-production. One that only opens a partner waits its 30 minutes there, but needs no second yes (`security-guardrails/partners`).
 
 #### Scenario: Daniel blocks an image
 

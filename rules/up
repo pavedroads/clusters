@@ -9,7 +9,7 @@
 #   rules/up off nonprod         takes the rules of one cluster away again. Kyverno stays. For the days of building only, or when Kyverno itself is dead: then nothing starts, and nobody can change a rule
 cd "$(dirname "$0")/.." || exit 1; . ./lib.sh
 STEPS=(kyverno rules)
-GUARD=${GUARDRAILS:-}                                    # a folder with Security's two lists. Empty: as they stand in `guardrails` right now
+GUARD=${GUARDRAILS:-}                                    # a folder with Security's two lists. Empty: as they stand in `security-guardrails` right now
 PERMIT=${PERMIT_PUB:-$PWD/rules/trust/permit.pub}       # the public half of the approval machine's key
 KEPT=$HOME/.clusters-rules                               # for each cluster the pile of its rules of before: one file for each change, the last ten
 mapfile -t OURS < <(awk '$1 == "kind:" { kind = $2 } /^  name: / { print kind "/" $2 }' rules/templates/*.yaml)
@@ -27,7 +27,7 @@ guard() { # what Security blocked, and which versions of the shared build count,
   [ -z "$GUARD" ] || return 0
   GUARD=$TMP/security; mkdir -p "$GUARD"
   for f in blocked.yaml build-versions.yaml; do
-    curl -fsSL -m 20 --retry 2 -H 'Cache-Control: no-cache' -o "$GUARD/$f" "https://raw.githubusercontent.com/pavedroads/guardrails/main/$f" ||
+    curl -fsSL -m 20 --retry 2 -H 'Cache-Control: no-cache' -o "$GUARD/$f" "https://raw.githubusercontent.com/pavedroads/security-guardrails/main/$f" ||
       { echo "GitHub does not answer, so the copy rules/security/$f counts" >&2; cp "rules/security/$f" "$GUARD/$f"; }
   done
 }

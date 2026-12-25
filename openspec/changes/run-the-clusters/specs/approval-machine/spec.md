@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A small virtual machine of its own, owned by Security. It holds three keys: for permits, for what `pave-approval` asks Pave, and for its App on GitHub. Who must say yes: `guardrails/approval`.
+A small virtual machine of its own, owned by Security. It holds three keys: for permits, for what `pave-approval` asks Pave, and for its App on GitHub. Who must say yes: `security-guardrails/approval`.
 
 ## ADDED Requirements
 
@@ -30,7 +30,7 @@ A new version of its own programs SHALL never come in by itself: one person from
 
 #### Scenario: Somebody holds GitHub
 
-- **WHEN** a changed `pave-approval` gets into main of `guardrails`, and our own build signs it
+- **WHEN** a changed `pave-approval` gets into main of `security-guardrails`, and our own build signs it
 - **THEN** the machine still runs the old one
 
 ### Requirement: A key signs, and never leaves
@@ -44,7 +44,7 @@ Nobody, not even `pave-approval`, SHALL be able to read a key. It asks the key s
 
 ### Requirement: Two people open it by hand
 
-When `pave-approval` can't do its work, the key service SHALL open at the console for one hour, to one person from Security and one from Platform together, each with a second factor. Both names stand on everything they sign. While only Pave is down, the page is enough (`guardrails/approval`).
+When `pave-approval` can't do its work, the key service SHALL open at the console for one hour, to one person from Security and one from Platform together, each with a second factor. Both names stand on everything they sign. While only Pave is down, the page is enough (`security-guardrails/approval`).
 
 #### Scenario: The sign-in is down
 
@@ -53,7 +53,7 @@ When `pave-approval` can't do its work, the key service SHALL open at the consol
 
 ### Requirement: It watches Pave, GitHub and the clock
 
-A change on main of `deployments` that is not Pave's SHALL call Security within a minute (`deployments/cells`). Every hour the machine SHALL ask GitHub how each timed run ended, and tell Platform after two hours without a good end. It SHALL compare its signatures with the run records, once Pave is there: one without a record calls Platform, because the key is Security's. It signs nothing while its clock and GitHub's are two minutes apart.
+A change on main of `platform-deployments` that is not Pave's SHALL call Security within a minute (`platform-deployments/cells`). Every hour the machine SHALL ask GitHub how each timed run ended, and tell Platform after two hours without a good end. It SHALL compare its signatures with the run records, once Pave is there: one without a record calls Platform, because the key is Security's. It signs nothing while its clock and GitHub's are two minutes apart.
 
 #### Scenario: A signature nobody asked for
 

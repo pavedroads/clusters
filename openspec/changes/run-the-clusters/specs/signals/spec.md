@@ -54,7 +54,7 @@ Other lines and traces SHALL be deleted after 30 days, in the small demo after 3
 
 ### Requirement: A blocked call explains itself
 
-Each call and lookup that `clusters/app-network` blocks SHALL stand among the lines of the app that made it, with both names and the reason. Many of them from one app SHALL raise an alarm for its team and Security.
+Each call and lookup that `platform-clusters/app-network` blocks SHALL stand among the lines of the app that made it, with both names and the reason. Many of them from one app SHALL raise an alarm for its team and Security.
 
 #### Scenario: Payouts and payments
 

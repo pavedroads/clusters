@@ -9,7 +9,7 @@ export type Pod = {
   status?: { phase?: string, containerStatuses?: Containers, initContainerStatuses?: Containers, ephemeralContainerStatuses?: Containers }
 }
 export type World = {
-  main: () => Promise<string>               // guardrails/blocked.yaml on main
+  main: () => Promise<string>               // security-guardrails/blocked.yaml on main
   here: () => Promise<Lines>                // the list of this cluster
   add: (lines: Lines) => Promise<unknown>
   pods: () => Promise<Pod[]>

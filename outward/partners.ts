@@ -1,4 +1,4 @@
-// The files of guardrails/partners, and the one question to them: may this app send this to that partner?
+// The files of security-guardrails/partners, and the one question to them: may this app send this to that partner?
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { parse } from 'yaml'
@@ -12,7 +12,7 @@ export type Partner = {
 /** Who is calling, as the cluster knows it. Never what a caller says about itself. */
 export type Caller = { app: string, component: string, environment: string }
 
-/** Each partner has a port of its own, so that a wall can open one partner and not all. The cell maker of `pave` counts the same way. */
+/** Each partner has a port of its own, so that a wall can open one partner and not all. The cell maker of `platform-pave` counts the same way. */
 export const partnerPort = (name: string) => 20000 + parseInt(createHash('sha256').update(name).digest('hex').slice(0, 6), 16) % 10000
 
 /** One file for each partner. A file that can't be read holds up only its own partner: `before` stays as it was. */
@@ -50,7 +50,7 @@ const ask = (partner: Partner, caller: Caller) => `Ask Security: pave partner re
 export function mayCall(partner: Partner, caller: Caller | undefined): string | undefined {
   if (!caller) return `Only an app of ours reaches ${partner.name}, and this caller is none.`
   if (!Object.hasOwn(partner.openTo, caller.app)) return `${partner.name} is not open to ${caller.app}. ${ask(partner, caller)}`
-  if (!partner.addresses[caller.environment]?.length) return `${partner.name} has no address for ${caller.environment}, so nothing leaves from there. Security can add one: guardrails/partners/${partner.name}.yaml`
+  if (!partner.addresses[caller.environment]?.length) return `${partner.name} has no address for ${caller.environment}, so nothing leaves from there. Security can add one: security-guardrails/partners/${partner.name}.yaml`
 }
 
 /** Nothing when these words may leave us. */

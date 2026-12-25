@@ -35,7 +35,7 @@ While GitHub, Pave, the platform cluster or non-production is down, every app in
 
 ### Requirement: Images come from our own store
 
-Every image that starts in a cluster SHALL come from our own store beside them, never from its maker: what others built as our signed copy (`images/copies`), what we built with its proofs. All images of an app SHALL lie there under its one name, whatever its repository is called, now or before. The store SHALL take additions only: no account can change or delete one.
+Every image that starts in a cluster SHALL come from our own store beside them, never from its maker: what others built as our signed copy (`platform-images/copies`), what we built with its proofs. All images of an app SHALL lie there under its one name, whatever its repository is called, now or before. The store SHALL take additions only: no account can change or delete one.
 
 #### Scenario: The line is cut
 
@@ -63,7 +63,7 @@ One command SHALL make each cluster again from Git, our store and the copies of 
 
 ### Requirement: Copies stand outside, and are tried
 
-Copies of data SHALL stand outside the cluster they come from. It can add one, never change or delete one. Production deletes data by itself when its time is over (`golden-paths/resource-types`), and the store deletes the copies. Only two people together SHALL read one. Once a month each is brought back into an empty place beside the original, never in non-production: those of the apps, Pave, the sign-in, our boards and repositories (`org/boards`).
+Copies of data SHALL stand outside the cluster they come from. It can add one, never change or delete one. Production deletes data by itself when its time is over (`platform-golden-paths/resource-types`), and the store deletes the copies. Only two people together SHALL read one. Once a month each is brought back into an empty place beside the original, never in non-production: those of the apps, Pave, the sign-in, our boards and repositories (`org/boards`).
 
 #### Scenario: A break-in reaches for the copies
 

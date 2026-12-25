@@ -234,7 +234,7 @@ test('an image that our store has by name only is fetched again, and one that di
 const machine = () => { play('docker', 'case "$*" in *"entrypoint test"*) [ -e "$PAVEDROADS_HOME/has-key" ] ;; *"ps -q"*) exit 1 ;; esac'); play('curl', 'exit 1'); play('stat', 'echo 1'); play('ssh', 'cat > /dev/null') }
 
 test('"machine" says what it can do on every computer, and then that /dev/kvm is missing. Nothing is made for that', () => {
-  const HELP = readFileSync(join(here, 'machine/machine'), 'utf8').split('\n').slice(1, 15).join('\n'), NONE = 'This computer has no /dev/kvm. Switch on virtualisation in its firmware. Without it, try practice/together in golden-paths.', words = [...HELP.matchAll(/^# {3}machine ([a-z]+) /gm)].map(line => line[1]!)
+  const HELP = readFileSync(join(here, 'machine/machine'), 'utf8').split('\n').slice(1, 15).join('\n'), NONE = 'This computer has no /dev/kvm. Switch on virtualisation in its firmware. Without it, try practice/together in platform-golden-paths.', words = [...HELP.matchAll(/^# {3}machine ([a-z]+) /gm)].map(line => line[1]!)
   assert.deepEqual(words, ['up', 'down', 'restart', 'status', 'ssh', 'snap', 'back', 'drop', 'disk', 'key', 'check', 'compose', 'bring'])
   for (const has of [false, true]) {
     machine(); play('stat', has ? 'echo 1' : 'echo "stat: cannot statx: No such file or directory" >&2; exit 1')
@@ -271,7 +271,7 @@ test('"machine bring" copies this repository, and never the folder with the priv
   const home = join(folder, 'home/pavedroads'); cpSync(join(here, 'machine'), join(home, 'machine'), { recursive: true }); writeFileSync(join(home, 'key'), 'private')
   const { status, said } = bash(`"${home}/machine/machine" bring`)
   assert.equal(status, 2, said)
-  assert.match(said, /is not the repository "clusters", so nothing was copied/)
+  assert.match(said, /is not the repository "platform-clusters", so nothing was copied/)
   assert.doesNotMatch(calls(), /rsync/)
 })
 

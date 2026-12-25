@@ -2,13 +2,13 @@
 
 An image that Security blocks starts in no cluster any more, five minutes later at the most.
 
-Security writes one line into `guardrails/blocked.yaml`, or Pave does it after "that was not me". Each cluster hears of it by itself: Flux fetches the file each minute, and this small program brings the new line into the list of its own cluster. A rule of Kubernetes itself compares every image with that list before it starts, in every namespace. So a block holds also while Pave, GitHub, Kyverno or this program is down.
+Security writes one line into `security-guardrails/blocked.yaml`, or Pave does it after "that was not me". Each cluster hears of it by itself: Flux fetches the file each minute, and this small program brings the new line into the list of its own cluster. A rule of Kubernetes itself compares every image with that list before it starts, in every namespace. So a block holds also while Pave, GitHub, Kyverno or this program is down.
 
 **It only ever adds.** A list on `main` that is empty, broken, shorter or can't be fetched takes nothing away. It rings an alarm instead. A second rule makes sure of that: no program can take a line back, not even this one.
 
 **It stops nothing.** An image that runs already goes on, and Security hears which program it is. They decide whether to pause it.
 
-**It closes a partner too.** Where the way out to partners stands (`outward`), it brings `guardrails/partners` the same way, so an app or a partner that Security takes out of a file is out within five minutes. There a file may also go, because fewer files open less. When `main` has no partner file at all, it changes nothing.
+**It closes a partner too.** Where the way out to partners stands (`outward`), it brings `security-guardrails/partners` the same way, so an app or a partner that Security takes out of a file is out within five minutes. There a file may also go, because fewer files open less. When `main` has no partner file at all, it changes nothing.
 
 ## Ask whether it holds
 
@@ -16,11 +16,11 @@ Somebody from Platform, on the machine of the clusters: `blocked/ask sha256:<64 
 
 ## Block by hand
 
-For the hour in which Pave or GitHub is down. Somebody from Platform, on the machine of the clusters: `blocked/add sha256:<64 letters> R-1093`. It counts in the same second, in all three clusters. Then bring the same line onto `main` of `guardrails`, or an alarm asks after an hour why it stands only here.
+For the hour in which Pave or GitHub is down. Somebody from Platform, on the machine of the clusters: `blocked/add sha256:<64 letters> R-1093`. It counts in the same second, in all three clusters. Then bring the same line onto `main` of `security-guardrails`, or an alarm asks after an hour why it stands only here.
 
 ## Take a line back
 
-1. Two people take the line out of `guardrails/blocked.yaml`, one of them from Security.
+1. Two people take the line out of `security-guardrails/blocked.yaml`, one of them from Security.
 2. Somebody from Platform, on the machine of the clusters: `blocked/lift sha256:<64 letters>`. While the line still stands on `main`, the command refuses.
 
 ## What is where

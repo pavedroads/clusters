@@ -9,7 +9,7 @@ export type Letter = { record: string, app: string, component: string, name: str
 
 const PERMIT = 'https://pavedroads.dev/evidence/permit/v1', IN_TOTO = 'application/vnd.in-toto+json', TEN_MINUTES = 10 * 60_000
 
-/** What is really signed: the type and the text, each with its length. The same as in statement.ts of guardrails. */
+/** What is really signed: the type and the text, each with its length. The same as in statement.ts of security-guardrails. */
 const signed = (type: string, text: Buffer) => Buffer.concat([Buffer.from(`DSSEv1 ${Buffer.byteLength(type)} ${type} ${text.length} `), text])
 
 /** The statement inside a bundle, when our key service signed it. Everything else is undefined. */

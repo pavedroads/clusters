@@ -13,6 +13,6 @@ Every second it asks Pave: who may look where? Then, for each look:
 
 **What it does not do:** it doesn't change the password of the database afterwards. The tool shows no password and can't open a database, so nobody has learned one.
 
-**A new tool for a look** has its digest in six places: twice in `programs/look-door.yaml`, once in each of the three `rules/*.json`, and once more in another repository, as `lookTool` in `guardrails/approval/settings.json`. A test here compares the first five. The last one is the approval machine: until it knows the new tool, it says yes to the old one, and whoever asks reads "This yes was not given for our tool". So bring all three in one go: the rules (`rules/up`), the door (`./up programs`) and the approval machine.
+**A new tool for a look** has its digest in six places: twice in `programs/look-door.yaml`, once in each of the three `rules/*.json`, and once more in another repository, as `lookTool` in `security-guardrails/approval/settings.json`. A test here compares the first five. The last one is the approval machine: until it knows the new tool, it says yes to the old one, and whoever asks reads "This yes was not given for our tool". So bring all three in one go: the rules (`rules/up`), the door (`./up programs`) and the approval machine.
 
 Try it: `npm ci && npm test`. The tests run the real tool beside a small app.

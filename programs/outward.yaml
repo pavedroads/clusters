@@ -24,7 +24,7 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: outward}
 subjects:
   - {kind: ServiceAccount, name: outward, namespace: outward}
 ---
-# "blocked" hears within a minute what Security changed in guardrails, and brings the partner files.
+# "blocked" hears within a minute what Security changed in security-guardrails, and brings the partner files.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata: {name: partners, namespace: outward}

@@ -14,7 +14,7 @@
 #   machine compose ...           plain docker compose, with the values it needs
 #   machine bring                 copies this repository into the machine of the clusters, to /srv/clusters
 set -euo pipefail
-kvm() { stat -c %g /dev/kvm 2>/dev/null || { echo "This computer has no /dev/kvm. Switch on virtualisation in its firmware. Without it, try practice/together in golden-paths." >&2; exit 2; }; }
+kvm() { stat -c %g /dev/kvm 2>/dev/null || { echo "This computer has no /dev/kvm. Switch on virtualisation in its firmware. Without it, try practice/together in platform-golden-paths." >&2; exit 2; }; }
 help() { sed -n '2,15p' "$0"; kvm > /dev/null; exit 2; }
 # It can do what stands above, and nothing else. Whoever only looks reads that on every computer, before anything is made there.
 grep -qF "#   machine ${1:-} " "$0" || help
@@ -123,7 +123,7 @@ case "${1:-}" in
       esac ;;
   check) exec "$here/check" ;;
   compose) shift; settings; compose "$@" ;;
-  bring) [ -f "$here/../up" ] && [ -f "$here/../lib.sh" ] && [ ! -e "$here/../key" ] || { echo "The folder above $here is not the repository \"clusters\", so nothing was copied. Run machine/machine bring in a clone of it." >&2; exit 2; }
+  bring) [ -f "$here/../up" ] && [ -f "$here/../lib.sh" ] && [ ! -e "$here/../key" ] || { echo "The folder above $here is not the repository \"platform-clusters\", so nothing was copied. Run machine/machine bring in a clone of it." >&2; exit 2; }
       into clusters 'sudo install -d -o "$(id -u)" -g "$(id -g)" /srv/clusters'
       rsync -a --delete --exclude /.git --exclude-from "$here/../.gitignore" -e "ssh -F $home/ssh_config" "$here/../" clusters:/srv/clusters/ ;;
   *) help ;;

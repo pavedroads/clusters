@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # blocked/lift sha256:...    takes one line back from the list of blocked images, in all three clusters. By hand, on the machine of the clusters.
-# First two people take the line out of guardrails/blocked.yaml, one of them from Security. While it stands there, this changes nothing.
+# First two people take the line out of security-guardrails/blocked.yaml, one of them from Security. While it stands there, this changes nothing.
 cd "$(dirname "$0")/.." || exit 1; . ./lib.sh
 [[ "${1:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Say which image: blocked/lift sha256:<64 letters>"; exit 2; }
-letters=${1#sha256:} git=https://github.com/pavedroads/guardrails
+letters=${1#sha256:} git=https://github.com/pavedroads/security-guardrails
 main=$(git ls-remote "$git.git" refs/heads/main | cut -f1) || true
-list=$(curl -fsS -m 20 "https://raw.githubusercontent.com/pavedroads/guardrails/${main:-nothing}/blocked.yaml") || { echo "GitHub does not say what stands on main of guardrails. Nothing was changed."; exit 1; }
-if grep -q "^[^#]*$letters" <<< "$list"; then echo "It still stands on main of guardrails. Two people take it out there first, one of them from Security."; exit 1; fi
+list=$(curl -fsS -m 20 "https://raw.githubusercontent.com/pavedroads/security-guardrails/${main:-nothing}/blocked.yaml") || { echo "GitHub does not say what stands on main of security-guardrails. Nothing was changed."; exit 1; }
+if grep -q "^[^#]*$letters" <<< "$list"; then echo "It still stands on main of security-guardrails. Two people take it out there first, one of them from Security."; exit 1; fi
 
 for c in "${CLUSTERS[@]}"; do      # a cluster that has not seen the new list yet would only bring the line back
   k "$c" -n flux-system wait gitrepository/blocked --for=jsonpath='{.status.artifact.revision}'="main@sha1:$main" --timeout=180s > /dev/null || { echo "$c: it has not fetched the new list yet, and stays as it is. Try again in some minutes"; exit 1; }

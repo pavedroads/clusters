@@ -26,7 +26,7 @@ A person SHALL be called when at least ten calls went wrong, 14.4 times faster t
 
 ### Requirement: An alarm is an issue
 
-An alarm SHALL open one issue, labelled `alarm`, in the repository of its app, or in `clusters` for a part of the platform. It names whoever is on call, what fails, since when, the last release and the runbook, never a customer, an amount or a log line. The same trouble opens no second one. Pave adds its number, such as INC-209, within a minute, or when it is back. One setting plugs in a phone service.
+An alarm SHALL open one issue, labelled `alarm`, in the repository of its app, or in `platform-clusters` for a part of the platform. It names whoever is on call, what fails, since when, the last release and the runbook, never a customer, an amount or a log line. The same trouble opens no second one. Pave adds its number, such as INC-209, within a minute, or when it is back. One setting plugs in a phone service.
 
 #### Scenario: The card processor is down
 
@@ -44,7 +44,7 @@ The issue SHALL close five minutes after the trouble is over, and say how long i
 
 ### Requirement: Strangers read issues, and can write them
 
-An alarm for Security, or for one person such as the other holder of a strong account (`org/strong-accounts`), SHALL name them, and say in public only that the rest stands in the portal (`pave/portal-pages`). Our programs SHALL believe only alarms that our Apps opened.
+An alarm for Security, or for one person such as the other holder of a strong account (`org/strong-accounts`), SHALL name them, and say in public only that the rest stands in the portal (`platform-pave/portal-pages`). Our programs SHALL believe only alarms that our Apps opened.
 
 #### Scenario: Tom opens the approval machine at 02:00
 

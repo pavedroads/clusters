@@ -1,5 +1,5 @@
 # clusters: platform
-# The door for the agent of a person: /mcp and /mcp/logs (code: agents/door). It asks pave-api with the pass of that person, and holds no right of its own.
+# The door for the agent of a person: /mcp and /mcp/logs (code: platform-agents/door). It asks pave-api with the pass of that person, and holds no right of its own.
 apiVersion: v1
 kind: Service
 metadata: {name: agents-door, namespace: pave}

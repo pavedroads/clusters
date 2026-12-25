@@ -1,4 +1,4 @@
-# What others built and production may start as our copy. By digest, each with its card in `images`. Our own programs are read from programs/*.yaml.
+# What others built and production may start as our copy. By digest, each with its card in `platform-images`. Our own programs are read from programs/*.yaml.
 sha256:c669259e20ed1e11fad821f735c396c19d929985aa05b9544b13ecc8b5a386d0 # images/barman-cloud
 sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e # images/cnpg
 sha256:5162fca0f56ebe6f78e612e1ded143ce978e088393476033020e6251358dba6f # images/nats-box

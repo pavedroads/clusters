@@ -8,7 +8,7 @@ import { mayCall, partnerPort, read, tooMuch, words, type Caller, type Partner }
 import { answerAs } from './pretend.ts'
 
 const env = (name: string, otherwise: string) => process.env[name] ?? otherwise
-const FOLDER = env('PARTNERS', '/etc/partners')       // the files of guardrails/partners
+const FOLDER = env('PARTNERS', '/etc/partners')       // the files of security-guardrails/partners
 const DOWN = env('DOWN', '/etc/down')                 // for a drill: a file with the name of a partner takes that partner down
 const DOOR = env('DOOR', '')                          // for tests: where every reply goes, whatever its name
 const LOOK_EVERY = Number(env('LOOK_EVERY_MS', '5000')), TRY_AGAIN = Number(env('TRY_AGAIN_MS', '5000'))

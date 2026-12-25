@@ -1,4 +1,4 @@
-// The list of blocked images, as `guardrails/blocked.yaml` writes it: "- sha256:<64 letters> # R-1093".
+// The list of blocked images, as `security-guardrails/blocked.yaml` writes it: "- sha256:<64 letters> # R-1093".
 
 /** The 64 letters of each image, and the run record that says why. */
 export type Lines = Record<string, string>

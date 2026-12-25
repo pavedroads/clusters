@@ -1,5 +1,5 @@
 # clusters: platform
-# Where the tasks of our agents run (agents/), and our door to a model (code: agents, in its own repository).
+# Where the tasks of our agents run (agents/), and our door to a model (code: platform-agents, in its own repository).
 # Two namespaces. In "agents" stand our own programs, the key for the model, and the one account that may start a task.
 # In "agent-tasks" stand the tasks and nothing that one of them could take: no key, no setting, no account with a right.
 apiVersion: v1
@@ -56,7 +56,7 @@ template:
   metadata: {labels: {app.kubernetes.io/name: task}}
   spec:
     restartPolicy: Never                     # a task never starts again by itself
-    activeDeadlineSeconds: 2100              # 35 minutes. Its own limit is 30, and hands over what is there. The check of the cards in agents allows no more than 30, because of this line
+    activeDeadlineSeconds: 2100              # 35 minutes. Its own limit is 30, and hands over what is there. The check of the cards in platform-agents allows no more than 30, because of this line
     terminationGracePeriodSeconds: 5
     automountServiceAccountToken: false      # no pass for Kubernetes
     enableServiceLinks: false
