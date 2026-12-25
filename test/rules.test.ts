@@ -59,6 +59,13 @@ test('a program of ours is asked for the record of our shared build wherever it 
   assert.match(rule('sec-01-ours.yaml', 'platform').matchConditions[0].expression, /exists\(c, c\.image\.contains\('\/pavedroads\/'\) && !c\.image\.contains\('\/pavedroads\/images\/'\)\)$/)
 })
 
+test('nobody scales the last check to nothing: without a copy Kyverno takes its own hooks away', () => {
+  const { metadata, spec } = parseAllDocuments(readFileSync(new URL('vap-itself.yaml', templates), 'utf8'))[0]!.toJS(), [rule] = spec.matchConstraints.resourceRules
+  assert.equal(metadata.name, 'sec-01-itself')
+  assert.deepEqual([rule.resources, rule.operations, rule.resourceNames], [['deployments', 'deployments/scale'], ['UPDATE', 'DELETE'], ['kyverno-admission-controller']])
+  assert.match(spec.validations[0].expression, /orValue\(0\) > 0$/, 'a number that is left out is a zero')
+})
+
 test('every image that a file starts where the clusters themselves start is on the list of its cluster', () => {
   let looked = 0
   for (const file of files.filter(file => /\.ya?ml$/.test(file.path) && !/^(rules|machine|\.github)\/|\/check\/|\/test\//.test(file.path))) for (const one of objects(file)) {
