@@ -65,8 +65,9 @@ spec:
       message: The door for looks hangs on to our tool only, never to a program.
     - expression: >-
         request.subResource != 'ephemeralcontainers' || object.spec.?ephemeralContainers.orValue([]).filter(c, !(c.name in variables.had)).all(c,
-        c.name.matches('^look-[0-9]{10}$') && c.image == 'store.pavedroads.internal/pavedroads/look@sha256:f44e6e5402abec2e06ad1d485e6e0f904e70c8e3eff79d0d1c28e17cf4c877c3')
-      message: The door for looks starts exactly our tool, and its name says when it ends.
+        c.name.matches('^look-[0-9]{10}$') && c.image == 'store.pavedroads.internal/pavedroads/look@sha256:f44e6e5402abec2e06ad1d485e6e0f904e70c8e3eff79d0d1c28e17cf4c877c3'
+        && !has(c.command) && !has(c.args) && !has(c.env) && !has(c.envFrom) && !has(c.volumeMounts))
+      message: The door for looks starts exactly our tool, as it is, and its name says when it ends.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

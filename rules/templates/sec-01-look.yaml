@@ -34,6 +34,12 @@ spec:
         object.spec.?ephemeralContainers.orValue([])
           .filter(c, !(c.name in oldObject.spec.?ephemeralContainers.orValue([]).map(o, o.name)))
           .map(c, c.image)
+    # The tool reads its own end from its name, so the name must say the end that somebody agreed to.
+    - name: names
+      expression: >-
+        object.spec.?ephemeralContainers.orValue([])
+          .filter(c, !(c.name in oldObject.spec.?ephemeralContainers.orValue([]).map(o, o.name)))
+          .map(c, c.name)
   validations:
     - expression: variables.added.all(i, i == '{{LOOK}}')
       message: "SEC-01: nothing may be added to a running program, except our tool for a look. Ask with: pave access request"
@@ -43,7 +49,8 @@ spec:
         variables.added.all(i, cel.bind(p, extractPayload(i, attestations.permit).predicate,
           p.person != '' && p.image == parseImageReference(i).digest()
           && timestamp(p.end) > time.now() && timestamp(p.end) - timestamp(p.timestamp) <= duration('60m')
+          && variables.names.all(n, n == 'look-' + string(int(timestamp(p.end))))
           && object.metadata.namespace == 'dp-{{ORG}}-' + (p.app.size() > 13 ? p.app.substring(0, 13) : p.app) + '-'
             + (p.environment.size() > 12 ? p.environment.substring(0, 12) : p.environment) + '-'
             + sha256('dp-{{ORG}}-' + p.app + '-' + p.environment).substring(0, 8)))
-      message: "SEC-01: this permit is for another app, another place, or its hour is over."
+      message: "SEC-01: this permit is for another app, another place or another end, or its hour is over."
