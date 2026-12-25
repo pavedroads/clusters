@@ -16,7 +16,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: place
-          image: store.pavedroads.internal/pavedroads/agents-place@sha256:0dc42d6874c54f76ad6a494e84532b2f4a2ea01f8fec77539d3a717e1f34242e
+          image: store.pavedroads.internal/pavedroads/agents-place@sha256:ffa6c6a19d573ff56b2a4585ea8e40376ad43a8b400e45069920a8a8c464df17
           env:
             - {name: PAVE, value: "http://pave-api.pave.svc.cluster.local:8080"}
             - {name: PAVE_PASS_FILE, value: /run/passes/pave}

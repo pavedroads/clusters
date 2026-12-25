@@ -94,7 +94,7 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           containers:
             - name: last-check-test
-              image: store.pavedroads.internal/pavedroads/last-check-test@sha256:9252cd71aa661cff5be2d71923fc16e67d0829a020317fc66f6735078523a845
+              image: store.pavedroads.internal/pavedroads/last-check-test@sha256:bd25da720c84abe4d38f0abab25398468a94783a0c58222d65e3120eb774e664
               env:
                 - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
                 # Made from main by the shared build. Newer versions came after it, so nobody says yes to this one any more.
