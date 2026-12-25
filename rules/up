@@ -6,7 +6,7 @@
 #   rules/up off nonprod         takes the rules of one cluster away again. Kyverno stays. For the days of building only
 cd "$(dirname "$0")/.." || exit 1; . ./lib.sh
 STEPS=(kyverno rules look)
-GUARD=${GUARDRAILS:-$PWD/rules/security}                # Security's two lists
+GUARD=${GUARDRAILS:-}                                    # a folder with Security's two lists. Empty: as they stand in `guardrails` right now
 PERMIT=${PERMIT_PUB:-$PWD/rules/trust/permit.pub}       # the public half of the approval machine's key
 
 one_kyverno() {
@@ -17,9 +17,19 @@ one_kyverno() {
 }
 kyverno() { each one_kyverno "${CLUSTERS[@]}"; }
 
+guard() { # what Security blocked, and which versions of the shared build count, a minute old at most. Without GitHub the copies here count
+  local f
+  [ -z "$GUARD" ] || return 0
+  GUARD=$TMP/security; mkdir -p "$GUARD"
+  for f in blocked.yaml build-versions.yaml; do
+    curl -fsSL -m 20 --retry 2 -H 'Cache-Control: no-cache' -o "$GUARD/$f" "https://raw.githubusercontent.com/pavedroads/guardrails/main/$f" ||
+      { echo "GitHub does not answer, so the copy rules/security/$f counts" >&2; cp "rules/security/$f" "$GUARD/$f"; }
+  done
+}
+
 files() { # files CLUSTER: the rules of this cluster, filled in, below $TMP
   local ours; mapfile -t ours < <(grep -l '^# clusters: ' programs/*.yaml sign-in/*.yaml)      # each says where it runs, and names its image by digest
-  mkdir -p "$TMP/trust" "$TMP/rules/$1"
+  mkdir -p "$TMP/trust" "$TMP/rules/$1"; guard
   cp rules/trust/trusted_root.json "$TMP/trust/"
   if [ -s "$PERMIT" ]; then cp "$PERMIT" "$TMP/trust/permit.pub"; else
     echo "$PERMIT is not here yet: the rules take a key that nobody has, so production starts no app" >&2

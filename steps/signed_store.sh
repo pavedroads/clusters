@@ -12,7 +12,7 @@ signed_store() {
   # This machine reads it too, through the door, because some scripts here run a program of ours.
   grep -q ' store\.pavedroads\.internal$' /etc/hosts || echo "198.18.0.250 store.pavedroads.internal" | sudo tee -a /etc/hosts >/dev/null
   # It has the one password that may add images from GitHub.
-  box filler --network store --user "$(id -u):$(id -g)" --memory 192m --read-only --label "config=$(cat stores/filler/*.ts | sha256sum | cut -c1-16)" \
+  box filler --network store --user "$(id -u):$(id -g)" --memory 192m --read-only --label "config=$(cat stores/filler/*.ts "$s/filler.password" | sha256sum | cut -c1-16)" \
     -e STORE=https://store.pavedroads.internal -e STORE_PASSWORD_FILE=/run/filler.password -e NODE_EXTRA_CA_CERTS=/run/ca.crt \
     -e REPOSITORIES=/app/repositories.txt -e ORG_LIST=https://raw.githubusercontent.com/pavedroads/org/main/repositories.yaml \
     -v "$PWD/stores:/app:ro" -v "$s/filler.password:/run/filler.password:ro" -v "$s/ca.crt:/run/ca.crt:ro" "$RUN_IMAGE" /app/filler/fill-main.ts
