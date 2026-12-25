@@ -25,7 +25,7 @@ test('an invented person comes in, and the pass says who, for whom and how long'
   assert.equal(pass.preferred_username, 'leila-haddad')
   assert.deepEqual([pass.aud].flat(), ['pave'])
   assert.equal(pass.typ, 'Bearer')
-  assert.equal(pass.exp - pass.iat, 600)
+  assert.equal(pass.exp - pass.iat, 240)
   assert.ok(pass.groups.includes('everyone') && pass.groups.includes('checkout-engineer'))
   assert.equal(pass.email, undefined)
 })
