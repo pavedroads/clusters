@@ -10,6 +10,7 @@ docker ps -aq --filter label=app=pavedroads | xargs -r docker rm -f >/dev/null  
 for c in "${CLUSTERS[@]}"; do k3d cluster delete "$c" >/dev/null 2>&1 || true; docker network rm "k3d-$c" >/dev/null 2>&1 || true; done
 docker network rm store >/dev/null 2>&1 || true
 if [ "${1:-}" != --keep ]; then sudo rm -rf "${CLUSTERS_SECRETS:?}" "${COPIES:?}"; fi
+sudo sed -i '/ store\.pavedroads\.internal$/d' /etc/hosts
 if [ -f /etc/systemd/system/clusters.service ]; then sudo systemctl disable clusters.service 2>/dev/null; sudo rm /etc/systemd/system/clusters.service; sudo systemctl daemon-reload; fi
 left=$({ docker ps -aq --filter label=app=pavedroads; docker ps -aq --filter label=app=k3d; docker network ls -q --filter label=app=pavedroads; docker volume ls -q --filter label=app=k3d; } | wc -l)
 if [ "$left" = 0 ]; then echo "nothing of ours is left"; else echo "$left things are left:"; docker ps -a --filter label=app=k3d; docker network ls --filter label=app=pavedroads; docker volume ls --filter label=app=k3d; exit 1; fi

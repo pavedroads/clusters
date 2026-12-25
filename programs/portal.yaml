@@ -1,0 +1,14 @@
+# clusters: platform
+# Our portal in the place of OpenRiti's own. The step `engine` hands this file to OpenRiti's chart, with -f, as the last one.
+backstage:
+  image:
+    repository: ghcr.io/pavedroads/portal
+    tag: 0.0.2@sha256:b182c1a2a20c1b6ee6ffc6b2d6931457e8dfad6cfe057085b024363997a551d9
+  podSecurityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+  containerSecurityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+  extraEnv:                                       # takes the place of the whole list in openriti/values-control-plane.yaml
+    - {name: NODE_OPTIONS, value: --max-old-space-size=448 --no-node-snapshot}
+  extraVolumes:
+    - {name: tmp, emptyDir: {}}
+  extraVolumeMounts:
+    - {name: tmp, mountPath: /tmp}
