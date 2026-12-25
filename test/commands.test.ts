@@ -175,7 +175,7 @@ test('a node of production dies, and the other one still has both entrances and 
 })
 
 test('the sender of figures in each cluster says who it is, shows its pass, and sends what waited over a few lines only', () => {
-  play('kubectl')
+  play('kubectl', 'case "$*" in *" -f -"*) cat > /dev/null ;; esac')      // it reads what it is given, as the real one does. With nobody reading, whoever writes to it dies now and then, with 141
   const { status, said } = bash('. ./lib.sh; . steps/collect.sh; sender() { :; }; secret() { :; }; chart() { echo "chart $1 $3" >> "$CLUSTERS_SECRETS/../calls"; }; one_network() { :; }; one_collector nonprod; one_collector production')
   assert.equal(status, 0, said)
   for (const cluster of ['nonprod', 'production']) {

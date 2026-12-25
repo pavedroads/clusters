@@ -24,10 +24,11 @@ docker.io/library/nats:2.15.4-alpine                                            
 docker.io/natsio/nats-box:0.20.2                                                                          sha256:5162fca0f56ebe6f78e612e1ded143ce978e088393476033020e6251358dba6f
 docker.io/natsio/prometheus-nats-exporter:0.20.3                                                          sha256:4b8ddc1c86fec360b5cd3d5e1fbc6fb52bdafd5805bba3901cc52926538af255
 docker.io/opensearchproject/opensearch:3.9.0                                                              sha256:3bf4fe26aeb9f7b03c0ebcb1302bb24e855ee6b89fd926d26a71a83ef6f7e076
-docker.io/otel/opentelemetry-collector-contrib:0.163.2                                                    sha256:7f22d2a6748110ffb6a59bc0df448bccbf501cdb667d610ede4c61d3863d5849
+docker.io/otel/opentelemetry-collector-contrib:0.167.0                                                    sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
 docker.io/rancher/k3s:v1.35.12-k3s1                                                                       sha256:e3b28e9af06f7e25ca4a056d340ef52ca43d47f85b68455b723d72ef4e96a49a
 docker.io/rancher/local-path-provisioner:v0.0.38                                                          sha256:fda898fc822433e0e6372c66eca1959c135d666a1677123782b6ce5364a2769c
 docker.io/rancher/mirrored-coredns-coredns:1.15.0                                                         sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26
+docker.io/rancher/mirrored-library-busybox:1.38.0                                                         sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e
 docker.io/rancher/mirrored-pause:3.6                                                                      sha256:74c4244427b7312c5b901fe0f67cbc53683d06f4f24c6faee65d4182bf0fa893
 docker.io/rclone/rclone:1.76.1                                                                            sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
 gcr.io/distroless/nodejs26-debian13:nonroot                                                               sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661

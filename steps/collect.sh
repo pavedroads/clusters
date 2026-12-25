@@ -1,4 +1,4 @@
-# What sends lines, figures and traces of "nonprod" and "production" to the platform. It waits on disk while the platform is away.
+# What sends lines, figures and traces of "nonprod" and "production" to the platform. While the platform is away, lines and figures wait on disk, and traces only in memory, for five minutes at most.
 # What the module can't say about the sender of figures: its cluster, without which nobody can tell the clusters apart, its pass, without which the door says no, and how it sends what waited.
 # It may open two lines at once. With the 200 of the module it opened 63 when the platform came back after ten minutes, took more memory than it has, and what it had not sent yet was gone.
 # It may fill 70 of 100 parts of its memory with figures. With its own 90 there was no room left for the program itself: it read 160 MB of that from the disk each second, and Kubernetes ended it for being slow.

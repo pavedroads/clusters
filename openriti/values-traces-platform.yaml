@@ -7,6 +7,11 @@ openSearchSetup:
   dataRetentionTime: {traces: 3d}
 adapter:
   openSearchSecretName: opensearch-admin-credentials
+opentelemetry-collector:
+  image: {tag: 0.167.0}                          # the module brings an older one. The same line stands in values-traces-data-plane.yaml
+  # This version would collect 8,192 spans before it writes, and the module's queue holds 1,000, so it would not start. Without that it writes at once, as the one before did.
+  command:
+    extraArgs: ['"--config=yaml:exporters::opensearch::sending_queue::batch::enabled: false"']
 opentelemetryCollectorCustomizations:
   tailSampling: {enabled: false}                 # sampled once, in the cluster where the call happened
   http:
