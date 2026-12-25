@@ -156,12 +156,12 @@ test('the program may read one list, add to it, see which images run, and nothin
 test('a line is taken back by hand only, and only when it is gone from main', () => {
   const folder = mkdtempSync(join(tmpdir(), 'blocked-lift-')), calls = join(folder, 'calls'), commit = 'd'.repeat(40)
   /** The step by hand, with a GitHub that answers with this list, and clusters that write down what they are asked to change. */
-  const lift = (list: string | undefined, letters = A) => {
+  const lift = (list: string | undefined, letters = A, own = '') => {
     const play = (tool: string, says: string) => writeFileSync(join(folder, tool), `#!/bin/sh\n${says}\n`, { mode: 0o755 })
     rmSync(calls, { force: true })
     play('git', list === undefined ? 'exit 128' : `echo "${commit}\trefs/heads/main"`)
     writeFileSync(join(folder, 'list'), list ?? ''); play('curl', list === undefined ? 'exit 22' : `case "$*" in *${commit}/blocked.yaml) cat "${folder}/list" ;; *) exit 22 ;; esac`)
-    play('kubectl', `case "$*" in *" get "*) echo '{"data": {"${A}": "R-1093"}}' ;; *" patch "*) echo "$*" >> "${calls}" ;; esac`)
+    play('kubectl', `case "$*" in *imagevalidatingpolicies*) echo '{"items": [{"spec": {"validationActions": ["Deny"], "validations": [{"expression": "[\\"sha256:${own}\\"]"}]}}]}' ;; *" get "*) echo '{"data": {"${A}": "R-1093"}}' ;; *" patch "*) echo "$*" >> "${calls}" ;; esac`)
     const { status, stdout } = spawnSync('bash', [root + 'blocked/lift', `sha256:${letters}`], { encoding: 'utf8', env: { ...process.env, PATH: `${folder}:${process.env.PATH}` } })
     return { status, said: stdout, changed: existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : [] }
   }
@@ -177,6 +177,9 @@ test('a line is taken back by hand only, and only when it is gone from main', ()
   assert.deepEqual(gone.changed.map(call => call.match(/--context k3d-(\w+)/)![1]), ['platform', 'nonprod', 'production'])
   for (const call of gone.changed) assert.ok(call.endsWith(JSON.stringify({ metadata: { annotations: { 'pavedroads.dev/lifts': A } }, data: { [A]: null } })), call)
   assert.deepEqual(lift(HEAD, B).changed, [])
+  // The last check has a list of its own. Only when this image stands on it too, somebody has to renew it.
+  assert.doesNotMatch(gone.said, /rules\/up/)
+  assert.match(lift(HEAD, A, A).said, /still refuses this image. Renew it now: rules\/up on platform; rules\/up on nonprod; rules\/up on production;/)
   rmSync(folder, { recursive: true })
 })
 
