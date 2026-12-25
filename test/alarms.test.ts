@@ -202,12 +202,11 @@ test('a part of the platform without a copy calls somebody too', { skip }, () =>
 ]))
 
 test('every alarm has a page in the handbook, and the one that always rings needs none', () => {
-  const known = alarmWords as readonly string[], asked = ['blocked-image-runs', 'blocked-list-not-read']      // asked for in `specs` and in the handbook. Once the words are there, they go from here
+  const known = alarmWords as readonly string[]
   const words = files.filter(file => file.path.startsWith('alarms/') && file.path.endsWith('.yaml')).flatMap(objects).filter(one => one.kind === 'PrometheusRule')
     .flatMap(one => one.spec.groups).flatMap(group => group.rules).filter(rule => rule.alert).map(rule => rule.labels.alarm)
   assert.ok(words.length > 10)
-  for (const word of words) assert.ok(word === 'figures-arrive' || known.includes(word) || asked.includes(word), `${word} is no word of the handbook`)
-  for (const word of asked) assert.ok(!known.includes(word) && words.includes(word), `${word} needs no exception any more`)
+  for (const word of words) assert.ok(word === 'figures-arrive' || known.includes(word), `${word} is no word of the handbook`)
 })
 
 test('the network says which component was called, for the version of today and for the next one, and counts each call once', () => {

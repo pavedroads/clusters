@@ -14,4 +14,6 @@ for c in "${CLUSTERS[@]}"; do      # a cluster that has not seen the new list ye
   k "$c" -n flux-system patch configmap blocked --type merge -p "$(jq -nc --arg l "$letters" '{metadata: {annotations: {"pavedroads.dev/lifts": $l}}, data: {($l): null}}')" > /dev/null
   echo "$c: starts it again, if every other rule lets it"
 done
-echo "The last check still has the list of the day when somebody renewed it. Renew it now: ./up rules"
+on=()      # the last check keeps a list of its own, from the day when somebody renewed it. Where it only warns, nothing is said, because "rules/up on" would switch it on there
+for c in "${CLUSTERS[@]}"; do if k "$c" get imagevalidatingpolicies -o json 2>/dev/null | jq -e '[(.items // [])[].spec.validationActions[]?] | index("Deny")' > /dev/null; then on+=("$c"); fi; done
+[ ${#on[@]} = 0 ] || echo "The last check has a list of its own there, and still refuses this image. Renew it now:$(printf ' rules/up on %s;' "${on[@]}")"

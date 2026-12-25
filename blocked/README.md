@@ -14,6 +14,10 @@ Security writes one line into `guardrails/blocked.yaml`, or Pave does it after "
 
 Somebody from Platform, on the machine of the clusters: `blocked/ask sha256:<64 letters>`. It asks each cluster whether it would start this image, and says who runs it now. It starts nothing and changes nothing.
 
+## Block by hand
+
+For the hour in which Pave or GitHub is down. Somebody from Platform, on the machine of the clusters: `blocked/add sha256:<64 letters> R-1093`. It counts in the same second, in all three clusters. Then bring the same line onto `main` of `guardrails`, or an alarm asks after an hour why it stands only here.
+
 ## Take a line back
 
 1. Two people take the line out of `guardrails/blocked.yaml`, one of them from Security.
@@ -28,7 +32,7 @@ Somebody from Platform, on the machine of the clusters: `blocked/ask sha256:<64 
 | `archive.ts` | takes the files out of what Flux fetched |
 | `main.ts` | the calls to Kubernetes and Flux, and the figures for the alarms |
 | `ask` | does each cluster refuse it, and who runs it now? |
-| `lift` | the step by hand |
+| `add`, `lift` | the two steps by hand |
 | `../programs/blocked.yaml` | the two rules, the list, and the four rights of this program |
 | `../alarms/blocked.yaml` | when somebody is called |
 
