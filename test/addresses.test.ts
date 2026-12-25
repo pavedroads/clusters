@@ -29,6 +29,11 @@ test('every port behind our name is the one of the door', () => {
   assert.deepEqual(others, [])
 })
 
+test('the route tells the sign-in under which name and port people reach it', () => {
+  const [value] = /(?<=name: X-Forwarded-Host, value: ")[^"]+/.exec(text('sign-in/20-keycloak.yaml')) ?? []
+  assert.equal(value, `login.${address}`)
+})
+
 test('the door sends every name of the list to its place', () => {
   const door = text('door/haproxy.cfg')
   for (const [name, { to }] of Object.entries(addresses)) {
