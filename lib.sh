@@ -38,7 +38,7 @@ alone() {
 }
 
 caps() { awk '$1 == "cap" { n = toupper($2); gsub("-", "_", n); printf "export CAP_%s=%dm\n", n, $3 }' sizes.list; }
-fits() { awk '$1 == "limit" { l = $2 } $1 == "cap" { s += $3 } END { if (s > l) { printf "sizes.list adds up to %d MiB, the machine has %d\n", s, l; exit 1 } }' sizes.list; }
+fits() { awk '$1 == "limit" { l = $2 } $1 == "shared" { m = $2 } $1 == "cap" { s += $3 } END { if (s > l + m) { printf "sizes.list adds up to %d MiB, the machine has %d, and the places share %d\n", s, l, m; exit 1 } }' sizes.list; }
 
 # each FUNCTION CLUSTER...    the same for several clusters at once. Fails when one of them fails.
 each() {
