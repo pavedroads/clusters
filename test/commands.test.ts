@@ -173,3 +173,18 @@ test('a node of production dies, and the other one still has both entrances and 
     assert.match(calls(), new RegExp(`k3d-${cluster} -n kube-system scale deploy/coredns --replicas=${copies}\\n`))
   }
 })
+
+test('the sender of figures in each cluster says who it is, shows its pass, and sends what waited over a few lines only', () => {
+  play('kubectl')
+  const { status, said } = bash('. ./lib.sh; . steps/collect.sh; sender() { :; }; secret() { :; }; chart() { echo "chart $1 $3" >> "$CLUSTERS_SECRETS/../calls"; }; one_network() { :; }; one_collector nonprod; one_collector production')
+  assert.equal(status, 0, said)
+  for (const cluster of ['nonprod', 'production']) {
+    const patches = [...calls().matchAll(new RegExp(`^kubectl --context k3d-${cluster} -n \\S+ patch prometheusagent openriti-prometheus-agent --type json -p (.*)$`, 'gm'))].map(one => Object.fromEntries(JSON.parse(one[1]!).map((it: any) => [it.path, it.value])))
+    assert.equal(patches.length, 1)
+    assert.deepEqual(patches[0]['/spec/externalLabels'], { cluster })
+    assert.deepEqual(Object.keys(patches[0]['/spec/remoteWrite/0/basicAuth']), ['username', 'password'])
+    // Each line takes about 10 MiB more, and the sender has 60 to spare. With 41 and 63 lines it died when the platform came back.
+    assert.equal(patches[0]['/spec/remoteWrite/0/queueConfig/maxShards'], 2)
+    assert.ok(calls().indexOf(`chart ${cluster} observability-metrics-prometheus`) < calls().indexOf(`k3d-${cluster} -n openriti-observability-plane patch prometheusagent`), 'the module writes its own 200 again, so ours comes after it')
+  }
+})

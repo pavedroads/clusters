@@ -1,4 +1,12 @@
 # What sends lines, figures and traces of "nonprod" and "production" to the platform. It waits on disk while the platform is away.
+# What the module can't say about the sender of figures: its cluster, without which nobody can tell the clusters apart, its pass, without which the door says no, and how it sends what waited.
+# It may open two lines at once. With the 200 of the module it opened 63 when the platform came back after ten minutes, took more memory than it has, and what it had not sent yet was gone.
+figures_sender() {
+  k "$1" -n $SIGNALS patch prometheusagent openriti-prometheus-agent --type json -p "$(jq -nc --arg c "$1" '[{op: "add", path: "/spec/externalLabels", value: {cluster: $c}},
+    {op: "add", path: "/spec/remoteWrite/0/basicAuth", value: {username: {name: "signals-pass", key: "username"}, password: {name: "signals-pass", key: "password"}}},
+    {op: "add", path: "/spec/remoteWrite/0/queueConfig/maxShards", value: 2}, {op: "add", path: "/spec/remoteWrite/0/queueConfig/maxBackoff", value: "5s"}]')"
+}
+
 one_collector() {
   local c=$1
   sed "s/CLUSTER/$c/" openriti/fluent-bit-data-plane.yaml | k "$c" apply -f -
@@ -6,8 +14,7 @@ one_collector() {
   chart "$c" $SIGNALS observability-metrics-prometheus observability-metrics-prometheus -f openriti/values-metrics-data-plane.yaml --timeout 15m
   chart "$c" $SIGNALS observability-logs-opensearch observability-logs-opensearch -f openriti/values-logs-data-plane.yaml --set "fluentBitCustomizations.clusterInstance=$c" --timeout 15m
   chart "$c" $SIGNALS observability-tracing-opensearch observability-tracing-opensearch -f openriti/values-traces-data-plane.yaml --timeout 15m
-  k "$c" -n $SIGNALS patch prometheusagent openriti-prometheus-agent --type json -p "$(jq -nc --arg c "$c" '[{op: "add", path: "/spec/externalLabels", value: {cluster: $c}},
-    {op: "add", path: "/spec/remoteWrite/0/basicAuth", value: {username: {name: "signals-pass", key: "username"}, password: {name: "signals-pass", key: "password"}}}]')"      # without the name nobody can tell the clusters apart, without the pass the door says no
+  figures_sender "$c"
   k "$c" apply -f openriti/topics-figures.yaml -f openriti/gateway-figures.yaml -f openriti/copies-figures.yaml
   k "$c" -n $SIGNALS wait deployment --all --for=condition=Available --timeout=900s
   k "$c" -n $SIGNALS rollout status ds/fluent-bit --timeout=600s
