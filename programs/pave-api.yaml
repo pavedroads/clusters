@@ -49,7 +49,7 @@ spec:
       # First the tables, as the administrator of the database. The API below never sees this password, so it can add a line to a record and never change one.
       initContainers:
         - name: tables
-          image: ghcr.io/pavedroads/pave:0.0.26@sha256:ec6e28354c92e2dafbc9b7dec46178164f91554856fe9844d9325921a0642848
+          image: ghcr.io/pavedroads/pave:0.0.28@sha256:5d523ca15c5d949556f21ad56575f51796553932517fd87f5d470add54cfdc20
           args: [tables]
           env:
             - {name: PGHOST, value: pave-db-rw.pave.svc.cluster.local}
@@ -62,7 +62,7 @@ spec:
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
       containers:
         - name: api
-          image: ghcr.io/pavedroads/pave:0.0.26@sha256:ec6e28354c92e2dafbc9b7dec46178164f91554856fe9844d9325921a0642848
+          image: ghcr.io/pavedroads/pave:0.0.28@sha256:5d523ca15c5d949556f21ad56575f51796553932517fd87f5d470add54cfdc20
           args: [api]
           env:
             - {name: BASE, value: "pavedroads.localhost:7080"}
