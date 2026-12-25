@@ -1,0 +1,22 @@
+schema: spec-driven
+
+context: |
+  Repository clusters of Paved Roads: the three clusters and the approval machine. Owner: Platform.
+  Paved Roads is an invented payments firm in the United Kingdom on a real platform.
+  What several repositories share stands once, as a contract in the repository specs. Name a contract, never copy it.
+  Write plain, short English that somebody new understands. Say app, component, alarm, approver, run record.
+  A spec says what is true when it is built. There are no stages: tasks follow what leans on what.
+  People are counted, never accounts. An agent never says yes.
+
+references:
+  - {id: specs, remote: "https://github.com/pavedroads/specs.git"}
+
+rules:
+  specs:
+    - One behaviour in each requirement, with a scenario that somebody else could play
+  design:
+    - Say why, and what else was looked at
+    - Say openly what nobody has tried yet
+  tasks:
+    - Every task says how we know that it is done
+    - What nobody has tried yet comes first
