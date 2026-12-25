@@ -124,6 +124,19 @@ lines_api() {
   } | k platform -n "$SIGNALS" exec -i opensearch-master-0 -c opensearch -- curl -K -
 }
 
+# signed_api PATH [curl options]    asks our signed store by its own name. Whoever reads there needs no password.
+signed_api() {
+  local ip; ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "store").IPAddress}}' signed-store)
+  curl -fsS --retry-all-errors --cacert "$CLUSTERS_SECRETS/store/ca.crt" --resolve "store.pavedroads.internal:443:$ip" -o /dev/null "${@:2}" "https://store.pavedroads.internal/v2/$1"
+}
+
+# signed_program NAME FOLDER    puts the files of one of our programs there, out of the signed image that programs/NAME.yaml names.
+# Docker itself can't read that store: it wants to sign in first, and there nobody has to.
+signed_program() {
+  local image; image=$(sed -n "s|^ *image: \\([^ ]*/pavedroads/$1@[^ ]*\\).*|\\1|p" "programs/$1.yaml" | head -1)
+  mkdir -p "$2"; SSL_CERT_FILE=$CLUSTERS_SECRETS/store/ca.crt crane export "$image" - | tar -x -C "$2" --strip-components=1 app
+}
+
 # files_api METHOD PATH [curl options]    asks the store of files as its admin
 files_api() {
   local m=$1 p=$2; shift 2

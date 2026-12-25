@@ -1,7 +1,7 @@
 // Who may come to which page. It follows from the routes that the type `paved-staff` makes out of `openTo` in an app file, and from nothing that a browser sends.
 import { readFileSync } from 'node:fs'
 
-/** `who` is `staff`, or one team: `team-settlement`. Empty: two routes say two things, so nobody comes in. */
+/** `who` is `staff`, or teams: `team-settlement`, `team-checkout.team-settlement`. Empty: two routes say two things, so nobody comes in. */
 export type Page = { who: string, app: string }
 export type Route = { metadata: { name: string, namespace?: string, labels?: Record<string, string> }, spec?: { hostnames?: string[] } }
 
@@ -18,7 +18,7 @@ export function pagesIn(routes: Route[]): Map<string, Page> {
 
 /** May this person come to this page? An owner is no exception: a page of a team is for its people. */
 export const mayCome = (who: string, groups: string[]): boolean =>
-  who === 'staff' ? groups.includes('everyone') : who.startsWith('team-') && groups.includes(who.slice('team-'.length))
+  who.split('.').some(one => one === 'staff' ? groups.includes('everyone') : /^team-./.test(one) && groups.includes(one.slice('team-'.length)))
 
 export class Pages {
   #list: () => Promise<Route[]>

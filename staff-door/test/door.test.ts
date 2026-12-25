@@ -56,11 +56,21 @@ test('a page for staff and a preview open for everybody of ours, and not for a g
   assert.match((await new Browser().openAs('an-auditor', w.page(LUNCH))).text, /This page is for our own people/)
 })
 
+test('a page for two teams opens for the people of both, and the no names both', async () => {
+  const page = host('risk.staff.production')
+  w.routes.push(route(page, 'team-checkout.team-settlement')); await new Promise(done => setTimeout(done, 300))
+  for (const who of ['leila-haddad', 'chloe-dubois']) assert.equal((await new Browser().openAs(who, w.page('risk.staff.production'))).status, 200, who)
+  const owner = await new Browser().openAs('an-owner', w.page('risk.staff.production'))
+  assert.equal(owner.status, 403)
+  assert.match(owner.text, /This page is for Checkout and Settlement/)
+  w.routes.pop()
+})
+
 test('an owner is no exception at the page of a team', async () => {
   assert.equal((await new Browser().openAs('an-owner', w.page(DESK))).status, 403)
   assert.deepEqual(w.seen, [])
   // A word is compared as a whole, and a word that we don't know opens nothing.
-  for (const [who, groups] of [['team-settlement', ['settlement-engineer', 'everyone']], ['settlement', ['settlement']], ['staff', ['guests', 'staff']], ['', ['everyone', '']], ['public', ['public', 'everyone']]] as [string, string[]][]) assert.equal(mayCome(who, groups), false, who)
+  for (const [who, groups] of [['team-settlement', ['settlement-engineer', 'everyone']], ['settlement', ['settlement']], ['staff', ['guests', 'staff']], ['', ['everyone', '']], ['public', ['public', 'everyone']], ['team-', ['']], ['team-checkout.', ['settlement', '']]] as [string, string[]][]) assert.equal(mayCome(who, groups), false, who)
 })
 
 test('a visit to one page opens no other page', async () => {

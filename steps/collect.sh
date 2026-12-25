@@ -13,7 +13,7 @@ one_collector() {
 }
 
 collect() {
-  local c
+  local c fresh=()
   . steps/network.sh
   lines_api PUT /_plugins/_security/api/roles/lines_writer '{"cluster_permissions":["cluster_monitor","cluster_composite_ops","indices:admin/index_template/get"],"index_permissions":[{"index_patterns":["container-logs-*"],"allowed_actions":["index","create_index"]}]}'; echo
   for c in "${PLANES[@]}"; do      # one after the other: OpenSearch refuses two new users at the same moment
@@ -21,6 +21,8 @@ collect() {
     key "lines-$c"; printf %s "lines-$c" > "$CLUSTERS_SECRETS/lines-$c.name"
     lines_api PUT "/_plugins/_security/api/internalusers/lines-$c" "$(jq -nc --rawfile p "$CLUSTERS_SECRETS/lines-$c" '{password: $p, opendistro_security_roles: ["lines_writer"]}')"; echo
     secret "$c" $SIGNALS opensearch-admin-credentials "username=lines-$c.name" "password=lines-$c"
+    fresh+=("$c")
   done
   each one_collector "${PLANES[@]}"
+  for c in "${fresh[@]}"; do k "$c" -n $SIGNALS rollout restart ds/fluent-bit; done      # it reads its password only when it starts
 }

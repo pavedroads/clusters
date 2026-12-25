@@ -1,0 +1,43 @@
+// The rules of the last check, filled in for each cluster. Whether they refuse the right things shows only in a real cluster: rules/test, rules/up try.
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { parseAllDocuments } from 'yaml'
+import { lines, ours, render, security, type Values } from '../rules/render.ts'
+import { files, text } from './files.ts'
+
+const programs = files.filter(file => /^(programs|sign-in)\/[^/]*\.yaml$/.test(file.path) && file.text.startsWith('# clusters: ')).map(file => file.text)
+const templates = new URL('../rules/templates/', import.meta.url), key = text('rules/trust/permit.pub'), root = text('rules/trust/trusted_root.json')
+const values = (cluster: string): Values => {
+  const own = JSON.parse(text(`rules/${cluster}.json`)) as Values, mine = ours(programs, cluster, own.start)
+  return { ...own, ...security(text('rules/security/build-versions.yaml'), text('rules/security/blocked.yaml')), startImages: [...lines(text(`rules/start-images/${cluster}.txt`)), ...mine.startImages], named: [...lines(text(`rules/named/${cluster}.txt`)), ...mine.named] }
+}
+const digest = (program: string) => /@(sha256:[0-9a-f]{64})/.exec(text(`programs/${program}.yaml`))![1]!
+
+for (const cluster of ['platform', 'nonprod', 'production']) test(`${cluster}: every rule can be filled in, and refuses instead of warning`, () => {
+  for (const name of readdirSync(templates)) {
+    const rule = render(readFileSync(new URL(name, templates), 'utf8'), values(cluster), root, key)
+    assert.doesNotMatch(rule, /\{\{/, name)
+    for (const one of parseAllDocuments(rule)) {
+      assert.deepEqual(one.errors, [], name)
+      const { kind, spec } = one.toJS()
+      if (kind !== 'ValidatingAdmissionPolicyBinding') assert.equal(spec.failurePolicy, 'Fail', `${name}: while the check is silent, nothing starts`)
+      if (spec.validationActions) assert.deepEqual(spec.validationActions, ['Deny'], name)
+    }
+  }
+})
+
+test('a program of ours needs no second line: its file says where it starts, and by which digest', () => {
+  assert.ok(values('platform').startImages.some(image => image.endsWith(digest('pave-api'))))
+  assert.ok(values('platform').startImages.some(image => image.startsWith('store.pavedroads.internal/pavedroads/people@')), 'who has an account is decided by a program that stands in sign-in')
+  assert.ok(values('platform').startImages.some(image => /^\S+\/pavedroads\/portal:\S+@sha256:[0-9a-f]{64}$/.test(image)), 'the portal is a part of the chart of OpenRiti')
+  assert.ok(values('production').startImages.some(image => image.endsWith(digest('letterbox-production'))))
+  assert.ok(!values('production').startImages.some(image => image.endsWith(digest('pave-api'))), 'only in its own cluster')
+  for (const beside of ['outward', 'by-hand']) assert.ok(values('production').named.includes(digest(beside)), `${beside} stands beside the apps, so its digest is named`)
+})
+
+test('a program of ours without a digest is refused', () => {
+  const file = (image: string) => `# clusters: production\nkind: Deployment\nmetadata:\n  name: x\n  namespace: openbao\nspec:\n  image: ${image}\n`
+  assert.throws(() => ours([file('ghcr.io/pavedroads/letterbox:1.0.0')], 'production', ['openbao']), /named by its digest/)
+  assert.deepEqual(ours([file(`ghcr.io/pavedroads/letterbox@sha256:${'0'.repeat(64)}`)], 'platform', ['openbao']), { startImages: [], named: [] })
+})

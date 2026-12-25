@@ -34,7 +34,7 @@ platform           625  sign-in (Keycloak)                                      
 platform            52  the program that brings people from org to the sign-in    measured
 platform           190  two PostgreSQL: the sign-in and Pave                      measured 89 for one
 platform            53  CloudNativePG and its helper for copies                   measured 37 + 16
-platform           225  Pave: API, cell maker, release controller                 guess, 75 each
+platform           225  Pave: API, cell maker, release controller                 measured 199
 platform            46  Flux, two programs                                        measured 25 + 21
 platform            48  Kyverno, one copy                                         measured
 platform            80  AI gateway                                                guess
@@ -58,7 +58,7 @@ nonprod             37  its operator, pod figures                               
 nonprod             51  Kyverno, one copy                                         measured
 nonprod             44  Flux, two programs                                        measured 23 + 21
 nonprod             47  CloudNativePG and its helper for copies                   measured 31 + 16
-nonprod            165  two letterboxes, two copies of the way to partners        measured 44 and 37 for one
+nonprod            126  two letterboxes, the way to partners                      measured 42 for one
 nonprod             41  the door for our own people                               measured
 nonprod            700  14 components: five apps in staging, three in development  50 each. Small ones on Node took 19 to 50
 nonprod            720  8 PostgreSQL, one for each app                            90 each, with the helper for copies. One took 86
@@ -100,14 +100,14 @@ production-2        45  figures: sender                                         
 production-2        20  Fluent Bit                                                measured
 production-2        43  Kyverno, the third copy                                   measured
 production-2        17  the part that writes copies of databases                  measured
-production-2       120  the letterbox, two copies of the way to partners          measured 44 and 37 for one
+production-2        84  the letterbox, the way to partners                        measured 42 for one
 production-2        41  the door for our own people, the second copy              measured in nonprod
 production-2        40  2 topics, a small NATS server for each                    20 each. One took 18
 production-2       215  the files of one app                                      measured 211, with the program that copies them
 production-2       500  10 of 18 copies of our components, two of each            50 each. Small ones on Node took 19 to 50
 production-2       220  a second version of two apps, while a release runs        as above
 production-2       300  three PostgreSQL with their helper for copies             100 each. One took 86
-production-2        50  the program that goes back by hand                        guess
+production-2        52  the program that goes back by hand                        measured
 
 stores              25  the door (HAProxy)                                        measured
 stores              42  images of others (Zot)                                    measured

@@ -1,10 +1,12 @@
-# The names of Paved Roads inside the pods. DOOR is filled in by the script "up": each cluster knows the door by another address.
+# The names of Paved Roads inside the pods, and who answers for the internet. The step "names" fills in DOOR, because each cluster knows the door by another address, and OUTSIDE.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: coredns-custom
   namespace: kube-system
 data:
+  outside.override: |
+    forward . OUTSIDE
   pavedroads.server: |
     pavedroads.localhost:53 {
         errors
