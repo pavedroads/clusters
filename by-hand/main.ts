@@ -11,7 +11,11 @@ const ADDRESS = env('ADDRESS', 'http://by-hand.production.pavedroads.localhost:7
 const GIT = env('GIT', 'https://raw.githubusercontent.com/pavedroads/deployments/main')
 const kube = kubernetes(env('KUBERNETES', `https://${process.env.KUBERNETES_SERVICE_HOST}:${process.env.KUBERNETES_SERVICE_PORT}`), process.env.PASS_FILE)
 const say = (level: string, text: string) => console.log(JSON.stringify({ at: new Date().toISOString(), level, text }))
-const touches = new Touches(ADDRESS), keys = (): Keys => JSON.parse(readFileSync(KEYS_FILE, 'utf8'))
+const touches = new Touches(ADDRESS)
+/** Read each time, so a new line counts without a restart. */
+function keys(): Keys {
+  try { return JSON.parse(readFileSync(KEYS_FILE, 'utf8')) } catch { throw new Error('The list of keys can\'t be read, so no key counts. It stands in the repository clusters, in programs/by-hand.yaml.') }
+}
 const refused: { at: string, why: string }[] = [], working = new Set<string>()
 
 /** Goes on in the background: the page shows how far it is. */
