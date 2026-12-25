@@ -1,0 +1,120 @@
+# clusters: nonprod
+# The door for our own people. The private gateway asks it before each call: who is there, and may they come to this page? (gateway/staff.yaml, staff-door/README.md)
+# For development, staging and the previews.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: staff-door, namespace: openriti-data-plane}
+---
+# It reads which page is open to whom. That stands on the routes, and nothing else is open to it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: staff-door}
+rules:
+  - {apiGroups: [gateway.networking.k8s.io], resources: [httproutes], verbs: [list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: staff-door}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: staff-door}
+subjects:
+  - {kind: ServiceAccount, name: staff-door, namespace: openriti-data-plane}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: staff-door
+  namespace: openriti-data-plane
+  labels: {app.kubernetes.io/name: staff-door}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: staff-door}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: staff-door}
+    spec:
+      serviceAccountName: staff-door
+      enableServiceLinks: false
+      dnsConfig: {options: [{name: ndots, value: "1"}]}       # a name is asked for once, as it stands
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: staff-door
+          image: ghcr.io/pavedroads/staff-door:0.0.2@sha256:ad01b9b3f6d0aeb554cf7b958cff8677432823c494ecc9ffbfe2d6a00c87d7ce
+          env:
+            - {name: ADDRESS, value: "pavedroads.localhost:7080"}
+            - {name: ISSUER, value: "http://login.pavedroads.localhost:7080/realms/pavedroads"}
+            - {name: KEY_FILE, value: /etc/staff-door/key}
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+          ports:
+            - {name: asked, containerPort: 8080}
+            - {name: health, containerPort: 8081}
+          readinessProbe:
+            httpGet: {path: /, port: health}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: health}
+            periodSeconds: 30
+          lifecycle:
+            preStop: {sleep: {seconds: 5}}        # the gateway first hears that this copy goes
+          resources:
+            requests: {cpu: 20m, memory: 48Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: key, mountPath: /etc/staff-door, readOnly: true}
+      volumes:
+        # The key that signs the cookies of this cluster. The step "programs" makes it.
+        - name: key
+          secret: {secretName: staff-door, defaultMode: 0440}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: staff-door, namespace: openriti-data-plane}
+spec:
+  selector: {app.kubernetes.io/name: staff-door}
+  ports: [{name: asked, port: 8080, targetPort: asked}]
+---
+# Where people come back from the sign-in: one address for each environment, not one for each app.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: staff-door, namespace: openriti-data-plane}
+spec:
+  parentRefs: [{name: gateway-staff, namespace: openriti-data-plane}]
+  hostnames: [door.staff.development.pavedroads.localhost, door.staff.staging.pavedroads.localhost]
+  rules:
+    - backendRefs: [{name: staff-door, port: 8080}]
+---
+# Only the private gateway reaches it, and the health check. It reaches Kubernetes for the routes, and the sign-in through our own door.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: staff-door, namespace: openriti-data-plane}
+spec:
+  endpointSelector:
+    matchLabels: {app.kubernetes.io/name: staff-door}
+  ingress:
+    - fromEndpoints:
+        - matchLabels: {"k8s:gateway.networking.k8s.io/gateway-name": gateway-staff}
+      toPorts:
+        - ports: [{port: "8080", protocol: TCP}]
+    - fromEntities: [host]
+      toPorts:
+        - ports: [{port: "8081", protocol: TCP}]
+  egress:
+    - toEntities: [kube-apiserver]
+    - toEndpoints:
+        - matchLabels: {"k8s:io.kubernetes.pod.namespace": kube-system, "k8s:k8s-app": kube-dns}
+      toPorts:
+        - ports: [{port: "53", protocol: UDP}, {port: "53", protocol: TCP}]
+          rules:
+            dns: [{matchName: login.pavedroads.localhost}]
+    - toCIDR: [198.18.0.0/16]
+      toPorts:
+        - ports: [{port: "7080", protocol: TCP}]

@@ -117,8 +117,8 @@ spec:
             - {name: REGISTRY, value: ghcr.io/pavedroads}
             # Address of the store for copies, its number, its bucket. Empty: production makes no copies.
             - {name: COPIES, value: "http://files.pavedroads.localhost:7080 198.18.3.250 copies-production"}
-            # "yes" only when the gateway for staff asks for a sign-in. Until then no door for staff opens, also none of a preview.
-            - {name: STAFF_DOOR, value: "no"}
+            # "yes", because the private gateway asks for a sign-in (staff-door/). With "no" no page for our own people opens, also no preview.
+            - {name: STAFF_DOOR, value: "yes"}
             - {name: NODE_OPTIONS, value: --max-old-space-size=96}
             - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
           resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 192Mi}}

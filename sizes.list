@@ -59,6 +59,7 @@ nonprod             51  Kyverno, one copy                                       
 nonprod             44  Flux, two programs                                        measured 23 + 21
 nonprod             47  CloudNativePG and its helper for copies                   measured 31 + 16
 nonprod            165  two letterboxes, two copies of the way to partners        measured 44 and 37 for one
+nonprod             41  the door for our own people                               measured
 nonprod            700  14 components: five apps in staging, three in development  50 each. Small ones on Node took 19 to 50
 nonprod            720  8 PostgreSQL, one for each app                            90 each, with the helper for copies. One took 86
 nonprod             80  4 topics, a small NATS server for each                    20 each. One took 18
@@ -82,6 +83,7 @@ production-1        49  the operator of the figures, pod figures                
 production-1        91  Kyverno, two of three copies                              measured 48 + 43
 production-1        40  Flux                                                      measured 21 + 19
 production-1        34  CloudNativePG                                             measured
+production-1        41  the door for our own people, one of two copies            measured in nonprod
 production-1       400  8 of 18 copies of our components, two of each             50 each. Small ones on Node took 19 to 50
 production-1       330  a second version of two apps, while a release runs        as above, and one database
 production-1       250  two PostgreSQL with their helper for copies               guess, 125 each, "medium"
@@ -99,6 +101,7 @@ production-2        20  Fluent Bit                                              
 production-2        43  Kyverno, the third copy                                   measured
 production-2        17  the part that writes copies of databases                  measured
 production-2       120  the letterbox, two copies of the way to partners          measured 44 and 37 for one
+production-2        41  the door for our own people, the second copy              measured in nonprod
 production-2        40  2 topics, a small NATS server for each                    20 each. One took 18
 production-2       215  the files of one app                                      measured 211, with the program that copies them
 production-2       500  10 of 18 copies of our components, two of each            50 each. Small ones on Node took 19 to 50
