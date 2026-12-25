@@ -1,13 +1,13 @@
 // The program alone, without a cluster. How Kubernetes itself refuses a blocked image is tried in ../../test/blocked.test.ts.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { fileOf } from '../archive.ts'
+import { fileOf, filesOf } from '../archive.ts'
 import { type Lines, read } from '../list.ts'
-import { figures, type Pod, round, type World } from '../round.ts'
+import { figures, partnersOnMain, type Pod, round, type World } from '../round.ts'
 
 const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64)
 const HEAD = '# Images that start nowhere. One digest and one run record on a line:\n# - sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef # R-1093\n'
@@ -71,11 +71,31 @@ test('reads the list as people and Pave write it', () => {
   assert.deepEqual(read(`[]\n${HEAD}- sha256:${A} # R-1093\r\n\n- "sha256:${B}"   # R-1101 and more\n- sha256:${C}\n`), { [A]: 'R-1093', [B]: 'R-1101', [C]: '' })
 })
 
+test('Security closes a partner: the cluster closes it too, and an empty folder closes nothing by accident', () => {
+  const bank = 'openTo: {payouts: {sends: [amount]}}\n', closed = 'openTo: {}\n', main = (more: Record<string, string>) => new Map(Object.entries({ 'blocked.yaml': HEAD, ...more }))
+  const here = { 'bank.yaml': bank, 'card-processor.yaml': bank }
+  assert.equal(partnersOnMain(main({ 'partners/bank.yaml': bank, 'partners/card-processor.yaml': bank }), here), undefined, 'the same files: nothing is written')
+  assert.deepEqual(partnersOnMain(main({ 'partners/bank.yaml': closed, 'partners/card-processor.yaml': bank }), here), { 'bank.yaml': closed })
+  assert.deepEqual(partnersOnMain(main({ 'partners/bank.yaml': bank, 'partners/courier.yaml': bank, 'partners/README.md': 'x', 'partners/old/bank.yaml': closed }), here), { 'courier.yaml': bank, 'card-processor.yaml': null })
+  assert.throws(() => partnersOnMain(main({}), here), /no partner file on main, so the partners here stay as they were/)
+})
+
+test('the cluster lets it change the partner files, and no other thing there', () => {
+  const file = (name: string) => readFileSync(join(import.meta.dirname, '../../programs', name), 'utf8')
+  assert.match(file('blocked.yaml'), /ignore: \|\n    \/\*\n    !\/blocked\.yaml\n    !\/partners\/\n/)
+  const [role, binding] = file('outward.yaml').split('\n---\n').filter(part => /^kind: Role(Binding)?$/m.test(part))
+  assert.match(role!, /\{apiGroups: \[""\], resources: \[configmaps\], resourceNames: \[partners\], verbs: \[get, patch\]\}/)
+  assert.equal(role!.match(/apiGroups/g)!.length, 1)
+  assert.match(binding!, /\{kind: ServiceAccount, name: blocked, namespace: flux-system\}/)
+})
+
 test('finds the one file in an archive, and nothing in one without it', () => {
   const folder = mkdtempSync(join(tmpdir(), 'blocked-'))
   try {
     for (const name of ['other.yaml', 'blocked.yaml']) writeFileSync(join(folder, name), `# ${name}\n${'x'.repeat(700)}\n`)
     assert.match(fileOf(execFileSync('tar', ['-czf', '-', '-C', folder, 'other.yaml', 'blocked.yaml']), 'blocked.yaml')!, /^# blocked\.yaml\nx{700}\n$/)
     assert.equal(fileOf(execFileSync('tar', ['-czf', '-', '-C', folder, 'other.yaml']), 'blocked.yaml'), undefined)
+    mkdirSync(join(folder, 'partners')); writeFileSync(join(folder, 'partners/bank.yaml'), 'kind: Partner\n')
+    assert.deepEqual([...filesOf(execFileSync('tar', ['-czf', '-', '-C', folder, 'blocked.yaml', 'partners'])).keys()], ['blocked.yaml', 'partners/bank.yaml'])
   } finally { rmSync(folder, { recursive: true }) }
 })

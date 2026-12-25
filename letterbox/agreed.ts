@@ -23,8 +23,9 @@ function statement(permit: unknown, publicKey: string): any {
   } catch { return undefined }
 }
 
-export function agreed(letter: Letter, place: Place, publicKey: string, now = new Date()): void {
-  const again = `Set it once more: pave secret set ${place.app}/${place.name} --env ${place.environment}`
+/** `since`: when this program started. Whatever it did before that it has forgotten. */
+export function agreed(letter: Letter, place: Place, publicKey: string, now = new Date(), since = new Date(0)): void {
+  const command = `pave secret set ${place.app}/${place.name} --env ${place.environment}`, again = `Set it once more: ${command}`
   if (!letter.permit) throw new Refused(`Nobody agreed to this value for ${place.environment}. ${again}`)
   const said = statement(letter.permit, publicKey)
   if (!said) throw new Refused(`The approval machine did not sign this yes, so it does not count. Security looks into it. ${again}`)
@@ -32,6 +33,10 @@ export function agreed(letter: Letter, place: Place, publicKey: string, now = ne
   if (app !== place.app || environment !== place.environment || secret !== `${place.component}/${place.name}` || record !== letter.record)
     throw new Refused(`This yes was given for another secret. ${again}`)
   if (sealed !== digestOf(letter.sealed)) throw new Refused(`This yes was given for another value. ${again}`)
-  // `!(a < b)` also refuses a date that nobody can read.
-  if (!(Date.parse(end) - Date.parse(timestamp) <= TEN_MINUTES) || !(now.getTime() < Date.parse(end))) throw new Refused(`The yes for this value has ended. ${again}`)
+  // `!(a < b)` also refuses a date that nobody can read. A minute ahead is a clock that goes wrong, more than that is a yes kept in store.
+  if (!(Date.parse(timestamp) <= now.getTime() + 60_000)) throw new Refused(`The yes for this value is dated ahead, so it does not count. Security looks into it. ${again}`)
+  if (!(Date.parse(end) - Date.parse(timestamp) <= TEN_MINUTES) || !(now.getTime() < Date.parse(end))) {
+    if (Date.parse(timestamp) < since.getTime()) throw new Refused(`The yes for this value has ended, and the letterbox started anew in the meantime. So the value may be in use already. To be sure, set it once more: ${command}`)
+    throw new Refused(`The yes for this value has ended. ${again}`)
+  }
 }

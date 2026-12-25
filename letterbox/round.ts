@@ -9,6 +9,7 @@ export type Settings = {
   passFor: (whom: 'pave' | 'shelves') => string      // the pod's own short pass. No password anywhere
   key: string                           // the private half, PEM. It never leaves this cluster
   permitKey?: string                    // the public half of the key for permits, PEM. Only production asks for permits
+  since?: Date                          // when the program started
   say: (level: 'info' | 'warn' | 'error', text: string) => void
 }
 
@@ -37,7 +38,7 @@ async function take(s: Settings, letter: Letter): Promise<void> {
   const place: Place = { environment: s.environment, app: letter.app, component: letter.component, name: letter.name }
   // These words become a path, and `platform` is our own shelf.
   if (!WORD.test(place.app) || !WORD.test(place.component) || !NAME.test(place.name) || place.app === 'platform') throw new Refused('This is no secret of an app, so there is no shelf for it.')
-  if (s.environment === 'production') agreed(letter, place, s.permitKey ?? '')
+  if (s.environment === 'production') agreed(letter, place, s.permitKey ?? '', new Date(), s.since)
   let value: string
   try { value = open(letter.sealed, s.key, place) } catch { throw new Refused(`This value was sealed for another place or with an old key. Bring your command up to date, then: pave secret set ${place.app}/${place.name} --env ${place.environment}`) }
   await shelve(s, place, value)

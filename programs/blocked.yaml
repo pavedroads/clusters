@@ -68,7 +68,7 @@ kind: ValidatingAdmissionPolicyBinding
 metadata: {name: sec-01-blocked-list}
 spec: {policyName: sec-01-blocked-list, validationActions: [Deny]}
 ---
-# Flux fetches the one file, each minute, in each cluster by itself. So a cluster needs no other one to hear of a block.
+# Flux fetches the one file and those of the partners, each minute, in each cluster by itself. So a cluster needs no other one to hear of a block.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata: {name: blocked, namespace: flux-system}
@@ -80,6 +80,7 @@ spec:
   ignore: |
     /*
     !/blocked.yaml
+    !/partners/
 ---
 apiVersion: v1
 kind: ServiceAccount

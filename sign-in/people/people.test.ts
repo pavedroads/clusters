@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -105,6 +105,11 @@ test('away closes the door until the day', () => {
   assert.equal(whatOrgSays(org({}, t), read, new Date('2027-09-01T00:00:00Z')).people.get('ines-carvalho')!.away, false)
 })
 
+test('a list with a mistake is named, so that somebody can mend it', () => {
+  for (const name of ['rota.yaml', 'guests.yaml', 'strong-accounts.yaml', 'accounts.yaml'])
+    assert.throws(() => whatOrgSays(org({ 'a-real-account': 4711 }, checkout, [name, '2026-12-21: {first: yuki-tanaka']), read), new RegExp(`^Error: ${name} in org can't be read, so nobody's account changes until it can: `), name)
+})
+
 test('the rota', () => {
   const rota = JSON.stringify({ '2026-12-21': { first: 'Yuki-Tanaka', second: 'leila-haddad' }, '2026-12-28': 'leila-haddad' })
   assert.equal(onCall(rota, read, new Date('2026-12-25T00:00:00Z')), 'yuki-tanaka')
@@ -136,17 +141,19 @@ async function freePort(): Promise<number> {
 
 // A small stand-in for Keycloak: just what keycloak.ts asks for.
 async function fake(t: any) {
-  const users = new Map<string, any>(), groups = new Map<string, string>(), log: string[] = []
+  const users = new Map<string, any>(), groups = new Map<string, string>(), log: string[] = [], list = { out: undefined as string | undefined }, away = { now: false }
   let n = 0
   const server = createServer(async (q, a) => {
     let body = ''
     for await (const part of q) body += part
     const url = new URL(q.url!, 'http://x'), end = (code: number, said?: unknown) => a.writeHead(code).end(said === undefined ? '' : JSON.stringify(said))
+    if (away.now) return end(503)
     if (url.pathname.endsWith('/token')) {
       assert.equal(new URLSearchParams(body).get('client_assertion'), 'the pod pass')
       return end(200, { access_token: 'x', expires_in: 600 })
     }
     const path = url.pathname.replace('/admin/realms/pavedroads', ''), said = body ? JSON.parse(body) : undefined
+    if (path === '/the-list') { assert.deepEqual([q.method, q.headers.authorization, q.headers['content-type']], ['PATCH', 'Bearer the pod pass', 'application/merge-patch+json']); list.out = said.data.out; return end(200, {}) }
     if (q.method !== 'GET') log.push(`${q.method} ${path.replace(/u\d+/, id => users.get(id)?.username ?? id)}`)
     if (path === '/groups') {
       if (q.method === 'POST') { groups.set(said.name, `g${++n}`); return end(201) }
@@ -183,7 +190,7 @@ async function fake(t: any) {
   const keycloak = new Keycloak(`http://127.0.0.1:${(server.address() as any).port}/realms/pavedroads`, file, 'seed')
   const user = (name: string) => [...users.values()].find(u => u.username === name)
   t.after(() => server.close())
-  return { keycloak, users, user, log, realm: `http://127.0.0.1:${(server.address() as any).port}/realms/pavedroads`, file }
+  return { keycloak, users, user, log, list, away, realm: `http://127.0.0.1:${(server.address() as any).port}/realms/pavedroads`, file }
 }
 
 test('a line opens the door, and without it the door is shut', async t => {
@@ -271,16 +278,25 @@ test('the second way starts the same image as the first, and that image has its 
   assert.match(readFileSync(join(import.meta.dirname, '../files-only.yaml'), 'utf8'), /args: \[files, /)
 })
 
-test('the second way: everybody goes into files before Keycloak starts', async () => {
+test('the second way: everybody goes into files before Keycloak starts, and whoever Security put out stays out', async () => {
   const folder = fresh('files-')
   mkdirSync(join(folder, 'org-x/teams'), { recursive: true }); mkdirSync(join(folder, 'to'))
-  for (const [path, text] of org({ 'a-real-account': 4711 }, checkout, security)) writeFileSync(join(folder, 'org-x', path), text)
+  for (const [path, text] of org({ 'a-real-account': 4711, 'an-auditor': 4712 }, checkout, security)) writeFileSync(join(folder, 'org-x', path), text)
   execFileSync('tar', ['-czf', join(folder, 'org.tgz'), '-C', folder, 'org-x'])
   writeFileSync(join(folder, 'seed'), 'seed\n')
-  execFileSync(process.execPath, ['--import', './no-network.ts', 'main.ts', 'files', join(import.meta.dirname, '..'), join(folder, 'to')], { cwd: import.meta.dirname, env: { ...process.env, ORG_TGZ: join(folder, 'org.tgz'), SEED_FILE: join(folder, 'seed') } })
+  const write = () => spawnSync(process.execPath, ['--import', './no-network.ts', 'main.ts', 'files', join(import.meta.dirname, '..'), join(folder, 'to')], { cwd: import.meta.dirname, encoding: 'utf8', env: { ...process.env, ORG_TGZ: join(folder, 'org.tgz'), SEED_FILE: join(folder, 'seed'), OUT_FILE: join(folder, 'out') } })
+  for (const list of [undefined, '- owen-price\n', 'owen-price: {']) {
+    if (list) writeFileSync(join(folder, 'out'), list)
+    const no = write()
+    assert.deepEqual([no.status, readdirSync(join(folder, 'to'))], [1, []], 'without a list that somebody can read nobody comes in')
+    assert.match(no.stdout, /Nobody can tell whom Security put out, so nobody comes in/)
+  }
+  writeFileSync(join(folder, 'out'), 'owen-price: "2026-12-25T03:00:00.000Z by amara-mensah"\nan-auditor: was a guest\nsofia-marques: was a guest\n')
+  assert.equal(write().status, 0)
   const written = (name: string) => JSON.parse(readFileSync(join(folder, 'to', name), 'utf8'))
   const { users } = written('pavedroads-users-1.json'), groups = written('pavedroads-realm.json').groups.map((g: any) => `/${g.name}`)
-  assert.equal(users.length, 8)
+  assert.equal(users.length, 9)
+  assert.deepEqual(users.filter((u: any) => !u.enabled).map((u: any) => u.username).sort(), ['an-auditor', 'owen-price'], 'a former guest who is in a team now comes in')
   assert.deepEqual(users.find((u: any) => u.username === 'a-real-account').federatedIdentities, [{ identityProvider: 'github', userId: '4711', userName: '4711' }])
   for (const u of users) for (const g of u.groups) assert.ok(groups.includes(g), `Keycloak refuses a person whose group ${g} does not exist`)
   assert.ok(written('pavedroads-users-0.json').users.length)
@@ -295,7 +311,7 @@ test('the whole program: reads org, brings the sign-in in step, and carries out 
   const port = await freePort()
   const child = spawn(process.execPath, ['--import', './no-network.ts', 'main.ts'], {
     cwd: import.meta.dirname, stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, ORG_TGZ: join(folder, 'org.tgz'), REALM: f.realm, PASS_FILE: f.file, SEED_FILE: join(folder, 'seed'), AGREED_FILE: join(folder, 'none'), SIGNERS_FILE: join(folder, 'keys.json'), PORT: String(port), EVERY_MS: '50' },
+    env: { ...process.env, ORG_TGZ: join(folder, 'org.tgz'), REALM: f.realm, PASS_FILE: f.file, SEED_FILE: join(folder, 'seed'), AGREED_FILE: join(folder, 'none'), OUT_LIST: `${new URL(f.realm).origin}/the-list`, CLUSTER_PASS_FILE: f.file, SIGNERS_FILE: join(folder, 'keys.json'), PORT: String(port), EVERY_MS: '50' },
   })
   t.after(() => child.kill())
   let said = ''
@@ -311,12 +327,18 @@ test('the whole program: reads org, brings the sign-in in step, and carries out 
   const send = async (paper: string) => (await fetch(`http://127.0.0.1:${port}/v1/orders`, { method: 'POST', body: paper })).status
   for (let i = 0; i < 100 && (await fetch(`http://127.0.0.1:${port}/ready`)).status !== 200; i++) await new Promise(done => setTimeout(done, 50))
   const paper = order()
-  assert.equal(await send(paper), 200, said)
+  f.away.now = true
+  assert.equal(await send(paper), 503, 'Pave brings it again')
+  f.away.now = false
+  assert.equal(f.user('owen-price').enabled, true)
+  assert.equal(await send(paper), 200, `an order is not lost because the sign-in started anew in that minute: ${said}`)
   assert.equal(f.user('owen-price').enabled, false)
+  assert.match(f.list.out!, /^owen-price: "20.* by amara-mensah"\n$/, 'the second way of the sign-in reads it there')
   assert.equal(await send(paper), 409)
   assert.equal(await send(order({ aud: 'pave' })), 403)
   assert.equal(await send(order({}, 'call+jwt')), 403)
   assert.equal(await send(order({ order: 'admin' })), 400)
+  assert.equal(await send(order({ name: 'nobody-of-ours' })), 404)
   assert.match(said, /owen-price was put out by amara-mensah/)
   assert.equal(said.split('it works again').length, 2)
   const { publicKey: another } = generateKeyPairSync('ed25519')

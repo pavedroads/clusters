@@ -8,7 +8,7 @@ const KEEP = 10_000
 
 export class Books {
   readonly sums = new Map<string, number>()             // environment, and what lies at the bank there, in pence
-  readonly answers = new Map<string, Line>()            // the newest ones
+  readonly answers = new Map<string, Line>()            // the newest ones, and each that sent money away
   readonly owed = new Map<string, Reply>()
   readonly #file: string
   #lines = 0
@@ -27,8 +27,9 @@ export class Books {
 
   #take({ key = '', said, answer, place, pence, reply, replied }: Line) {
     if (place && pence) this.sums.set(place, (this.sums.get(place) ?? 0) + pence)
-    if (answer) this.answers.set(key, { said, answer })
-    if (this.answers.size > KEEP) this.answers.delete(this.answers.keys().next().value!)
+    if (answer) this.answers.set(key, { said, answer, pence })
+    // A payout file or a refund that comes once more after a flood of card payments must not be paid twice, so those are never forgotten.
+    if (this.answers.size > KEEP) for (const [old, { pence = 0 }] of this.answers) if (pence >= 0) { this.answers.delete(old); break }
     if (reply) this.owed.set(key, reply)
     if (replied) this.owed.delete(key)
   }

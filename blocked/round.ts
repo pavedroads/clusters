@@ -39,6 +39,16 @@ export async function round(world: World): Promise<Look> {
   return look
 }
 
+/** What makes the partner files of this cluster those of main: a text for each new or changed file, null for one that is gone. Undefined: they are the same.
+ *  A main without any partner file is an accident and no decision, so it changes nothing. */
+export function partnersOnMain(files: Map<string, string>, here: Lines): Record<string, string | null> | undefined {
+  const main = new Map([...files].filter(([name]) => /^partners\/[^/]+\.yaml$/.test(name)).map(([name, text]) => [name.slice('partners/'.length), text]))
+  if (!main.size) throw new Error('there is no partner file on main, so the partners here stay as they were')
+  const change: Record<string, string | null> = Object.fromEntries([...main].filter(([name, text]) => here[name] !== text))
+  for (const name of Object.keys(here)) if (!main.has(name)) change[name] = null
+  return Object.keys(change).length ? change : undefined
+}
+
 /** Every pod that runs a blocked image, by the name in its file or by what the node really fetched. */
 export const running = (pods: Pod[], lines: Lines): Runs[] => pods.filter(pod => !['Succeeded', 'Failed'].includes(pod.status?.phase ?? '')).flatMap(({ metadata, spec, status }) => {
   const all = [spec.containers, spec.initContainers, spec.ephemeralContainers, status?.containerStatuses, status?.initContainerStatuses, status?.ephemeralContainerStatuses].flatMap(some => some ?? [])

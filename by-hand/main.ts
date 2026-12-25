@@ -16,14 +16,16 @@ const touches = new Touches(ADDRESS)
 function keys(): Keys {
   try { return JSON.parse(readFileSync(KEYS_FILE, 'utf8')) } catch { throw new Error('The list of keys can\'t be read, so no key counts. It stands in the repository clusters, in programs/by-hand.yaml.') }
 }
-const refused: { at: string, why: string }[] = [], working = new Set<string>()
+const refused: { at: string, why: string }[] = [], working = new Map<string, App>()
 
-/** Goes on in the background: the page shows how far it is. */
+/** Goes on in the background: the page shows how far it is. The newest use of a cell wins: the older one sees it there and ends, and then the newer one begins. */
 function work(one: App) {
-  if (working.has(one.cell)) return
-  working.add(one.cell)
+  const busy = working.get(one.cell)
+  if (busy && busy.use!.at >= one.use!.at) return
+  working.set(one.cell, one)
+  if (busy) return
   finish(kube, one).then(state => say('error', `EMERGENCY KEY: ${one.app} is ${state}`), error => say('error', `EMERGENCY KEY: ${one.app}: ${error.message}. The next try comes in ten seconds`))
-    .finally(() => working.delete(one.cell))
+    .finally(() => { const next = working.get(one.cell)!; working.delete(one.cell); if (next !== one) work(next) })
 }
 
 async function body(request: IncomingMessage): Promise<any> {
@@ -41,7 +43,8 @@ const FILES: { [path: string]: [file: string, type: string] } = { '/': ['page.ht
 const HEAD = { 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' }
 const ROUTES: { [call: string]: (request: IncomingMessage) => Promise<object> } = {
   'GET /v1/apps': async () => ({ apps: (await appsIn(kube)).map(({ app, back, marked, use }) => ({ app, canGoBack: Object.keys(back).length > 0, ...(marked && use ? { use: { do: use.do, who: use.who, at: use.at, state: use.state } } : {}) })), keys: Object.values(keys()).flat().map(k => k.id) }),
-  'GET /v1/uses': async () => ({ uses: (await appsIn(kube)).filter(a => a.use).map(({ app, use }) => ({ app, do: use!.do, who: use!.who, at: use!.at, state: use!.state, ...(use!.over ? { over: use!.over } : {}) })), refused }),
+  // The last ten of each app, and the newest at the end: Pave takes over the last one, and Security hears of each.
+  'GET /v1/uses': async () => ({ uses: (await appsIn(kube)).flatMap(({ app, use }) => use ? [...use.before ?? [], use].map(one => ({ app, do: one.do, who: one.who, at: one.at, state: one.state, ...(one.over ? { over: one.over } : {}) })) : []), refused }),
   'POST /v1/ask': async request => {
     const { do: act, app } = await body(request)
     if (act !== 'back' && act !== 'stop') throw new Refused('This key can go back or stop. Nothing else.')

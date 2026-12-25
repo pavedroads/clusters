@@ -1,5 +1,5 @@
 # clusters: nonprod production
-# The one way out to a partner. The partner files of guardrails and one Service for each partner come from outward/up, not from here.
+# The one way out to a partner. One Service for each partner comes from outward/up, not from here. So do the partner files the first time, and after that the program "blocked" keeps them as they stand on main.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -23,6 +23,20 @@ metadata: {name: outward}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: outward}
 subjects:
   - {kind: ServiceAccount, name: outward, namespace: outward}
+---
+# "blocked" hears within a minute what Security changed in guardrails, and brings the partner files.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: partners, namespace: outward}
+rules:
+  - {apiGroups: [""], resources: [configmaps], resourceNames: [partners], verbs: [get, patch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: partners, namespace: outward}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: partners}
+subjects:
+  - {kind: ServiceAccount, name: blocked, namespace: flux-system}
 ---
 # What the pretend partners remember: sums, answers given, replies still owed. No name and no key of an app.
 apiVersion: v1

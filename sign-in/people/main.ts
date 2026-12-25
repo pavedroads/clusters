@@ -40,15 +40,31 @@ async function look() {
   const done = await bringInStep(said, keycloak, existsSync(agreedFile) ? readFileSync(agreedFile, 'utf8').trim() : '')
   for (const line of said.problems) say('warn', line)
   for (const line of done) say(line.startsWith('HELD') ? 'error' : 'info', line)
+  await writeDown()
   Object.assign(state, { commit: head, compared: Date.now(), problems: [...said.problems, ...done.filter(d => d.startsWith('HELD'))] })
 }
 
+/** Who is out stands beside the database too, in the list `people-out`: the second way of the sign-in has no database, and without this list everybody would come back in. */
+async function writeDown() {
+  const list = env('OUT_LIST', '')
+  if (!list) return
+  const out = [...(await keycloak.everybody()).values()].filter(u => u.putOut).map(u => `${u.name}: ${JSON.stringify(u.putOut)}\n`).sort().join('')
+  const answer = await reach(list, {
+    method: 'PATCH', signal: AbortSignal.timeout(10_000), body: JSON.stringify({ data: { out } }),
+    headers: { authorization: `Bearer ${readFileSync(env('CLUSTER_PASS_FILE', '/var/run/secrets/cluster/token'), 'utf8').trim()}`, 'content-type': 'application/merge-patch+json' },
+  })
+  if (!answer.ok) throw new Error(`the list of those who are out was not written: Kubernetes answers ${answer.status}`)
+}
+
+class Nobody extends Error {}
+
 async function order(name: string, out: boolean, by: string) {
   const who = (await keycloak.everybody()).get(name)
-  if (!who) throw new Error(`${name} has no account here`)
+  if (!who) throw new Nobody(`${name} has no account here`)
   if (out) await keycloak.out(who, `${new Date().toISOString()} by ${by}`)
   else { await keycloak.letBackIn(who); state.compared = 0 }
   say('warn', `${name} was ${out ? 'put out' : 'let back in'} by ${by}`)
+  await writeDown().catch(error => { say('error', error.message); state.compared = 0 })      // the order counts already. The next look writes the list
 }
 
 // By hand, inside the pod: node main.ts out owen-price amara-mensah
@@ -59,14 +75,24 @@ if (word === 'out' || word === 'in') {
 }
 
 // The second way of the sign-in: writes the whole folder that Keycloak reads at its start, with everybody in it. node main.ts files FROM TO
+// Without the list of those who are out it writes nothing, so Keycloak does not start and nobody comes in.
 if (word === 'files') {
+  const list = env('OUT_FILE', '/etc/people-out/out')
+  let out: { [name: string]: string }
+  try {
+    out = parse(readFileSync(list, 'utf8')) ?? {}
+    if (typeof out !== 'object' || Array.isArray(out)) throw new Error('it is no list of names, such as "owen-price: put out by hand"')
+  } catch (error) {
+    say('error', `Nobody can tell whom Security put out, so nobody comes in. ${list}: ${(error as Error).message}. Is nobody out? Then write an empty list: kubectl --context k3d-platform -n sign-in patch configmap people-out --type merge -p '{"data":{"out":""}}'`)
+    process.exit(1)
+  }
   const from = name, to = by, people = [...(await saidAt(await headNow())).people.values()]
   const realm = JSON.parse(readFileSync(join(from, 'pavedroads-realm.json'), 'utf8'))
   realm.groups = [...new Set(people.flatMap(p => p.groups))].sort().map(group => ({ name: group }))
   writeFileSync(join(to, 'pavedroads-realm.json'), JSON.stringify(realm))
   copyFileSync(join(from, 'pavedroads-users-0.json'), join(to, 'pavedroads-users-0.json'))
-  writeFileSync(join(to, 'pavedroads-users-1.json'), JSON.stringify({ realm: 'pavedroads', users: people.map(p => account(p, seed)) }))
-  say('info', `${people.length} people are written down for Keycloak`)
+  writeFileSync(join(to, 'pavedroads-users-1.json'), JSON.stringify({ realm: 'pavedroads', users: people.map(p => account(p, seed, out[p.name] === undefined ? undefined : String(out[p.name]))) }))
+  say('info', `${people.length} people are written down for Keycloak, and ${people.filter(p => out[p.name] !== undefined).length} of them stand on the list of those who are out`)
   process.exit(0)
 }
 
@@ -81,24 +107,34 @@ createServer(async (request, response) => {
   const asked = /^\/v1\/proved\/([1-9][0-9]{0,18})$/.exec(request.url ?? '')
   if (request.method === 'GET' && asked) return keycloak.proved(asked[1]).then(proved => end(200, { proved }), error => { say('error', String(error)); end(503, {}) })
   if (request.method !== 'POST' || request.url !== '/v1/orders' || !existsSync(signersFile)) return end(404, {})
+  let paper = ''
+  for await (const part of request) if ((paper += part).length > 10_000) return end(413, {})
+  let said: { [name: string]: unknown }
   try {
     const signers = createLocalJWKSet(JSON.parse(readFileSync(signersFile, 'utf8')))
-    let paper = ''
-    for await (const part of request) if ((paper += part).length > 10_000) return end(413, {})
-    const { payload } = await jwtVerify(paper, signers, { issuer: 'pave-approval', audience: 'people', typ: 'order+jwt', algorithms: ['EdDSA'], maxTokenAge: '5 minutes', requiredClaims: ['jti', 'exp'] })
-    for (const [id, until] of used) if (until < Date.now()) used.delete(id)
-    if (used.has(payload.jti!)) return end(409, { error: 'this order was carried out already' })
-    if (payload.order !== 'out' && payload.order !== 'in') return end(400, { error: 'an order is out or in' })
-    used.set(payload.jti!, Date.now() + 600_000)
-    await oneAtATime(() => order(String(payload.name), payload.order === 'out', String(payload.by)))
+    said = (await jwtVerify(paper, signers, { issuer: 'pave-approval', audience: 'people', typ: 'order+jwt', algorithms: ['EdDSA'], maxTokenAge: '5 minutes', requiredClaims: ['jti', 'exp'] })).payload
+  } catch (error) { say('error', String(error)); return end(403, { error: 'refused' }) }
+  const id = String(said.jti)
+  for (const [old, until] of used) if (until < Date.now()) used.delete(old)
+  if (used.has(id)) return end(409, { error: 'this order was carried out already' })
+  if (said.order !== 'out' && said.order !== 'in') return end(400, { error: 'an order is out or in' })
+  used.set(id, Date.now() + 600_000)
+  try {
+    await oneAtATime(() => order(String(said.name), said.order === 'out', String(said.by)))
     end(200, {})
-  } catch (error) { say('error', String(error)); end(403, { error: 'refused' }) }
+  } catch (error) {
+    if (error instanceof Nobody) { say('error', error.message); return end(404, { error: error.message }) }
+    used.delete(id)      // the paper is good and the sign-in is not there: the same paper counts when Pave brings it once more
+    say('error', `${said.name} is not ${said.order} yet: ${(error as Error).message}`)
+    end(503, { error: 'the sign-in does not answer, bring this order again' })
+  }
 }).listen(Number(env('PORT', '8080')))
 
 let trouble = ''
 for (;;) {
   const now = await oneAtATime(look).then(() => '', error => (error as Error).message)
   if (now !== trouble) say(now ? 'error' : 'info', now || 'it works again')          // once, not every half minute
+  if (now) state.problems = [now]      // /ready says it too
   trouble = now
   await new Promise(done => setTimeout(done, Number(env('EVERY_MS', '30000'))))
 }
