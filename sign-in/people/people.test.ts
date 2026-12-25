@@ -264,6 +264,13 @@ test('a broken file changes nobody in that team, and too many are held', async t
   await assert.rejects(bringInStep(whatOrgSays(org({}, checkout, security), read), f.keycloak, ''), /accounts.yaml is empty/)
 })
 
+test('the second way starts the same image as the first, and that image has its program built in', () => {
+  const image = (file: string) => /image: (\S+\/pavedroads\/people\S*)/.exec(readFileSync(join(import.meta.dirname, '..', file), 'utf8'))?.[1]
+  assert.match(image('30-people.yaml')!, /^store\.pavedroads\.internal\/.*@sha256:[0-9a-f]{64}$/)
+  assert.equal(image('files-only.yaml'), image('30-people.yaml'))
+  assert.match(readFileSync(join(import.meta.dirname, '../files-only.yaml'), 'utf8'), /args: \[files, /)
+})
+
 test('the second way: everybody goes into files before Keycloak starts', async () => {
   const folder = fresh('files-')
   mkdirSync(join(folder, 'org-x/teams'), { recursive: true }); mkdirSync(join(folder, 'to'))
