@@ -6,8 +6,8 @@ export type Kube = {
   patch(path: string, body: unknown): Promise<any>
 }
 /** What stands on the cell afterwards, for the page, for Security, and for this program when it was cut off. */
-export type Use = { do: 'back' | 'stop', who: string, at: string, state: string, copies?: { [deployment: string]: number } }
-export type App = { app: string, cell: string, back: { [component: string]: 'main' | 'next' }, use?: Use }
+export type Use = { do: 'back' | 'stop', who: string, at: string, state: string, copies?: { [deployment: string]: number }, over?: string }
+export type App = { app: string, cell: string, back: { [component: string]: 'main' | 'next' }, marked: boolean, use?: Use }
 
 const MARK = 'pavedroads.dev/by-hand', SAID = 'pavedroads.dev/by-hand-said', BACK = 'pavedroads.dev/back'
 const read = (text: string | undefined) => { try { return JSON.parse(text ?? '') } catch { return undefined } }
@@ -15,19 +15,19 @@ const apps = (cell: string) => `/apis/apps/v1/namespaces/${cell}/deployments`, j
 
 export async function appsIn(kube: Kube): Promise<App[]> {
   const cells = await kube.list('/api/v1/namespaces?labelSelector=openriti.dev/environment%3Dproduction,pavedroads.dev/app')
-  return cells.map(({ metadata: { name, labels, annotations = {} } }) => ({ app: labels['pavedroads.dev/app'], cell: name, back: read(annotations[BACK]) ?? {}, use: labels[MARK] ? read(annotations[SAID]) : undefined }))
+  return cells.map(({ metadata: { name, labels, annotations = {} } }) => ({ app: labels['pavedroads.dev/app'], cell: name, back: read(annotations[BACK]) ?? {}, marked: MARK in labels, use: read(annotations[SAID]) }))
     .sort((a, b) => a.app < b.app ? -1 : 1)
 }
 
-const write = (kube: Kube, cell: string, use: Use) => kube.patch(`/api/v1/namespaces/${cell}`, { metadata: { labels: { [MARK]: use.who }, annotations: { [SAID]: JSON.stringify(use) } } })
+const write = (kube: Kube, cell: string, use: Use) => kube.patch(`/api/v1/namespaces/${cell}`, { metadata: { labels: { [MARK]: use.over ? null : use.who }, annotations: { [SAID]: JSON.stringify(use) } } })
 
 /** First the mark: from then on the delivery leaves this cell alone. It goes away when Git says the same. */
-export async function begin(kube: Kube, { app, cell, back, use: before }: App, act: 'back' | 'stop', who: string): Promise<App> {
+export async function begin(kube: Kube, { app, cell, back, marked, use: before }: App, act: 'back' | 'stop', who: string): Promise<App> {
   if (act === 'back' && !Object.keys(back).length) throw new Error(`${app} has no version to go back to right now. Stop it, or call Platform.`)
-  const now = Object.fromEntries((await kube.list(apps(cell))).map(d => [d.metadata.name, Math.max(d.spec.replicas, before?.copies?.[d.metadata.name] ?? 0)]))
+  const now = Object.fromEntries((await kube.list(apps(cell))).map(d => [d.metadata.name, Math.max(d.spec.replicas, (marked ? before?.copies?.[d.metadata.name] : undefined) ?? 0)]))
   const use: Use = { do: act, who, at: new Date().toISOString(), state: 'at work', copies: now }
   await write(kube, cell, use)
-  return { app, cell, back, use }
+  return { app, cell, back, marked: true, use }
 }
 
 /** Safe to run again from the start, so a use that was cut off is finished by the next copy of this program. */
@@ -70,4 +70,13 @@ export async function finish(kube: Kube, one: App, pause = 1_000): Promise<strin
   return end(state)
 
   async function end(state: string) { await write(kube, cell, { ...use!, state }); return state }
+}
+
+/** Git says the same as this cell: it names the version that runs here, or the stop. A file that nobody can read says nothing. */
+export async function letGo(kube: Kube, { cell, use }: App, file: string): Promise<boolean> {
+  const wanted = /^image: ["']?(sha256:[0-9a-f]{64})["']?\s*$/m.exec(file)?.[1]
+  const runs = (await kube.list(apps(cell))).filter(d => d.spec.replicas > 0).map(d => d.spec.template.spec.containers[0].image.split('@')[1])
+  const same = use!.do === 'stop' ? /^paused: \S/m.test(file) : wanted !== undefined && runs.length > 0 && runs.every(image => image === wanted)
+  if (same) await write(kube, cell, { ...use!, over: new Date().toISOString() })
+  return same
 }

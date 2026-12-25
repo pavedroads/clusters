@@ -2,12 +2,13 @@
 // Nothing else is possible here. Every use and every refused try stands at /v1/uses, where the check from outside reads it and calls Security.
 import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage } from 'node:http'
-import { appsIn, begin, finish, type App } from './cells.ts'
+import { appsIn, begin, finish, letGo, type App } from './cells.ts'
 import { kubernetes } from './kube.ts'
 import { Refused, Touches, type Keys } from './touch.ts'
 
 const env = (name: string, otherwise: string) => process.env[name] ?? otherwise
 const ADDRESS = env('ADDRESS', 'http://by-hand.production.pavedroads.localhost:7080'), KEYS_FILE = env('KEYS_FILE', '/etc/by-hand/keys.json')
+const GIT = env('GIT', 'https://raw.githubusercontent.com/pavedroads/deployments/main')
 const kube = kubernetes(env('KUBERNETES', `https://${process.env.KUBERNETES_SERVICE_HOST}:${process.env.KUBERNETES_SERVICE_PORT}`), process.env.PASS_FILE)
 const say = (level: string, text: string) => console.log(JSON.stringify({ at: new Date().toISOString(), level, text }))
 const touches = new Touches(ADDRESS), keys = (): Keys => JSON.parse(readFileSync(KEYS_FILE, 'utf8'))
@@ -35,8 +36,8 @@ async function appCalled(name: unknown): Promise<App> {
 const FILES: { [path: string]: [file: string, type: string] } = { '/': ['page.html', 'text/html'], '/page.js': ['page.js', 'text/javascript'], '/page.css': ['page.css', 'text/css'] }
 const HEAD = { 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' }
 const ROUTES: { [call: string]: (request: IncomingMessage) => Promise<object> } = {
-  'GET /v1/apps': async () => ({ apps: (await appsIn(kube)).map(({ app, back, use }) => ({ app, canGoBack: Object.keys(back).length > 0, ...(use ? { use: { do: use.do, who: use.who, at: use.at, state: use.state } } : {}) })), keys: Object.values(keys()).flat().map(k => k.id) }),
-  'GET /v1/uses': async () => ({ uses: (await appsIn(kube)).filter(a => a.use).map(({ app, use }) => ({ app, do: use!.do, who: use!.who, at: use!.at, state: use!.state })), refused }),
+  'GET /v1/apps': async () => ({ apps: (await appsIn(kube)).map(({ app, back, marked, use }) => ({ app, canGoBack: Object.keys(back).length > 0, ...(marked && use ? { use: { do: use.do, who: use.who, at: use.at, state: use.state } } : {}) })), keys: Object.values(keys()).flat().map(k => k.id) }),
+  'GET /v1/uses': async () => ({ uses: (await appsIn(kube)).filter(a => a.use).map(({ app, use }) => ({ app, do: use!.do, who: use!.who, at: use!.at, state: use!.state, ...(use!.over ? { over: use!.over } : {}) })), refused }),
   'POST /v1/ask': async request => {
     const { do: act, app } = await body(request)
     if (act !== 'back' && act !== 'stop') throw new Refused('This key can go back or stop. Nothing else.')
@@ -66,8 +67,16 @@ createServer(async (request, response) => {
 
 // What was cut off by a restart, or did not work, is taken up again.
 async function look() {
-  for (const one of await appsIn(kube)) if (one.use?.state === 'at work') work(one)
+  for (const one of await appsIn(kube)) if (one.marked && one.use?.state === 'at work') work(one)
 }
 void look().catch(error => say('error', error.message))
 setInterval(() => void look().catch(error => say('error', error.message)), Number(env('LOOK_EVERY_MS', '10000')))
+// The delivery leaves a cell alone while it has the mark. The mark goes when Git says the same. While GitHub is down it stays.
+async function askGit() {
+  for (const one of await appsIn(kube)) if (one.marked && one.use && one.use.state !== 'at work') {
+    const file = await fetch(`${GIT}/apps/${one.app}/production.yaml`, { signal: AbortSignal.timeout(10_000) }).then(a => a.ok ? a.text() : '', () => '')
+    if (await letGo(kube, one, file)) say('error', `EMERGENCY KEY: Git says the same about ${one.app} now, so the delivery goes on`)
+  }
+}
+setInterval(() => void askGit().catch(error => say('error', error.message)), Number(env('ASK_GIT_EVERY_MS', '60000')))
 process.on('SIGTERM', () => process.exit(0))
