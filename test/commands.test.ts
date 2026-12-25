@@ -233,6 +233,18 @@ test('an image that our store has by name only is fetched again, and one that di
 
 const machine = () => { play('docker', 'case "$*" in *"entrypoint test"*) [ -e "$PAVEDROADS_HOME/has-key" ] ;; *"ps -q"*) exit 1 ;; esac'); play('curl', 'exit 1'); play('stat', 'echo 1'); play('ssh', 'cat > /dev/null') }
 
+test('"machine" says what it can do on every computer, and then that /dev/kvm is missing. Nothing is made for that', () => {
+  const HELP = readFileSync(join(here, 'machine/machine'), 'utf8').split('\n').slice(1, 15).join('\n'), NONE = 'This computer has no /dev/kvm. Switch on virtualisation in its firmware. Without it, try practice/together in golden-paths.', words = [...HELP.matchAll(/^# {3}machine ([a-z]+) /gm)].map(line => line[1]!)
+  assert.deepEqual(words, ['up', 'down', 'restart', 'status', 'ssh', 'snap', 'back', 'drop', 'disk', 'key', 'check', 'compose', 'bring'])
+  for (const has of [false, true]) {
+    machine(); play('stat', has ? 'echo 1' : 'echo "stat: cannot statx: No such file or directory" >&2; exit 1')
+    for (const word of ['', 'help', '--help', 'upp', "'.*'"]) assert.deepEqual(bash(`machine/machine ${word}`), { status: 2, said: has ? `${HELP}\n` : `${HELP}\n${NONE}\n` }, `"${word}", with /dev/kvm: ${has}`)
+  }
+  play('stat', 'exit 1')
+  for (const word of words) assert.deepEqual(bash(`machine/machine ${word}`), { status: 2, said: `${NONE}\n` }, word)
+  assert.deepEqual([[...new Set(calls().trim().split('\n'))], existsSync(join(folder, 'home/pavedroads'))], [['stat -c %g /dev/kvm'], false], 'nothing else was called, and no folder was made')
+})
+
 test('"machine up" on a new computer says at once which key is missing, and how to make it', () => {
   machine()
   const { status, said } = bash('machine/machine up')
