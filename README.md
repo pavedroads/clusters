@@ -45,7 +45,7 @@ No computer for that? `npm ci && npm test` looks at every file here, with Node 2
 | `alarms/` | when an alarm rings |
 | `copies/` | brings the copy of a database back beside the first one, compares every table, and says how long it took |
 | `rules/` | the last check before a program starts |
-| `letterbox/`, `outward/`, `look/`, `by-hand/`, `blocked/`, `staff-door/`, `agents/` | small programs of ours that run in the clusters, each with a README |
+| `letterbox/`, `outward/`, `look/`, `look-door/`, `by-hand/`, `blocked/`, `staff-door/`, `agents/` | small programs of ours that run in the clusters, each with a README |
 
 ## How a change gets in
 

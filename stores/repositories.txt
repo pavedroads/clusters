@@ -17,5 +17,6 @@ pavedroads/portal
 pavedroads/letterbox
 pavedroads/outward
 pavedroads/look
+pavedroads/look-door
 pavedroads/by-hand
 pavedroads/blocked
