@@ -1,0 +1,13 @@
+apiVersion: pavedroads.dev/v1
+kind: Partner
+name: identity-check
+owner: security
+purpose: Checks that a business is real
+addresses:
+  staging: [test.idcheck.example]
+  production: [api.idcheck.example]
+openTo:
+  merchant-app:
+    sends: [name, address, company-number]
+    ends: 2027-12-24
+    record: P-17
