@@ -1,0 +1,16 @@
+# The Observer proves who it is with its own service account. The chart has no place for this file, so it is added after the chart.
+spec:
+  template:
+    spec:
+      containers:
+        - name: observer
+          volumeMounts:
+            - {name: sign-in-pass, mountPath: /var/run/secrets/sign-in, readOnly: true}
+      volumes:
+        - name: sign-in-pass
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  audience: http://login.pavedroads.localhost:7080/realms/pavedroads
+                  expirationSeconds: 600

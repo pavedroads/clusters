@@ -1,0 +1,18 @@
+# What our store brings from GitHub's registry beside the apps: our copies of what others built, and our own programs. One a line.
+# Only images with a signed record come, each with all its proofs. The list is read again every minute.
+# An app needs no line: the filler reads the names of all apps in `org`.
+pavedroads/images/postgres-18
+pavedroads/images/cnpg
+pavedroads/images/barman-cloud
+pavedroads/images/nats
+pavedroads/images/nats-box
+pavedroads/images/nats-exporter
+pavedroads/images/seaweedfs
+pavedroads/images/rclone
+pavedroads/pave
+pavedroads/people
+pavedroads/portal
+pavedroads/letterbox
+pavedroads/outward
+pavedroads/look
+pavedroads/by-hand

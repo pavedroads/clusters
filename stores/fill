@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Brings every image of a list into our own store, as its maker signed it, for linux/amd64 only. What is there already is not fetched again.
+#   stores/fill [LIST]      a list has lines like: docker.io/library/nats:2.15.4-alpine sha256:...
+cd "$(dirname "$0")/.." || exit; . ./lib.sh
+list=${1:-stores/images.list}
+export FROM TMP DOCKER_CONFIG=$TMP
+crane auth login "$FROM" -u filler --password-stdin < "$CLUSTERS_SECRETS/store/filler.password" 2>/dev/null
+( umask 077; printf 'user = "filler:%s"\n' "$(cat "$CLUSTERS_SECRETS/store/filler.password")" > "$TMP/filler" )
+
+one() { # NAME:TAG DIGEST
+  local name=${1%:*} tag=${1##*:} kind file; file=$(mktemp -p "$TMP")
+  [ "$(crane digest --insecure "$FROM/$name:$tag" 2>/dev/null)" != "$2" ] || return 0
+  crane manifest "$name@$2" > "$file"
+  echo "$2  $file" | sed 's/^sha256://' | sha256sum -c --quiet || { echo "$1: the maker's registry sent something else"; return 1; }
+  crane copy --insecure --platform linux/amd64 "$name@$2" "$FROM/$name:$tag" 2>/dev/null
+  # The list of all machines comes too, although only ours is behind it: whoever asks by the maker's digest finds the image.
+  kind=$(jq -r .mediaType "$file")
+  case $kind in *index*|*list*) curl -fsS -K "$TMP/filler" -X PUT -H "Content-Type: $kind" --data-binary "@$file" -o /dev/null "http://$FROM/v2/$name/manifests/$tag" ;; esac
+  echo "$1 is in our store"
+}
+export -f one
+grep -v '^#' "$list" | xargs -P 6 -L 1 bash -c 'set -euo pipefail; one "$0" "$1" || { echo "$0 could not be brought"; exit 1; }'

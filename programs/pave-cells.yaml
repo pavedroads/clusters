@@ -1,0 +1,123 @@
+# clusters: platform
+# The cell maker, a part of Pave (code: pave/cells). It reads what Flux fetched and writes OpenRiti's objects. It gives nobody a right and reads no secret.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: pave-cells, namespace: flux-system}
+---
+# Which archive Flux has: deployments, guardrails, golden-paths.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: pave-cells, namespace: flux-system}
+rules:
+  - apiGroups: [source.toolkit.fluxcd.io]
+    resources: [gitrepositories]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: pave-cells, namespace: flux-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: pave-cells}
+subjects:
+  - {kind: ServiceAccount, name: pave-cells, namespace: flux-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: pave-cells, namespace: pavedroads}
+rules:
+  - apiGroups: [openriti.dev]
+    resources:
+      - projects
+      - projectreleases
+      - projectreleasebindings
+      - components
+      - workloads
+      - releaselines
+      - componentreleases
+      - releasebindings
+      - endpoints
+      - endpointreleases
+      - endpointreleasebindings
+      - resources
+      - resourcereleases
+      - resourcereleasebindings
+      - secretreferences
+    verbs: [get, list, create, patch]
+  - apiGroups: [openriti.dev]
+    resources: [endpointreleasebindings]
+    verbs: [delete]                  # a door that the cell file names no more
+  - apiGroups: [openriti.dev]
+    resources: [projects]
+    verbs: [delete]                  # previews only, see the policy at the end of this file
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, create, patch, delete]      # delete: previews only, the same policy
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: pave-cells, namespace: pavedroads}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: pave-cells}
+subjects:
+  - {kind: ServiceAccount, name: pave-cells, namespace: flux-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: pave-cells-types}
+rules:
+  - apiGroups: [openriti.dev]
+    resources: [clusterprojecttypes, clustercomponenttypes, clusterresourcetypes, clusterendpointtypes]
+    verbs: [get, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: pave-cells-types}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: pave-cells-types}
+subjects:
+  - {kind: ServiceAccount, name: pave-cells, namespace: flux-system}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: pave-cells, namespace: flux-system}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}         # never two writers
+  selector: {matchLabels: {app.kubernetes.io/name: pave-cells}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: pave-cells}}
+    spec:
+      serviceAccountName: pave-cells
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: cells
+          image: ghcr.io/pavedroads/pave:0.0.2@sha256:b84f8b14efeb2315b862f1cce88f727471eeb7a3e28b5a3928c960e3300f014d
+          args: [cells]
+          env:
+            # Where the clusters get the images of the apps. The store "images" stands in for ghcr.io until the signed store holds them.
+            # Then: store.pavedroads.internal/pavedroads
+            - {name: REGISTRY, value: ghcr.io/pavedroads}
+            # Address of the store for copies, its number, its bucket. Empty: production makes no copies.
+            - {name: COPIES, value: "http://files.pavedroads.localhost:7080 198.18.3.250 copies-production"}
+            # "yes" only when the gateway for staff asks for a sign-in. Until then no door for staff opens, also none of a preview.
+            - {name: STAFF_DOOR, value: "no"}
+            - {name: NODE_OPTIONS, value: --max-old-space-size=96}
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+          resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 192Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+---
+# Kubernetes cannot give a right for some names only. So this says it: the cell maker takes away previews, and nothing else.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: only-previews-go}
+spec:
+  matchConstraints:
+    resourceRules:
+      - {apiGroups: [openriti.dev], apiVersions: ["*"], operations: [DELETE], resources: [projects]}
+      - {apiGroups: [""], apiVersions: ["*"], operations: [DELETE], resources: [configmaps]}
+  matchConditions:
+    - {name: the-cell-maker, expression: 'request.userInfo.username == "system:serviceaccount:flux-system:pave-cells"'}
+  validations:
+    - {expression: 'request.name.matches("-pr-[0-9]{1,5}(-preview)?$")', message: The cell maker takes away previews only.}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: only-previews-go}
+spec: {policyName: only-previews-go, validationActions: [Deny]}

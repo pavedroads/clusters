@@ -1,0 +1,10 @@
+# Beside values.yaml, in production: three copies on two nodes, and at least one stays when a node is emptied.
+admissionController:
+  replicas: 3
+  podDisruptionBudget: {enabled: true, minAvailable: 1}
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels: {app.kubernetes.io/component: admission-controller}

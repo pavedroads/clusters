@@ -1,0 +1,13 @@
+# Traces, module observability-tracing-opensearch 0.11.0, cluster "platform": receives, stores in the same OpenSearch.
+global: {installationMode: multiClusterReceiver}
+openSearch: {enabled: false}
+openSearchCluster: {enabled: false}
+openSearchSetup:
+  openSearchSecretName: opensearch-admin-credentials
+  dataRetentionTime: {traces: 3d}
+adapter:
+  openSearchSecretName: opensearch-admin-credentials
+opentelemetryCollectorCustomizations:
+  tailSampling: {enabled: false}                 # sampled once, in the cluster where the call happened
+  http:
+    hostnames: [traces.pavedroads.localhost]

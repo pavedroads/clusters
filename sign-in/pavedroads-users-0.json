@@ -1,0 +1,17 @@
+{
+  "realm": "pavedroads",
+  "users": [
+    {
+      "username": "service-account-people",
+      "enabled": true,
+      "serviceAccountClientId": "people",
+      "clientRoles": {"realm-management": ["manage-users", "view-events"]}
+    },
+    {
+      "username": "service-account-sign-in-settings",
+      "enabled": true,
+      "serviceAccountClientId": "sign-in-settings",
+      "clientRoles": {"realm-management": ["realm-admin"]}
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+# One store for each environment. A store answers only the namespaces of its own environment.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: read-development, namespace: external-secrets}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: write-development, namespace: openbao}
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata: {name: development}
+spec:
+  conditions:
+    - namespaceSelector:
+        matchLabels: {openriti.dev/environment: development}
+  provider:
+    vault:
+      server: http://openbao.openbao.svc:8200
+      path: development
+      version: v2
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: read-development
+          serviceAccountRef: {name: read-development, namespace: external-secrets}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: read-staging, namespace: external-secrets}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: write-staging, namespace: openbao}
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata: {name: staging}
+spec:
+  conditions:
+    - namespaceSelector:
+        matchLabels: {openriti.dev/environment: staging}
+  provider:
+    vault:
+      server: http://openbao.openbao.svc:8200
+      path: staging
+      version: v2
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: read-staging
+          serviceAccountRef: {name: read-staging, namespace: external-secrets}

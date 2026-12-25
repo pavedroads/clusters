@@ -1,0 +1,14 @@
+# Lines, module observability-logs-opensearch 0.10.0, clusters "nonprod" and "production": only the collector.
+# clusterInstance comes from the command line.
+openSearch: {enabled: false}
+openSearchCluster: {enabled: false}
+openSearchSetup: {enabled: false}
+adapter: {enabled: false}
+fluent-bit:
+  existingConfigMap: pavedroads-fluent-bit
+  resources: {requests: {memory: 64Mi}}          # the module asks for 125. It may still take its 150
+  openSearchHost: door.pavedroads.internal       # not a .localhost name: curl and Fluent Bit answer those themselves
+  openSearchPort: 7080
+  openSearchVHost: logs.pavedroads.localhost     # the name the door sorts by
+  waitForIndexTemplate:
+    templateNames: [container-logs]

@@ -1,0 +1,14 @@
+# Every image comes from our own store beside the clusters. The path says where it came from first.
+# This file goes in with --registry-config: inside the k3d file "$1" would be lost.
+mirrors:
+  docker.io: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "docker.io/$1"}}
+  quay.io: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "quay.io/$1"}}
+  ghcr.io: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "ghcr.io/$1"}}
+  registry.k8s.io: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "registry.k8s.io/$1"}}
+  cr.openriti.dev: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "cr.openriti.dev/$1"}}
+  cr.kgateway.dev: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "cr.kgateway.dev/$1"}}
+  cr.fluentbit.io: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "cr.fluentbit.io/$1"}}
+  reg.kyverno.io: {endpoint: ["http://images:5000"], rewrite: {"^(.*)$": "reg.kyverno.io/$1"}}
+configs:
+  store.pavedroads.internal:                 # our own images, each with its proofs
+    tls: {ca_file: /etc/pavedroads/ca.crt}

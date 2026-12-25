@@ -1,0 +1,52 @@
+# The company inside the engine: one place for all apps, three environments, one way from left to right.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pavedroads
+  labels:
+    openriti.dev/control-plane: "true"       # without this label the engine does not look inside
+---
+apiVersion: openriti.dev/v1alpha1
+kind: Environment
+metadata:
+  name: development
+  namespace: pavedroads
+  annotations: {openriti.dev/display-name: Development}
+spec:
+  dataPlaneRef: {kind: ClusterDataPlane, name: development}
+  isProduction: false
+---
+apiVersion: openriti.dev/v1alpha1
+kind: Environment
+metadata:
+  name: staging
+  namespace: pavedroads
+  annotations: {openriti.dev/display-name: Staging}
+spec:
+  dataPlaneRef: {kind: ClusterDataPlane, name: staging}
+  isProduction: false
+---
+apiVersion: openriti.dev/v1alpha1
+kind: Environment
+metadata:
+  name: production
+  namespace: pavedroads
+  annotations: {openriti.dev/display-name: Production}
+spec:
+  dataPlaneRef: {kind: ClusterDataPlane, name: production}
+  isProduction: true
+---
+apiVersion: openriti.dev/v1alpha1
+kind: DeploymentPipeline
+metadata:
+  name: default
+  namespace: pavedroads
+  annotations: {openriti.dev/display-name: From development to production}
+spec:
+  promotionPaths:
+    - sourceEnvironmentRef: {kind: Environment, name: development}
+      targetEnvironmentRefs:
+        - {kind: Environment, name: staging}
+    - sourceEnvironmentRef: {kind: Environment, name: staging}
+      targetEnvironmentRefs:
+        - {kind: Environment, name: production}

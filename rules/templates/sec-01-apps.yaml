@@ -1,0 +1,91 @@
+# SEC-01: in a cell only an app that our shared build made from main starts. In non-production a preview starts too, in the place of its own pull request.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: sec-01-apps
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation: {background: {enabled: false}}
+  webhookConfiguration: {timeoutSeconds: 15}
+  autogen: {podControllers: {controllers: []}}
+  validationConfigurations: {mutateDigest: false, verifyDigest: true, required: true}
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - {key: kubernetes.io/metadata.name, operator: NotIn, values: {{NOT_CELLS}}}
+    resourceRules:
+      - {apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods]}
+  matchConditions:
+    # Only a new pod or a changed image. Otherwise nobody could take the last mark off a pod that ends while the store is down.
+    - name: new-pod-or-new-image
+      expression: >-
+        request.operation == 'CREATE'
+        || object.spec.containers.map(c, c.image) != oldObject.spec.containers.map(c, c.image)
+        || object.spec.?initContainers.orValue([]).map(c, c.image) != oldObject.spec.?initContainers.orValue([]).map(c, c.image)
+  # Copies of other people's images have a rule of their own (sec-01-copies). Everything else is measured here, whatever its name.
+  matchImageReferences:
+    - expression: "!ref.startsWith('{{STORE}}/{{ORG}}/images/')"
+  attestations:
+    - name: record
+      intoto: {type: https://slsa.dev/provenance/v1}
+  attestors:
+    - name: main
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: '^https://github\.com/{{ORG}}/workflows/\.github/workflows/app\.yml@refs/tags/({{APP_VERSIONS}})$'
+          additionalExtensions:
+            sourceRepositoryOwnerIdentifier: '{{OWNER}}'
+            sourceRepositoryRef: refs/heads/main
+            buildTrigger: push
+            runnerEnvironment: github-hosted
+        trustedRoot: {value: {{TRUSTED_ROOT}}}
+    - name: preview
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: '^https://github\.com/{{ORG}}/workflows/\.github/workflows/app\.yml@refs/tags/({{APP_VERSIONS}})$'
+          additionalExtensions:
+            sourceRepositoryOwnerIdentifier: '{{OWNER}}'
+            buildTrigger: pull_request
+            runnerEnvironment: github-hosted
+        trustedRoot: {value: {{TRUSTED_ROOT}}}
+  variables:
+    - name: mine
+      expression: images.containers + images.initContainers
+    - name: home
+      expression: "'https://github.com/{{ORG}}/'"
+    # The places of this cluster.
+    - name: places
+      expression: {{ENVIRONMENTS}}
+    # A preview runs in a place of its own: dp-<organisation>-<app>-pr-<number>-preview-<8 characters>.
+    - name: preview
+      expression: "{{PREVIEWS}} && object.metadata.namespace.matches('^dp-{{ORG}}-[a-z0-9-]+-preview-[0-9a-f]{8}$')"
+  validations:
+    # First of all, so that nobody can make the check itself call a strange address.
+    - expression: variables.mine.all(i, i.startsWith('{{STORE}}/{{ORG}}/'))
+      message: "SEC-01: images come from our own store only."
+    - expression: >-
+        variables.preview
+        || variables.mine.all(i, verifyAttestationSignatures(i, attestations.record, [attestors.main]) > 0)
+      message: "SEC-01: no build record of ours. Only what the shared build made from main starts here."
+    - expression: >-
+        !variables.preview
+        || variables.mine.all(i, verifyAttestationSignatures(i, attestations.record, [attestors.preview]) > 0)
+      message: "SEC-01: no build record of ours for a pull request. Only the image of that pull request starts in its preview."
+    # The record says which repository it was, and for a preview which pull request. The name of the cell says who may run there:
+    # dp-<organisation>-<app>-<environment>-<8 characters>, cut and hashed the way OpenRiti does it.
+    - expression: >-
+        variables.mine.all(i, cel.bind(w, extractPayload(i, attestations.record).predicate.buildDefinition.externalParameters.workflow,
+          w.repository.startsWith(variables.home)
+          && w.ref.matches(variables.preview ? '^refs/pull/[0-9]+/merge$' : '^refs/heads/main$')
+          && cel.bind(app, w.repository.substring(variables.home.size()) + (variables.preview ? '-pr-' + w.ref.split('/')[2] : ''),
+            (variables.preview ? ['preview'] : variables.places).exists(e,
+              object.metadata.namespace == 'dp-{{ORG}}-' + (app.size() > 13 ? app.substring(0, 13) : app) + '-' + (e.size() > 12 ? e.substring(0, 12) : e)
+                + '-' + sha256('dp-{{ORG}}-' + app + '-' + e).substring(0, 8)))))
+      message: "SEC-01: this image belongs to another app, another branch or another pull request."
+    - expression: "!variables.mine.exists(i, parseImageReference(i).digest() in {{BLOCKED}})"
+      message: "SEC-01: Security blocked this image."

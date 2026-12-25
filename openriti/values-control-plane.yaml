@@ -1,0 +1,60 @@
+# OpenRiti's control plane, chart openriti-control-plane 1.4.0-m.4, cluster "platform".
+# Everything about signing in stands in a second file, sign-in/openriti-control-plane.sign-in.yaml.
+features:
+  referencedConfigRollout: {enabled: true}      # copies start again only for a setting they use, not for every wall, door or service that changes
+
+openritiApi:
+  http:
+    hostnames: [openriti.pavedroads.localhost]      # "api." belongs to Pave
+  config:
+    server:
+      publicUrl: http://openriti.pavedroads.localhost:7080
+    mcp:
+      enabled: false                              # helpers talk to Pave, not to the engine
+    audit:
+      enabled: true
+      observabilityPlaneRef: {kind: ClusterObservabilityPlane, name: platform}
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: "2", memory: 512Mi}
+
+backstage:
+  baseUrl: http://portal.pavedroads.localhost:7080
+  secretName: openriti-portal                    # made by sign-in/up
+  http:
+    hostnames: [portal.pavedroads.localhost]
+  features:
+    workflows: {enabled: false}                   # GitHub builds, there is no workflow plane
+    costInsights: {enabled: false}
+  extraEnv:
+    - {name: NODE_OPTIONS, value: --max-old-space-size=448}
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {cpu: "2", memory: 768Mi}
+
+clusterGateway:
+  tlsRoute:
+    enabled: true
+    hosts:
+      - host: cluster-gateway.pavedroads.localhost
+        paths:
+          - {path: /, pathType: Prefix}
+  tls:
+    issuerRef: {name: cluster-gateway-server-issuer}
+    dnsNames:
+      - cluster-gateway.openriti-control-plane.svc
+      - cluster-gateway.openriti-control-plane.svc.cluster.local
+      - cluster-gateway.pavedroads.localhost
+
+controllerManager:
+  image: {pullPolicy: IfNotPresent}
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: "2", memory: 512Mi}
+
+gateway:
+  httpPort: 7080                                  # the same number inside and outside
+  httpsPort: 8443                                 # carries the link: TLS goes through unopened
+  tls: {enabled: false}
+  infrastructure:
+    parametersRef: {group: gateway.kgateway.dev, kind: GatewayParameters, name: fixed-ports}

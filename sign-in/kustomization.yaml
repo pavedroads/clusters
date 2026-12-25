@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# 10-database.yaml is not in this list: "up" brings it first, and the second way does without it.
+resources:
+  - 00-namespace.yaml
+  - 20-keycloak.yaml
+  - 30-people.yaml
+configMapGenerator:
+  - name: sign-in-realm
+    namespace: sign-in
+    files:
+      - pavedroads-realm.json
+      - pavedroads-users-0.json
+generatorOptions:
+  disableNameSuffixHash: true
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled # the places like ${GITHUB_CLIENT_ID} are filled in by Keycloak, not by Flux

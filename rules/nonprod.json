@@ -1,0 +1,22 @@
+{
+  "cluster": "nonprod",
+  "organisation": "pavedroads",
+  "owner": "372887418",
+  "store": "store.pavedroads.internal",
+  "environments": ["development", "staging"],
+  "previews": true,
+  "onlyNamed": false,
+  "start": ["kube-system", "kyverno", "cert-manager", "external-secrets", "openbao", "cnpg-system", "data", "flux-system", "openriti-data-plane", "openriti-observability-plane", "check", "check-staging"],
+  "platform": ["outward"],
+  "look": "store.pavedroads.internal/pavedroads/look@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "mounts": ["/config", "/secrets", "/data", "/tmp"],
+  "starts": [
+    "postgres-18 /controller/manager instance",
+    "cnpg /manager bootstrap /controller/manager",
+    "barman-cloud instance",
+    "barman-cloud restore",
+    "nats-box sh /etc/topic/setup.sh",
+    "seaweedfs sh /etc/files/start.sh",
+    "rclone sh /etc/files/copy.sh"
+  ]
+}

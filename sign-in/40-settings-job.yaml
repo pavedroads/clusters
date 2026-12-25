@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: sign-in-settings, namespace: sign-in}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sign-in-settings
+  namespace: sign-in
+  annotations: {kustomize.toolkit.fluxcd.io/substitute: disabled}
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      serviceAccountName: sign-in-settings
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: settings
+          image: quay.io/adorsys/keycloak-config-cli:6.6.0-26@sha256:1fafe0823820981c5d33d0e7682a27a817f4a178ab6933387a5c2fca366f92f2
+          env:
+            - {name: KEYCLOAK_URL, value: "http://keycloak.sign-in.svc.cluster.local:8080"}
+            - {name: KEYCLOAK_LOGINREALM, value: pavedroads}
+            - {name: KEYCLOAK_SKIPSERVERINFO, value: "true"}
+            - {name: KEYCLOAK_GRANTTYPE, value: client_credentials}
+            - {name: KEYCLOAK_CLIENTID, value: sign-in-settings}
+            - {name: KEYCLOAK_CLIENTASSERTIONFILE, value: /var/run/secrets/sign-in/token}
+            - {name: KEYCLOAK_AVAILABILITYCHECK_ENABLED, value: "true"}
+            - {name: IMPORT_FILES_LOCATIONS, value: /config/pavedroads-realm.json}
+            - {name: IMPORT_VARSUBSTITUTION_ENABLED, value: "true"}
+            - {name: IMPORT_VARSUBSTITUTION_PREFIX, value: "${"}
+            - {name: IMPORT_VARSUBSTITUTION_SUFFIX, value: "}"}
+            - {name: IMPORT_VARSUBSTITUTION_UNDEFINEDISERROR, value: "false"}
+            # It may add and change, and never delete. Deleting is done by hand, in the open.
+            - {name: IMPORT_MANAGED_AUTHENTICATIONFLOW, value: no-delete}
+            - {name: IMPORT_MANAGED_GROUP, value: no-delete}
+            - {name: IMPORT_MANAGED_REQUIREDACTION, value: no-delete}
+            - {name: IMPORT_MANAGED_CLIENTSCOPE, value: no-delete}
+            - {name: IMPORT_MANAGED_SCOPEMAPPING, value: no-delete}
+            - {name: IMPORT_MANAGED_CLIENTSCOPEMAPPING, value: no-delete}
+            - {name: IMPORT_MANAGED_COMPONENT, value: no-delete}
+            - {name: IMPORT_MANAGED_SUBCOMPONENT, value: no-delete}
+            - {name: IMPORT_MANAGED_IDENTITYPROVIDER, value: no-delete}
+            - {name: IMPORT_MANAGED_IDENTITYPROVIDERMAPPER, value: no-delete}
+            - {name: IMPORT_MANAGED_ROLE, value: no-delete}
+            - {name: IMPORT_MANAGED_CLIENT, value: no-delete}
+            - {name: GITHUB_WEB, value: "https://github.com"}
+            - {name: GITHUB_API, value: "https://api.github.com"}
+            - name: GITHUB_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: sign-in-realm, key: github-client-id}}
+            - name: PORTAL_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: sign-in-realm, key: portal-client-secret}}
+            - name: PORTAL_CATALOG_SECRET
+              valueFrom: {secretKeyRef: {name: sign-in-realm, key: portal-catalog-secret}}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: realm, mountPath: /config, readOnly: true}
+            - {name: pass, mountPath: /var/run/secrets/sign-in, readOnly: true}
+      volumes:
+        - name: realm
+          configMap: {name: sign-in-realm}
+        - name: pass
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  audience: http://login.pavedroads.localhost:7080/realms/pavedroads
+                  expirationSeconds: 600

@@ -1,0 +1,114 @@
+# What each piece may take, in MiB (1024 x 1024 bytes). "node check-sizes.ts" adds it up and refuses what does not fit.
+# "cap" is the hard limit of a place: Docker stops a cluster at it, so one cluster never takes the memory of another.
+# "measured": what the program held in an idle hour, by ./measure, 25 December 2026. "asks", "guess": it did not run yet.
+# where            MiB  what                                                      how we know
+limit            20480  the virtual machine                                       MEMORY in machine/compose.yaml
+cap platform      6464
+cap nonprod       5248
+cap production-1  3584
+cap production-2  2496
+cap stores         640
+cap system        2048
+
+platform           200  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
+platform          1640  Kubernetes itself with its containerd                     measured 1636
+platform           280  what the kernel keeps for the cluster                     measured 279
+platform           100  45 pods, the helper process of each                       measured
+platform            40  CoreDNS, local volumes                                    measured 19 + 21
+platform           137  cert-manager, three programs                              measured 76 + 43 + 18
+platform            60  kgateway                                                  measured
+platform            70  two gateways (Envoy)                                      measured 35 + 34
+platform            65  engine: controller-manager                                measured 64
+platform            45  engine: API                                               measured 42
+platform           350  portal                                                    measured
+platform            21  engine: cluster gateway                                   measured
+platform            18  engine: event forwarder                                   measured
+platform            61  observability plane: controller, observer, agent          measured 18 + 30 + 13
+platform          1170  OpenSearch, 512 heap                                      measured 1166
+platform            39  traces: collector                                         measured
+platform            33  three readers for the portal (adapters)                   measured 13 + 12 + 8
+platform            15  Fluent Bit                                                measured
+platform           440  Prometheus, 45 days or 12 GiB                             measured 360 to 437
+platform            85  its operator, pod figures, alarms                         measured 30 + 23 + 32
+platform           625  sign-in (Keycloak)                                        measured 623
+platform            52  the program that brings people from org to the sign-in    measured
+platform           190  two PostgreSQL: the sign-in and Pave                      measured 89 for one
+platform            53  CloudNativePG and its helper for copies                   measured 37 + 16
+platform           225  Pave: API, cell maker, release controller                 guess, 75 each
+platform            46  Flux, two programs                                        measured 25 + 21
+platform            48  Kyverno, one copy                                         measured
+platform            80  AI gateway                                                guess
+platform            42  OpenBao, the key service of Pave                          measured
+
+nonprod            200  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
+nonprod           1380  Kubernetes itself with its containerd                     measured
+nonprod            295  what the kernel keeps for the cluster                     measured 293
+nonprod             80  55 pods, the helper process of each                       measured 56 for 30
+nonprod             34  CoreDNS, local volumes                                    measured 19 + 15
+nonprod            380  Cilium: agent, Envoy, operator, relay                     measured 278 + 20 + 64 + 18
+nonprod            134  cert-manager                                              measured 79 + 37 + 18
+nonprod             31  External Secrets, one program                             measured
+nonprod             26  OpenBao                                                   measured
+nonprod            103  kgateway and two gateways                                 measured 46 + 29 + 28
+nonprod             50  the link: agent, and later its filter                     measured 9 for the agent
+nonprod             13  Fluent Bit                                                measured
+nonprod             43  traces: sender                                            measured
+nonprod             46  figures: sender                                           measured
+nonprod             37  its operator, pod figures                                 measured 21 + 16
+nonprod             51  Kyverno, one copy                                         measured
+nonprod             44  Flux, two programs                                        measured 23 + 21
+nonprod             47  CloudNativePG and its helper for copies                   measured 31 + 16
+nonprod            100  two letterboxes, two copies of the way to partners        guess, 25 each
+nonprod            770  14 components: five apps in staging, three in development  55 each. A small one on Node took 24 to 43
+nonprod            800  8 PostgreSQL, one for each app                            100 each. That of the sign-in took 89
+nonprod            140  4 topics, a small NATS server for each                    guess, 35 each
+nonprod            110  the files of one app                                      guess
+nonprod            300  workspaces of agents                                      guess, only while one works
+
+production-1       200  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
+production-1      1445  Kubernetes itself with its containerd                     measured 1442
+production-1       240  what the kernel keeps for the node                        measured 236
+production-1        55  28 pods, the helper process of each                       measured 40 for 20
+production-1        17  local volumes                                             measured
+production-1       327  Cilium: agent and Envoy                                   measured 301 + 26
+production-1        88  Cilium: operator, relay                                   measured 68 + 20
+production-1       106  cert-manager, two of its three programs                   measured 74 + 32
+production-1        36  OpenBao                                                   measured
+production-1        58  kgateway                                                  measured
+production-1        16  the link                                                  measured
+production-1         8  Fluent Bit                                                measured
+production-1        64  traces: sender                                            measured
+production-1        49  the operator of the figures, pod figures                  measured 25 + 24
+production-1        91  Kyverno, two of three copies                              measured 48 + 43
+production-1        40  Flux                                                      measured 21 + 19
+production-1        34  CloudNativePG                                             measured
+production-1       440  8 of 18 copies of our components, two of each             55 each. A small one on Node took 24 to 43
+production-1       250  two PostgreSQL with their helper for copies               guess, 125 each, "medium"
+
+production-2       200  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
+production-2        80  Kubernetes: kubelet and containerd                        measured
+production-2       235  what the kernel keeps for the node                        measured 232
+production-2        60  28 pods, the helper process of each                       measured 30 for 13
+production-2       316  Cilium: agent and Envoy                                   measured 292 + 24
+production-2        33  CoreDNS, the third program of cert-manager                measured 17 + 16
+production-2        32  External Secrets                                          measured
+production-2        61  two gateways                                              measured 32 + 29
+production-2        45  figures: sender                                           measured
+production-2        20  Fluent Bit                                                measured
+production-2        43  Kyverno, the third copy                                   measured
+production-2        17  the part that writes copies of databases                  measured
+production-2        75  the letterbox, two copies of the way to partners          guess, 25 each
+production-2        80  2 topics, a small NATS server for each                    guess, 40 each
+production-2       115  the files of one app                                      guess
+production-2       550  10 of 18 copies of our components, two of each            55 each. A small one on Node took 24 to 43
+production-2       375  three PostgreSQL with their helper for copies             guess, 125 each
+production-2        50  the program that goes back by hand                        guess
+
+stores              25  the door (HAProxy)                                        measured
+stores              42  images of others (Zot)                                    measured
+stores              35  our own images (Zot)                                      measured
+stores              43  the program that brings our images                        measured
+stores             250  files (SeaweedFS)                                         measured 108 without load
+
+system            1130  Linux, SSH, Docker, containerd                            measured: what is in use, without the containers
+system             900  the memory in which Linux keeps files at hand             the rest

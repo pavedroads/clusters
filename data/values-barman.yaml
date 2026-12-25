@@ -1,0 +1,4 @@
+# The part of CloudNativePG that puts copies into the file store, chart plugin-barman-cloud 0.9.0.
+resources:
+  requests: {cpu: 10m, memory: 32Mi}
+  limits: {memory: 128Mi}

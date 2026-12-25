@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# What everything really takes, in MiB, beside what sizes.list allows. For the table in the handbook.
+cd "$(dirname "$0")"; . ./lib.sh
+echo "== containers on this machine (the memory a cap counts, with the files Linux keeps at hand)"
+docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}' | sort | column -t -s "$(printf '\t')"
+awk '$1 == "cap" { printf "   cap %-14s %6d\n", $2, $3 }' sizes.list
+echo "== pods (what a program itself holds)"
+for c in "${CLUSTERS[@]}"; do for node in $(nodes "$c"); do
+  k "$c" get --raw "/api/v1/nodes/$node/proxy/stats/summary" | jq -r --arg c "$c" --arg n "${node#k3d-"$c"-}" '
+    (.pods[] | [$c, $n, .podRef.namespace, .podRef.name, ([.containers[]?.memory.workingSetBytes // 0] | add // 0)]),
+    [$c, $n, "-", "the whole node", .node.memory.workingSetBytes] | .[4] = (.[4] / 1048576 | round) | @tsv'
+done; done | sort -t "$(printf '\t')" -k1,2 -k5,5nr | column -t -s "$(printf '\t')"
+echo "== the machine"; free -m

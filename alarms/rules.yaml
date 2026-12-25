@@ -1,0 +1,37 @@
+# When an alarm rings. Prometheus in "platform" looks at these every 30 seconds, for the figures of all three clusters.
+# Nobody is called from here: the check on the approval machine reads what rings (alarms/route.yaml) and opens the issue.
+#
+# Every alarm has the label "alarm": the last word of its page, https://pavedroads.dev/alarms/<alarm>/.
+#   about an app:              app, component (<app>-<component>, as OpenRiti calls it), environment, tier, cluster
+#   about a part of ours:      part (<namespace>/<name>), cluster
+# "tier" says when somebody is called: critical day and night, standard in working hours, low on the morning list.
+# Development and staging call nobody, so no alarm looks at them.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: alarms, namespace: openriti-observability-plane}
+spec:
+  groups:
+    # What an alarm compares with. Names of ours begin with "pave:".
+    - name: goals
+      interval: 30s
+      rules:
+        # Every app in production, with its tier. The value is the share of its calls that may go wrong in a month.
+        - record: pave:may_fail
+          expr: |
+            max by (cluster, namespace, app, tier) (label_replace(label_replace(
+              (kube_namespace_labels{label_openriti_dev_environment="production", label_pavedroads_dev_tier="critical"} * 0.001)
+              or (kube_namespace_labels{label_openriti_dev_environment="production", label_pavedroads_dev_tier="standard"} * 0.005)
+              or (kube_namespace_labels{label_openriti_dev_environment="production", label_pavedroads_dev_tier="low"} * 0.01),
+              "app", "$1", "label_pavedroads_dev_app", "(.+)"), "tier", "$1", "label_pavedroads_dev_tier", "(.+)"))
+        # How long an answer or a run may take, in seconds, from the cell file. The release controller shows it.
+        - record: pave:may_take
+          expr: max by (app, component) (pave_goal_seconds{environment="production"})
+
+    # Calls, counted in the network at the side that answers. The old and the new version of a component are one.
+    - name: calls
+      interval: 30s
+      rules:
+        - record: pave:calls:increase1h
+          expr: &calls sum by (cluster, namespace, component) (label_replace(label_replace(increase(hubble_http_requests_total{reporter="server", destination_namespace=~"dp-pavedroads-.+"}[1h]), "component", "$1", "destination_workload", "(.+?)(-next)?"), "namespace", "$1", "destination_namespace", "(.+)"))
+        - record: pave:bad_calls:increase1h
+          expr: sum by (cluster, namespace, component) (label_replace(label_replace(increase(hubble_http_requests_total{reporter="server", status=~"5..", destination_namespace=~"dp-pavedroads-.+"}[1h]), "component", "$1", "destination_workload", "(.+?)(-next)?"), "namespace", "$1", "destination_namespace", "(.+)"))

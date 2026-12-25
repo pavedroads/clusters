@@ -1,0 +1,7 @@
+# CloudNativePG 1.31.0, chart cloudnative-pg 0.30.0: PostgreSQL for the golden path "database", for the sign-in and for Pave.
+resources:
+  requests: {cpu: 20m, memory: 64Mi}
+  limits: {memory: 256Mi}
+config:
+  data:
+    INHERITED_LABELS: "openriti.dev/*"      # the labels of the cell reach the database's pods

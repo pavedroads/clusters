@@ -1,0 +1,3 @@
+# Images that start nowhere, and that nothing may stand on. One person from Security is enough for a line.
+# "guardrails" owns this list. A line names the image and the run record that says why:
+# - sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef # R-1093

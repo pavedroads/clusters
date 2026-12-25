@@ -1,0 +1,38 @@
+# Kyverno 1.20.1-rc.2, chart 3.10.1-rc.2: only the part that answers when something starts.
+# The CA of our own store comes at the install, with --set-file admissionController.caCertificates.data=<folder>/ca.crt
+admissionController:
+  replicas: 1                               # production: 3
+  caCertificates: {}
+  initContainer:
+    image: {tag: "v1.20.1-rc.2@sha256:3a00a496954211f54426ff8bd2b6b58436ad29f14c64df319c5a55013d8b4af5"}      # linux/amd64
+  container:
+    image: {tag: "v1.20.1-rc.2@sha256:5f496ca10b9d50f502af8c9bb51ac3ca5089f55d8eb4070949cc72509908b3b4"}      # linux/amd64
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 384Mi}
+    extraArgs:
+      # In quotes, or the chart leaves the line out without a word. A permit that is taken back counts at the next start, not an hour later.
+      imageVerifyCacheEnabled: "false"
+backgroundController: {enabled: false}
+cleanupController: {enabled: false}
+reportsController: {enabled: false}
+features:
+  policyExceptions: {enabled: false}        # nobody switches a rule off for one thing from inside the cluster
+  admissionReports: {enabled: false}        # nobody would read them without the part for reports
+  aggregateReports: {enabled: false}
+  policyReports: {enabled: false}
+  validatingAdmissionPolicyReports: {enabled: false}
+  backgroundScan: {enabled: false}
+  tuf: {enabled: false}
+config:
+  excludeGroups: []
+  # By default Kyverno looks at nothing in these two, so a stranger could start there.
+  resourceFiltersExclude:
+    - '[*/*,kube-public,*]'
+    - '[*/*,kube-node-lease,*]'
+crds:
+  migration: {enabled: false}               # a job for upgrades from old kinds, which we never had
+upgrade:
+  legacyPolicyCheck: {enabled: false}       # the same
+webhooksCleanup:
+  enabled: false

@@ -1,0 +1,4 @@
+# The versions of the shared build whose signature counts. Security adds one, after two people have read it.
+# Nobody takes one away while something that it signed still runs: a program that dies would not come back.
+app: [v1.0.0]
+tool: [v1.0.0]

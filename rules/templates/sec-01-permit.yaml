@@ -1,0 +1,51 @@
+# SEC-01, the second lock, in production only: somebody said yes to this image, for this app, here.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: sec-01-permit
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation: {background: {enabled: false}}
+  webhookConfiguration: {timeoutSeconds: 15}
+  autogen: {podControllers: {controllers: []}}
+  validationConfigurations: {mutateDigest: false, verifyDigest: true, required: true}
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - {key: kubernetes.io/metadata.name, operator: NotIn, values: {{NOT_CELLS}}}
+    resourceRules:
+      - {apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods]}
+  matchConditions:
+    - name: new-pod-or-new-image
+      expression: >-
+        request.operation == 'CREATE'
+        || object.spec.containers.map(c, c.image) != oldObject.spec.containers.map(c, c.image)
+        || object.spec.?initContainers.orValue([]).map(c, c.image) != oldObject.spec.?initContainers.orValue([]).map(c, c.image)
+  matchImageReferences:
+    - expression: "!ref.startsWith('{{STORE}}/{{ORG}}/images/')"
+  attestations:
+    - name: permit
+      intoto: {type: https://pavedroads.dev/evidence/permit/v1}
+  attestors:
+    - name: approval
+      cosign:
+        key:
+          data: {{PERMIT_KEY}}
+          hashAlgorithm: sha256
+        ctlog: {insecureIgnoreTlog: true}
+  variables:
+    - name: mine
+      expression: images.containers + images.initContainers
+  validations:
+    # First of all, so that nobody can make the check itself call a strange address.
+    - expression: variables.mine.all(i, i.startsWith('{{STORE}}/{{ORG}}/'))
+      message: "SEC-01: images come from our own store only."
+    - expression: variables.mine.all(i, verifyAttestationSignatures(i, attestations.permit, [attestors.approval]) > 0)
+      message: "SEC-01: nobody said yes to this image in production. Ask with: pave release promote"
+    - expression: >-
+        variables.mine.all(i, cel.bind(p, extractPayload(i, attestations.permit).predicate,
+          p.environment == '{{ENVIRONMENT}}' && p.image == parseImageReference(i).digest()
+          && object.metadata.namespace == 'dp-{{ORG}}-' + (p.app.size() > 13 ? p.app.substring(0, 13) : p.app) + '-{{ENVIRONMENT}}-'
+            + sha256('dp-{{ORG}}-' + p.app + '-{{ENVIRONMENT}}').substring(0, 8)))
+      message: "SEC-01: the permit names another app, another environment or another image."

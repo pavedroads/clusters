@@ -1,0 +1,13 @@
+# Traces, module observability-tracing-opensearch 0.11.0, clusters "nonprod" and "production": only the sender.
+global: {installationMode: multiClusterExporter}
+openSearch: {enabled: false}
+openSearchCluster: {enabled: false}
+openSearchSetup: {enabled: false}
+adapter: {enabled: false}
+opentelemetry-collector:
+  resources: {requests: {memory: 64Mi}}          # the module asks for 100. It may still take its 200
+  extraEnvs: []                                  # the sender needs no password of the store
+opentelemetryCollectorCustomizations:
+  tailSampling: {enabled: true, spansPerSecond: 100, numTraces: 2000, expectedNewTracesPerSec: 50}
+  http:
+    observabilityPlaneUrl: http://traces.pavedroads.localhost:7080

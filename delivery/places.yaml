@@ -1,0 +1,31 @@
+# clusters: platform
+# Beside development, staging and production, which stand in openriti/company.yaml: the place for previews.
+# It stands on the plane of development. No store of secrets answers it, because the stores look at the name of the environment.
+apiVersion: openriti.dev/v1alpha1
+kind: Environment
+metadata:
+  name: preview
+  namespace: pavedroads
+  annotations: {openriti.dev/display-name: Preview}
+spec:
+  dataPlaneRef: {kind: ClusterDataPlane, name: development}
+  isProduction: false
+  gateway:
+    ingress:
+      # Only the entrance for our own staff, which asks for the sign-in.
+      internal:
+        name: gateway-staff
+        namespace: openriti-data-plane
+        http: {listenerName: http, host: staff.development.pavedroads.localhost, port: 7080}
+---
+# Previews go nowhere from here.
+apiVersion: openriti.dev/v1alpha1
+kind: DeploymentPipeline
+metadata:
+  name: previews
+  namespace: pavedroads
+  annotations: {openriti.dev/display-name: Previews}
+spec:
+  promotionPaths:
+    - sourceEnvironmentRef: {kind: Environment, name: preview}
+      targetEnvironmentRefs: []

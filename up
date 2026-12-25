@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Makes the three clusters and what stands beside them. Run it inside the machine "clusters", as the user demo.
+#   ./up                 every step, in order. Safe to run again: what is as it should be stays as it is
+#   ./up signals link    only these steps
+#   ./up steps           names all steps
+# Each step is one file in steps/, and its first line says what it does.
+cd "$(dirname "$0")" || exit; . ./lib.sh
+STEPS=(look images signed_store files clusters network door names base databases sign_in engine signals planes link collect delivery programs alarms rules)
+ALONE=(pave_key letters fence)      # these run only when somebody names them
+
+if [ "${1:-}" = steps ]; then for step in "${STEPS[@]}" "${ALONE[@]}"; do printf '%-13s %s\n' "$step" "$(sed -n '1s/^# *//p' "steps/$step.sh")"; done; exit; fi
+if [ $# = 0 ]; then set -- "${STEPS[@]}"; fi
+for step; do [[ " ${STEPS[*]} ${ALONE[*]} " == *" $step "* ]] || { echo "There is no step $step. ./up steps names them."; exit 3; }; done
+for step; do
+  printf '\n== %s\n' "$step"; SECONDS=0
+  # shellcheck source=/dev/null
+  . "steps/$step.sh"
+  "$step"
+  echo "   $step took $SECONDS s"
+done

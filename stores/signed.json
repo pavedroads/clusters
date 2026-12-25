@@ -1,0 +1,28 @@
+{
+  "distSpecVersion": "1.1.1",
+  "storage": { "rootDirectory": "/var/lib/registry", "gc": false, "dedupe": true },
+  "http": {
+    "address": "0.0.0.0",
+    "port": "443",
+    "realm": "store",
+    "compat": ["docker2s2"],
+    "tls": { "cert": "/etc/zot/tls.crt", "key": "/etc/zot/tls.key" },
+    "auth": { "htpasswd": { "path": "/etc/zot/htpasswd" }, "failDelay": 1 },
+    "accessControl": {
+      "repositories": {
+        "**": {
+          "anonymousPolicy": ["read"],
+          "defaultPolicy": ["read"],
+          "policies": [
+            {
+              "users": ["filler", "approval"],
+              "actions": ["read", "create"],
+              "conditions": [{ "expression": "req.referenceType != \"tag\" || req.action == \"read\"", "message": "add images by digest: a tag can be moved" }]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "log": { "level": "info" }
+}

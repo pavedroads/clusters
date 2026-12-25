@@ -1,0 +1,159 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: keycloak, namespace: sign-in}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  namespace: sign-in
+  labels: {app.kubernetes.io/name: keycloak}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: keycloak}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: keycloak}
+    spec:
+      serviceAccountName: keycloak
+      # Keycloak reads the keys of this cluster with its own service account, to know our programs.
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 0
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+          args:
+            - start
+            - --import-realm
+            - --hostname=http://login.pavedroads.localhost:7080
+            - --hostname-backchannel-dynamic=true
+            - --http-enabled=true
+            - --proxy-headers=xforwarded
+            - --health-enabled=true
+            - --cache=local
+            - --db=postgres
+            - --db-url-host=sign-in-db-rw
+            - --db-url-database=keycloak
+            - --db-pool-max-size=20
+            - --vault=file
+            - --vault-dir=/etc/keycloak-vault
+            - --features-disabled=impersonation,ciba,kerberos,scim-api,workflows,identity-brokering-api
+            - --spi-events-listener--jboss-logging--success-level=info
+          env:
+            - name: KC_DB_USERNAME
+              valueFrom: {secretKeyRef: {name: sign-in-db-app, key: username}}
+            - name: KC_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: sign-in-db-app, key: password}}
+            # These five fill the places with the same name in pavedroads-realm.json.
+            - {name: GITHUB_WEB, value: "https://github.com"}
+            - {name: GITHUB_API, value: "https://api.github.com"}
+            - name: GITHUB_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: sign-in-realm, key: github-client-id}}
+            - name: PORTAL_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: sign-in-realm, key: portal-client-secret}}
+            - name: PORTAL_CATALOG_SECRET
+              valueFrom: {secretKeyRef: {name: sign-in-realm, key: portal-catalog-secret}}
+            - name: JAVA_OPTS_KC_HEAP
+              value: "-XX:InitialRAMPercentage=20 -XX:MaxRAMPercentage=45"
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: health, containerPort: 9000}
+          startupProbe:
+            httpGet: {path: /health/started, port: health}
+            periodSeconds: 5
+            failureThreshold: 72
+          readinessProbe:
+            httpGet: {path: /health/ready, port: health}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health/live, port: health}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 640Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: realm, mountPath: /opt/keycloak/data/import, readOnly: true}
+            - {name: vault, mountPath: /etc/keycloak-vault, readOnly: true}
+      volumes:
+        - name: realm
+          configMap: {name: sign-in-realm}
+        - name: vault
+          secret: {secretName: sign-in-vault, defaultMode: 0440}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: keycloak, namespace: sign-in}
+spec:
+  selector: {app.kubernetes.io/name: keycloak}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+# Only what a person's browser or command needs. The admin pages, the realm "master" and the account page have no way in from outside.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: login, namespace: sign-in}
+spec:
+  parentRefs:
+    - {name: gateway-default, namespace: openriti-control-plane}
+  hostnames: [login.pavedroads.localhost]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /realms/pavedroads/protocol/openid-connect}
+        - path: {type: PathPrefix, value: /realms/pavedroads/login-actions}
+        - path: {type: PathPrefix, value: /realms/pavedroads/broker/github}
+        - path: {type: PathPrefix, value: /realms/pavedroads/broker/after-post-broker-login} # the last step after GitHub and the passkey
+        - path: {type: PathPrefix, value: /realms/pavedroads/device}
+        - path: {type: PathPrefix, value: /realms/pavedroads/.well-known}
+        - path: {type: PathPrefix, value: /resources}
+      backendRefs:
+        - {name: keycloak, port: 8080}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: keycloak, namespace: sign-in}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: keycloak}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [openriti-control-plane, openriti-observability-plane, pave]
+      ports:
+        - {port: 8080}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: sign-in-db, namespace: sign-in}
+spec:
+  podSelector:
+    matchLabels: {cnpg.io/cluster: sign-in-db}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: keycloak}
+      ports:
+        - {port: 5432}
+    - from:
+        - podSelector:
+            matchLabels: {cnpg.io/cluster: sign-in-db}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: cnpg-system}
+      ports:
+        - {port: 5432}
+        - {port: 8000}

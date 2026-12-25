@@ -1,0 +1,174 @@
+# The narrow link: NARROW_LINK=yes in settings.env, then ./up planes link.
+# Whoever holds the platform cluster can then make and change apps here, but reads no secret, no line of a log, opens no shell and gives no right.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: link-narrow}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, pods, services, configmaps, serviceaccounts, persistentvolumeclaims, endpoints, events]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [namespaces, services, configmaps, serviceaccounts, persistentvolumeclaims]
+    verbs: [create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [events]                         # the engine writes one when a release starts and one when it ends
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [pods/status]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets, replicasets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses, networkpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [rbac.authorization.k8s.io]      # only reading: the engine asks for all four after each release, and stops at the first "no"
+    resources: [roles, rolebindings, clusterroles, clusterrolebindings]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [autoscaling.k8s.io]
+    resources: [verticalpodautoscalers]
+    verbs: [get, list, watch]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [cilium.io]
+    resources: [ciliumnetworkpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [cilium.io]
+    resources: [ciliumclusterwidenetworkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes, tcproutes, grpcroutes, tlsroutes]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gateways, referencegrants]
+    verbs: [get, list, watch]
+  - apiGroups: [external-secrets.io]
+    resources: [externalsecrets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [external-secrets.io]
+    resources: [secretstores, clustersecretstores, pushsecrets]
+    verbs: [get, list, watch]
+  - apiGroups: [gateway.kgateway.dev]
+    resources: [backends, trafficpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: link-narrow}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: link-narrow}
+subjects:
+  - {kind: ServiceAccount, name: cluster-agent-dataplane, namespace: openriti-data-plane}
+---
+# The link writes in cells only.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: link-stays-in-cells}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["*"]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE, CONNECT]
+        resources: ["*/*"]
+  matchConditions:
+    - name: only-the-link
+      expression: request.userInfo.username == "system:serviceaccount:openriti-data-plane:cluster-agent-dataplane"
+  validations:
+    - expression: >-
+        request.resource.resource == "namespaces"
+        ? request.name.startsWith("dp-pavedroads-")
+        : request.namespace.startsWith("dp-pavedroads-")
+      message: The link from the platform may change apps only, and nothing else in this cluster.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: link-stays-in-cells}
+spec:
+  policyName: link-stays-in-cells
+  validationActions: [Deny]
+---
+# The filter between the agent and Kubernetes. It answers one question itself: "which secrets are there?" - "no such kind here".
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: link-filter, namespace: openriti-data-plane}
+data:
+  haproxy.cfg: |
+    global
+        log stdout format raw local0
+        maxconn 500
+    defaults
+        mode http
+        log global
+        option httplog
+        retries 0
+        timeout connect 5s
+        timeout client 1h
+        timeout server 1h
+        timeout tunnel 1h
+        timeout http-request 15s
+    frontend agent
+        bind :8443 ssl crt /certs/tls-combined.pem alpn h2,http/1.1
+        acl reads method GET
+        acl secrets path_reg ^/api/v1/(namespaces/[^/]+/)?secrets$
+        http-request return status 404 content-type application/json string '{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"the server could not find the requested resource","reason":"NotFound","details":{},"code":404}' if reads secrets
+        default_backend kubernetes
+    backend kubernetes
+        server api kubernetes.default.svc.cluster.local:443 ssl verify required ca-file /var/run/secrets/kubernetes.io/serviceaccount/ca.crt sni str(kubernetes.default.svc.cluster.local) alpn h2,http/1.1
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: {name: link-filter, namespace: openriti-data-plane}
+spec: {selfSigned: {}}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: link-filter, namespace: openriti-data-plane}
+spec:
+  secretName: link-filter-tls
+  duration: 87600h
+  commonName: link-filter
+  dnsNames: [link-filter.openriti-data-plane.svc]
+  additionalOutputFormats:
+    - type: CombinedPEM
+  issuerRef: {kind: Issuer, name: link-filter}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: link-filter, namespace: openriti-data-plane}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: link-filter}}
+  template:
+    metadata: {labels: {app: link-filter}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 99, runAsGroup: 99, fsGroup: 99, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: filter
+          image: docker.io/library/haproxy:3.4.10-alpine@sha256:eb760ad68bff4bef110822057c299adf13919dcf21bcd4883e16516e8c7f9388
+          ports: [{containerPort: 8443}]
+          readinessProbe: {tcpSocket: {port: 8443}}
+          resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 96Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: config, mountPath: /usr/local/etc/haproxy, readOnly: true}
+            - {name: certs, mountPath: /certs, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: link-filter}
+        - name: certs
+          secret: {secretName: link-filter-tls}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: link-filter, namespace: openriti-data-plane}
+spec:
+  selector: {app: link-filter}
+  ports: [{port: 8443, targetPort: 8443}]

@@ -1,0 +1,34 @@
+# Cluster "platform": the engine, the signals, the sign-in, the portal. k3s keeps its own network here.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: platform
+image: 127.0.0.1:5000/docker.io/rancher/k3s:v1.35.12-k3s1      # from our own store beside the clusters
+servers: 1
+agents: 0
+network: k3d-platform          # "up" makes it first, so that our own store is there before the first image is asked for
+kubeAPI:
+  host: 127.0.0.1
+  hostIP: 127.0.0.1             # only inside the virtual machine
+  hostPort: "6550"
+volumes:
+  - volume: ${CLUSTERS_SECRETS}/store-ca:/etc/pavedroads:ro      # the CA of the signed store, for containerd
+    nodeFilters: ["server:*"]
+options:
+  k3d:
+    wait: true
+    timeout: 300s
+    disableLoadbalancer: true   # our own door does this work
+  k3s:
+    extraArgs:
+      - {arg: "--disable=traefik", nodeFilters: ["server:*"]}
+      - {arg: "--disable=servicelb", nodeFilters: ["server:*"]}
+      - {arg: "--disable=metrics-server", nodeFilters: ["server:*"]}
+      - {arg: "--disable-helm-controller", nodeFilters: ["server:*"]}
+      - {arg: "--kubelet-arg=eviction-hard=memory.available<200Mi,imagefs.available<2%,nodefs.available<2%", nodeFilters: ["server:*"]}
+      - {arg: "--kubelet-arg=eviction-minimum-reclaim=imagefs.available=1%,nodefs.available=1%", nodeFilters: ["server:*"]}
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: false
+  runtime:
+    serversMemory: ${CAP_PLATFORM}        # from sizes.list
