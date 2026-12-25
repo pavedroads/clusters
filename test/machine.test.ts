@@ -26,3 +26,13 @@ test('no container of ours has more rights than it needs, or sees a file of the 
     for (const volume of (one.volumes ?? []) as string[]) if (/^[./~$]/.test(volume)) assert.match(volume, /:ro$/, `${name}: ${volume}`)
   }
 })
+
+test('both looks at the door know its own refusal from an answer behind it, and ask as a browser does', () => {
+  const refusal = /return status 421 content-type text\/plain string "([^"]+)"/.exec(text('machine/door.cfg'))![1]
+  for (const file of ['machine/check', 'machine/check-inside']) {
+    const asks = text(file).split('\n').find(line => line.startsWith('asks()'))!
+    assert.ok(asks.includes(`"${refusal}"*`), `${file} waits for the words of the door`)
+    assert.ok(asks.includes('.pavedroads.localhost:7080"'), `${file} names the port, as every browser does`)
+    assert.doesNotMatch(text(file), /== 421|\|421\)/, `${file}: a page behind the door says 421 too`)
+  }
+})
