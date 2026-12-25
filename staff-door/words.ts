@@ -38,17 +38,17 @@ export const json = ({ title, text, more }: Words): string => JSON.stringify({ m
 const no = (word: string): string => `${handbook}/no/${word}/`
 
 export const notForYou = ({ who }: Page, person: Person, out: string): Words => {
-  const link = { to: out, says: `You are not ${person.full}? Sign out` }, more = no('not-your-role')
-  if (!who.startsWith('team-')) return { title: 'This page is for our own people', text: [`You are signed in as ${person.full}, and you stand in no team of ours.`, 'Ask whoever invited you. They can show you what you need.'], link, more }
-  const team = titled(who.slice('team-'.length))
+  const link = { to: out, says: `You are not ${person.full}? Sign out` }, more = no('not-your-role'), teams = who.split('.').filter(one => one.startsWith('team-')).map(one => titled(one.slice('team-'.length)))
+  if (who === 'staff') return { title: 'This page is for our own people', text: [`You are signed in as ${person.full}, and you stand in no team of ours.`, 'Ask whoever invited you. They can show you what you need.'], link, more }
+  const all = new Intl.ListFormat('en').format(teams)
   return {
-    title: `This page is for ${team}`,
-    text: [`You are signed in as ${person.full}. Only the people of the team ${team} can open this page.`, 'Do you need it for your work? Ask one of them. They can show you what you need, or take you into the team:'],
+    title: `This page is for ${all}`,
+    text: [`You are signed in as ${person.full}. Only the people of ${all} can open this page.`, 'Do you need it for your work? Ask one of them. They can show you what you need, or take you into their team:'],
     line: `pave team add ${person.name}`, link, more,
   }
 }
 export const nobodyOpened: Words = {
-  title: 'Nobody has opened this page', more: no('door-is-closed'),
+  title: 'Nobody has opened this page', more: no('not-found'),
   text: ['No app file opens this address for our own people. A new page needs a few seconds until it is here.', 'Is it yours? Then look at openTo in app.yaml. It has to say staff, or team/ and the name of a team.'],
 }
 export const signInFirst = (page: string): Words => ({ title: 'Sign in first', text: [`Open ${page} in a browser. It asks you who you are.`], more: no('sign-in-again') })
