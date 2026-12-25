@@ -22,7 +22,7 @@ if (said.includes('--dry-run=server')) end(state.held ? 'No empty one may take i
 if (verb === 'get' && what === 'clusters.postgresql.cnpg.io,pvc,pods') end(JSON.stringify({ items: state.items.filter(one => one.metadata.namespace === space) }))
 if (verb === 'get' && said.endsWith('--ignore-not-found')) end(db('Cluster') ? 'cluster/' + name : '')
 if (verb === 'get' && what === 'deployments') end(JSON.stringify({ items: [{ metadata: { name: 'reads-the-password' }, spec: { template: { spec: { containers: [{ env: [{ valueFrom: { secretKeyRef: { name: 'pave-db-app' } } }] }] } } } }, { metadata: { name: 'does-not' }, spec: { template: { spec: { containers: [] } } } }] }))
-if (verb === 'get') end(said.includes('.status.phase') ? 'completed' : 'pave-db-1')
+if (verb === 'get') end(said.includes('.status.phase') ? state.phase ?? 'completed' : 'pave-db-1')
 if (verb === 'exec') end(said.includes('query_to_xml') ? 'public.entries 769\\n' : OLD)
 if (verb === 'create' || verb === 'apply') {
   const all = given(); note(all.map(one => one.kind).join(' '))
@@ -148,6 +148,15 @@ test('when the store or the cluster is silent, nobody can say what is lost, and 
 test('after a hole in the copies nothing comes back, and the command says so before it begins', () => {
   stands(); rmSync(join(here, `store/copies-platform/pave/pave-db/wals/${FIRST}/${FIRST}00000005.gz`))
   assert.match(back(PAVE).said, /every change until 25 Dec 05:44:00 UTC is there\. After that a file is missing \(000000010000000000000006\)[^]*What was written after 25 Dec 05:44:00 UTC is lost/)
+})
+
+test('"copies/now" makes one whole copy, and says so only when it is there', () => {
+  stands(cluster(OLD), disk, pod('True'))
+  assert.match(run(`copies/now ${PAVE}`).said, /^A whole copy of pave-db is there/)
+  assert.match(read('calls'), /^k3d-platform pave create -f - -o name Backup\n$/)
+  write('state.json', JSON.stringify({ items: [], phase: 'failed' }))
+  const { status, said } = run(`copies/now ${PAVE}`)
+  assert.equal(status, 1); assert.match(said, /did not end well/); assert.doesNotMatch(said, /is there/)
 })
 
 test('"./up" brings a lost database back and never makes an empty one in its place. One that never had a copy is made new', () => {

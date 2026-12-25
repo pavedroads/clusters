@@ -58,6 +58,10 @@ The database lives, and somebody deleted the wrong rows? Then nothing is lost, a
 
 Without `keep` the same command is the exercise: it brings the copy back beside the first one, counts, and takes it away again. Do it once a month for one database of each kind. In the database of an app nobody may type a command, us neither. So there it counts in the second one, and compares the size of both.
 
+## The copies stop, or you want one now
+
+A whole copy comes each night by itself. `copies/now CLUSTER NAMESPACE DATABASE` makes one at once: when the last one failed, or before something risky. The database goes on working. When changes no longer leave, an alarm calls somebody after a quarter of an hour: [the copies of a database stop](https://pavedroads.github.io/handbook/alarms/copies-stopped/).
+
 ## Seen, on 25 December 2026
 
 | What we did | Until it answered | What was lost |
