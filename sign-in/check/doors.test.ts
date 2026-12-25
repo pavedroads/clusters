@@ -30,6 +30,13 @@ test('an invented person comes in, and the pass says who, for whom and how long'
   assert.equal(pass.email, undefined)
 })
 
+test('every address that the sign-in names is one that a person reaches, whatever the caller writes about himself', async () => {
+  for (const more of [{}, { 'x-forwarded-host': 'elsewhere.example' }] as Record<string, string>[]) {
+    const said = JSON.parse((await open(`${issuer}/.well-known/openid-configuration`, undefined, more)).text)
+    for (const [name, value] of Object.entries(said)) if (/_(endpoint|uri)$/.test(name)) assert.ok(String(value).startsWith(`${issuer}/`), `${name}: ${value}`)
+  }
+})
+
 test('a pass for OpenRiti lasts four minutes', async () => {
   const pass = inside((await signInAs('leila-haddad', seed, 'riti')).access_token)
   assert.deepEqual([pass.aud].flat(), ['openriti'])

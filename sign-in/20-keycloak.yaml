@@ -115,6 +115,12 @@ spec:
         - path: {type: PathPrefix, value: /realms/pavedroads/device}
         - path: {type: PathPrefix, value: /realms/pavedroads/.well-known}
         - path: {type: PathPrefix, value: /resources}
+      # The gateway passes no port on. Without this line the sign-in names its own address at port 80, and "pave login" ends there.
+      # It also takes away what a caller from outside may have written into this header.
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set: [{name: X-Forwarded-Host, value: "login.pavedroads.localhost:7080"}]
       backendRefs:
         - {name: keycloak, port: 8080}
 ---
