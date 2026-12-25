@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# For the day on which a database is really lost: brings its last copy back, under its own name, so that nothing that uses it has to change.
+#   copies/back                                          every database that has copies, and whether it lives. Changes nothing
+#   copies/back CLUSTER NAMESPACE DATABASE               what would come back, and what is lost. Changes nothing
+#   copies/back CLUSTER NAMESPACE DATABASE now           brings it back
+#   copies/back CLUSTER NAMESPACE DATABASE now instead   also when a new one has taken its place meanwhile. What was written into the new one is gone
+# A database that still lives is never touched, and neither is a disk that is still there. The page for that day: copies/README.md
+cd "$(dirname "$0")/.." || exit; . ./lib.sh; . copies/lib.sh
+
+case $# in 0) ;; 3) ;; 4) [ "$4" = now ] || set -- '?' ;; 5) [ "$4 $5" = "now instead" ] || set -- '?' ;; *) set -- '?' ;; esac
+if [ $# = 1 ]; then sed -n '2,7s/^# *//p' "$0"; exit 3; fi
+bucket() { if [ "$1" = nonprod ]; then echo copies-staging; else echo "copies-$1"; fi; }
+utc() { date -u -d "$1" '+%-d %b %H:%M:%S UTC'; }
+
+# there BUCKET FOLDER [AFTER]    "time name" of everything that lies there, one page of the store after the other
+there() {
+  local page last=${3:-}
+  while :; do
+    page=$(files_api GET "/$1?list-type=2&prefix=${2//\//%2F}&start-after=${last//\//%2F}" --fail | awk -v RS='<Contents>' 'NR > 1 { match($0, /<Key>[^<]*/); name = substr($0, RSTART + 5, RLENGTH - 5); match($0, /<LastModified>[^<]*/); print substr($0, RSTART + 14, RLENGTH - 14), name }') || return 1
+    [ -n "$page" ] || return 0
+    echo "$page"; last=${page##* }
+  done
+}
+folders() { files_api GET "/$1?delimiter=%2F&list-type=2&prefix=${2//\//%2F}" --fail | { grep -o '<CommonPrefixes><Prefix>[^<]*' || true; } | sed 's/.*>//; s|/$||; s|.*/||'; }
+silent_store() { echo "The store of files does not answer, so nobody can say which copies there are. Nothing was changed. docker logs files says why." >&2; exit 1; }      # never taken for "there are none"
+
+# What the copies hold. Sets: whole (when the newest whole copy ended), id (of the database that made it), left (when the newest change left), hole (a file that is missing after it)
+copies_of() {
+  local b at="$2/$3" all info='' one time name first last='' n
+  b=$(bucket "$1"); whole='' id='' left='' hole=''
+  all=$(there "$b" "$at/base/") || silent_store
+  for one in $(sed -n 's|^.* \(.*/backup\.info\)$|\1|p' <<< "$all" | sort -r); do
+    info=$(files_api GET "/$b/$one" --fail) || silent_store
+    if grep -q '^status=DONE' <<< "$info"; then break; fi; info=''
+  done
+  [ -n "$info" ] || return 1
+  whole=$(sed -n 's/^end_time=//p' <<< "$info"); id=$(sed -n 's/^systemid=//p' <<< "$info"); first=$(sed -n 's/^begin_wal=//p' <<< "$info")
+  all=$(there "$b" "$at/wals/" "$at/wals/${first:0:16}/") || silent_store
+  # A file of changes: 8 letters for the life that the database was in, 16 for the place. The places have to follow each other: after a hole nothing comes back.
+  while read -r time name; do
+    n=$((16#${name:8:8} * 256 + 16#${name:16:8})); [ $n -ge $((16#${first:8:8} * 256 + 16#${first:16:8})) ] || continue
+    if [ -n "$last" ] && [ $n -gt $((last + 1)) ]; then hole=$name; break; fi
+    last=$n left=$time
+  done < <(sed -nE 's#^(.*) .*/([0-9A-F]{24})(\.gz)?$#\1 \2#p' <<< "$all" | sort -b -k2.9,2.24 -k2.1,2.8)
+  [ -n "$left" ] || left=$whole
+}
+
+# Does it live? Sets: object (as the cluster has it), state. When the cluster does not answer, nobody can say, and nothing goes on.
+state_of() {
+  local all disk ready its
+  all=$(k "$1" -n "$2" get "$CLUSTER,pvc,pods" -o json) || { echo "The cluster $1 does not answer, so nobody can say whether $3 lives. Nothing was changed." >&2; exit 1; }
+  object=$(jq --arg db "$3" '.items[] | select(.kind == "Cluster" and .metadata.name == $db)' <<< "$all"); its=$(jq -r '.status.systemID // ""' <<< "${object:-null}")
+  disk=$(jq -r --arg db "$3" '.items[] | select(.kind == "PersistentVolumeClaim" and .metadata.labels."cnpg.io/cluster" == $db).metadata.name' <<< "$all")
+  ready=$(jq -r --arg db "$3" '.items[] | select(.kind == "Pod" and .metadata.labels."cnpg.io/cluster" == $db and .metadata.labels."cnpg.io/instanceRole" == "primary") | .status.conditions[]? | select(.type == "Ready").status' <<< "$all")
+  if [ -z "$disk" ]; then state=gone
+  elif [ -n "$its" ] && [ "$its" != "$id" ]; then state=new
+  elif [ -n "$object" ] && [ -z "$its" ]; then state=begins
+  elif [ "$ready" = True ]; then state=lives
+  else state=silent; fi
+}
+
+if [ $# = 0 ]; then
+  folders copies-platform '' > /dev/null || silent_store
+  for c in platform production; do for ns in $(folders "copies-$c" ''); do for db in $(folders "copies-$c" "$ns/"); do
+    copies_of "$c" "$ns" "$db" || continue      # files of an app, or the first copy is still on its way
+    state_of "$c" "$ns" "$db"; line="copies/back $c $ns $db"
+    case $state in
+      lives) echo "lives   $c $ns $db   newest copy: $(utc "$left")" ;;
+      silent) echo "SILENT  $line   does not answer, but its disk is there" ;;
+      begins) echo "begins  $line   a new one starts in its place. Ask again in a minute" ;;
+      new) echo "NEW     $line   a new one stands in its place, the old one is in the copies until $(utc "$left")" ;;
+      gone) if k "$c" get namespace "$ns" > /dev/null 2>&1; then echo "LOST    $line   the copies reach until $(utc "$left")"; else echo "away    $c $ns $db   its place was taken away, the copies reach until $(utc "$left")"; fi ;;
+    esac
+  done; done; done
+  exit
+fi
+
+c=$1 ns=$2 db=$3; number "$c" > /dev/null
+[ $# = 3 ] || alone up      # not in the middle of an "./up"
+copies_of "$c" "$ns" "$db" || { echo "There is no whole copy of $ns/$db in $(bucket "$c"). Nothing can be brought back."; exit 5; }
+state_of "$c" "$ns" "$db"
+case $state in
+  lives) echo "$db lives, and it is the one that these copies come from. Nothing is brought back, and nothing was changed."
+    echo "Only something in it is wrong? Then put the copy beside it: copies/try $c $ns $db keep"; [ $# = 3 ]; exit ;;
+  silent) echo "$db does not answer, but its disk is still there. So it is not lost, and nothing was changed. First look why it does not start:"
+    echo "  kubectl --context k3d-$c -n $ns get events --sort-by=.lastTimestamp | tail"; echo "  kubectl --context k3d-$c -n $ns describe pod -l cnpg.io/cluster=$db"
+    echo "Is the disk really broken? Two of you decide it. This takes the database and its disk away for good, then ask me again:"; echo "  kubectl --context k3d-$c -n $ns delete $CLUSTER/$db"; exit 1 ;;
+  begins) echo "A new database is just starting in the place of $db. Ask me again in a minute, then I can say what it is."; exit 1 ;;
+  new) echo "A new database stands in the place of $db since $(utc "$(jq -r .metadata.creationTimestamp <<< "$object")"). It is not the one of these copies. This is in it:"
+    what_is_in "$c" "$ns" "$db" "$(jq -r '.spec.bootstrap.initdb.database // "app"' <<< "$object")" ;;
+  gone) echo "$db is lost: neither the database nor its disk is there." ;;
+esac
+
+echo "The copies: the last whole one is from $(utc "$whole"), and every change until $(utc "$left") is there${hole:+. After that a file is missing ($hole)}."
+echo "What was written after $(utc "$left") is lost."
+
+# How it has to look: our own file says it. For an app the cluster knows it, because OpenRiti makes the object again within a minute.
+form='' file=''
+for f in $(grep -l "name: $db\b" programs/*.yaml sign-in/*.yaml); do
+  form=$(k "$c" create --dry-run=client -o json -f "$f" | jq -s --arg ns "$ns" --arg db "$db" '[.[] | .items[]? // .] | map(select(.kind == "Cluster" and .metadata.namespace == $ns and .metadata.name == $db))[0] // empty'); if [ -n "$form" ]; then file=$f; break; fi
+done
+[ -n "$form" ] || form=$object
+[ -n "$form" ] || { echo "Nobody here knows how $db has to look. For an app OpenRiti makes an empty one within a minute, once the link stands. Then ask me again."; exit 1; }
+if [ "$state" = new ] && [ $# != 5 ]; then echo; echo "Does nobody need what is in the new one? Then this takes it away and brings the old one back:"; echo "  copies/back $c $ns $db now instead"; [ $# = 3 ]; exit; fi
+if [ $# = 3 ]; then echo; echo "To bring it back:"; echo "  copies/back $c $ns $db now"; exit; fi
+
+SECONDS=0
+end() { k "$c" delete "validatingadmissionpolicybinding/copies-back" "validatingadmissionpolicy/copies-back" --ignore-not-found > /dev/null; rm -rf "${TMP:?}"; }
+if [ -n "$file" ]; then      # its place, its walls and the way to the store. Not the clock for the copies: it would ask for one at once
+  k "$c" create --dry-run=client -o json -f "$file" | jq -s '{apiVersion: "v1", kind: "List", items: [.[] | .items[]? // . | select(.kind | IN("Cluster", "ScheduledBackup") | not)]}' | k "$c" apply --server-side --force-conflicts -f - > /dev/null
+else      # OpenRiti would make an empty one in the same second. Until ours stands, Kubernetes lets in nothing else under this name
+  trap end EXIT
+  jq -n --arg ns "$ns" --arg db "$db" '{apiVersion: "v1", kind: "List", items: [
+    {apiVersion: "admissionregistration.k8s.io/v1", kind: "ValidatingAdmissionPolicy", metadata: {name: "copies-back"}, spec: {failurePolicy: "Fail",
+      matchConstraints: {namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": $ns}}, resourceRules: [{apiGroups: ["postgresql.cnpg.io"], apiVersions: ["*"], operations: ["CREATE"], resources: ["clusters"]}]},
+      validations: [{expression: "object.metadata.name != \($db | @json) || has(object.spec.bootstrap.recovery)", message: "The last copy of \($db) is being brought back. No empty one may take its place."}]}},
+    {apiVersion: "admissionregistration.k8s.io/v1", kind: "ValidatingAdmissionPolicyBinding", metadata: {name: "copies-back"}, spec: {policyName: "copies-back", validationActions: ["Deny"]}}]}' | k "$c" apply -f - > /dev/null
+  empty=$(jq '{apiVersion, kind, metadata: {name: .metadata.name, namespace: .metadata.namespace}, spec: {instances: 1, storage: .spec.storage, bootstrap: {initdb: {}}}}' <<< "$form")
+  for _ in $(seq 60); do said=$(k "$c" create --dry-run=server -f - <<< "$empty" 2>&1 || true); grep -q 'being brought back' <<< "$said" && break; sleep 1; done
+  grep -q 'being brought back' <<< "$said" || { echo "Kubernetes does not hold the place free: $said"; exit 1; }
+fi
+if [ -n "$object" ]; then k "$c" -n "$ns" delete "$CLUSTER/$db" --timeout=120s > /dev/null; k "$c" -n "$ns" wait pvc -l "cnpg.io/cluster=$db" --for=delete --timeout=120s > /dev/null; fi
+
+# The same database, one life later: it goes on in the same copies, and the names of its files say so. So it alone may add to a place that is not empty (the first annotation).
+# Every other new one is refused there by the helper: "Expected empty archive". "create" and not "apply": if somebody made one meanwhile, this ends here.
+store=$(jq -r --arg helper "$HELPER" '.spec.plugins[] | select(.name == $helper).parameters.barmanObjectName' <<< "$form")
+jq --arg db "$db" --arg store "$store" --arg helper "$HELPER" --arg note "$(date -u +%FT%TZ), with everything until $left" '{apiVersion, kind, metadata: {name: $db, namespace: .metadata.namespace, labels: (.metadata.labels // {}),
+    annotations: ((.metadata.annotations // {} | del(."kubectl.kubernetes.io/last-applied-configuration")) + {"cnpg.io/skipEmptyWalArchiveCheck": "enabled", "pavedroads.dev/brought-back": $note})},
+  spec: (.spec + {bootstrap: {recovery: (.spec.bootstrap.initdb | {source: "copies", database: (.database // "app"), owner: (.owner // "app")})}, externalClusters: [{name: "copies", plugin: {name: $helper, parameters: {barmanObjectName: $store, serverName: $db}}}]})}' <<< "$form" |
+  k "$c" create -f - > /dev/null
+echo; echo "$db comes back now. This takes a minute for a small one."
+k "$c" -n "$ns" wait "$CLUSTER/$db" --for=condition=Ready --timeout=4h > /dev/null
+# From here on it is as its file says, so that "./up" and OpenRiti find nothing to change.
+k "$c" -n "$ns" patch "$CLUSTER" "$db" --type json -p "$(jq -c '[{op: "replace", path: "/spec/bootstrap", value: .spec.bootstrap}, {op: "remove", path: "/spec/externalClusters"}]' <<< "$form")" > /dev/null
+echo "$db answers again after $SECONDS s, with everything until $(utc "$left"). This is in it:"
+what_is_in "$c" "$ns" "$db" "$(jq -r '.spec.bootstrap.initdb.database // "app"' <<< "$form")"
+
+# Its passwords are new. Whoever reads them only at the start has to start again.
+for one in $(k "$c" -n "$ns" get deployments -o json | jq -r --arg db "$db" '.items[] | select([.spec.template.spec | .. | objects | .secretKeyRef?.name, .secretRef?.name, .secretName?] | any(. == "\($db)-app" or . == "\($db)-superuser")) | .metadata.name'); do k "$c" -n "$ns" rollout restart "deployment/$one"; done
+whole_copy "$c" "$ns" "$db"
+[ -z "$file" ] || k "$c" apply --server-side --force-conflicts -f "$file" > /dev/null      # the clock for its copies too
+echo "A new whole copy is there, and its changes leave again. All of it took $SECONDS s."

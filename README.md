@@ -30,13 +30,15 @@ Something you want different on your computer goes into `~/pavedroads/settings`,
 
 **Everything is down, and you sit at the computer of the demo?** The folder `machine/` lies there in `~/pavedroads/machine`. `cd ~/pavedroads/machine && ./machine` says what it can do, `./machine restart clusters` switches the three clusters off and on. Four minutes later everything runs again, and nobody has to touch it. Inside the machine, this repository lies in `/srv/clusters`.
 
+**A database is lost?** Take a breath, the copies lie outside the clusters. In `/srv/clusters` type `copies/back`: it lists every database that has copies and says which one is lost. It changes nothing. The page for that day is [copies/README.md](copies/README.md).
+
 `./up` can run as often as you like: what is as it should be stays as it is. `./up steps` names the steps, and `./up signals link` runs only two of them. Only one `./up` runs at a time.
 
 The last step, `rules`, switches the last check on: from then on only signed programs start. It looks first, and refuses nothing as long as something that runs could not start again. `rules/up try` shows that at any time before.
 
 | To take it away | What stays | What is lost |
 |---|---|---|
-| `./down` | the keys (`/srv/secrets`), the copies and files of apps (`/srv/files`), our images with their permits (`/srv/signed-store`). `./up` makes the clusters again with them | what stands only on the disks of the clusters: the values in OpenBao, so also the key of the App `pave`, the lines and figures, and every database since its last copy |
+| `./down` | the keys (`/srv/secrets`), the copies and files of apps (`/srv/files`), our images with their permits (`/srv/signed-store`). `./up` makes the clusters again with them | what stands only on the disks of the clusters: the values in OpenBao, so also the key of the App `pave`, the lines and figures, and of every database the last minutes. `./up` brings Pave's and that of the sign-in back from their copies. Those of the apps need one line each: `copies/back` |
 | `./down --with-data` | the images that others built (`/srv/store`), because it takes long to fetch them again | everything else. Nobody can bring it back |
 
 No computer for that? `npm ci && npm test` looks at every file here, with Node 26, in half a minute. The checks of the alarms need Docker too.
@@ -57,7 +59,7 @@ No computer for that? `npm ci && npm test` looks at every file here, with Node 2
 | `delivery/` | what Flux fetches from Git, and where an app can run |
 | `programs/` | our own programs, one file each, with exactly the rights it needs |
 | `alarms/` | when an alarm rings. `alarms/try` breaks one harmless thing, waits for its alarm, and mends it |
-| `copies/` | brings the copy of a database back beside the first one, compares every table, and says how long it took |
+| `copies/` | `copies/back` brings a lost database back. `copies/try` brings a copy back beside the first one and compares every table |
 | `rules/` | the last check before a program starts |
 | `letterbox/`, `outward/`, `look/`, `look-door/`, `by-hand/`, `blocked/`, `staff-door/`, `agents/` | small programs of ours that run in the clusters, each with a README |
 
