@@ -185,6 +185,8 @@ test('the sender of figures in each cluster says who it is, shows its pass, and 
     assert.deepEqual(Object.keys(patches[0]['/spec/remoteWrite/0/basicAuth']), ['username', 'password'])
     // Each line takes about 10 MiB more, and the sender has 60 to spare. With 41 and 63 lines it died when the platform came back.
     assert.equal(patches[0]['/spec/remoteWrite/0/queueConfig/maxShards'], 2)
+    // It has 256 MiB. With 230 of them full of figures there was 1 left for its own program, and it answered nobody in time.
+    assert.deepEqual(patches[0]['/spec/additionalArgs'], [{ name: 'auto-gomemlimit.ratio', value: '0.7' }])
     assert.ok(calls().indexOf(`chart ${cluster} observability-metrics-prometheus`) < calls().indexOf(`k3d-${cluster} -n openriti-observability-plane patch prometheusagent`), 'the module writes its own 200 again, so ours comes after it')
   }
 })

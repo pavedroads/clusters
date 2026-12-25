@@ -1,10 +1,12 @@
 # What sends lines, figures and traces of "nonprod" and "production" to the platform. It waits on disk while the platform is away.
 # What the module can't say about the sender of figures: its cluster, without which nobody can tell the clusters apart, its pass, without which the door says no, and how it sends what waited.
 # It may open two lines at once. With the 200 of the module it opened 63 when the platform came back after ten minutes, took more memory than it has, and what it had not sent yet was gone.
+# It may fill 70 of 100 parts of its memory with figures. With its own 90 there was no room left for the program itself: it read 160 MB of that from the disk each second, and Kubernetes ended it for being slow.
 figures_sender() {
   k "$1" -n $SIGNALS patch prometheusagent openriti-prometheus-agent --type json -p "$(jq -nc --arg c "$1" '[{op: "add", path: "/spec/externalLabels", value: {cluster: $c}},
     {op: "add", path: "/spec/remoteWrite/0/basicAuth", value: {username: {name: "signals-pass", key: "username"}, password: {name: "signals-pass", key: "password"}}},
-    {op: "add", path: "/spec/remoteWrite/0/queueConfig/maxShards", value: 2}, {op: "add", path: "/spec/remoteWrite/0/queueConfig/maxBackoff", value: "5s"}]')"
+    {op: "add", path: "/spec/remoteWrite/0/queueConfig/maxShards", value: 2}, {op: "add", path: "/spec/remoteWrite/0/queueConfig/maxBackoff", value: "5s"},
+    {op: "add", path: "/spec/additionalArgs", value: [{name: "auto-gomemlimit.ratio", value: "0.7"}]}]')"
 }
 
 one_collector() {
