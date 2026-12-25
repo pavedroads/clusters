@@ -108,6 +108,7 @@ spec:
           image: store.pavedroads.internal/pavedroads/look-door@sha256:b7890393a8bdf40632dcbe7238429400aeb5bdf4c786d89513077ed9c1c4be75
           env:
             - {name: ENVIRONMENTS, value: "development,staging,production"}      # each cluster holds only its own cells, and Pave gives each door only its own looks
+            # A new tool also needs `lookTool` in guardrails/approval/settings.json: see look-door/README.md.
             - {name: TOOL, value: "store.pavedroads.internal/pavedroads/look@sha256:c24549b380e9d9925fb585a2d9926b690be09766753e711b5545d47a62a69679"}
             - {name: PERMIT_KEY_FILE, value: /etc/permit/permit.pub}
             - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/look-door/ca.crt}
