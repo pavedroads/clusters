@@ -87,7 +87,7 @@ before(async () => {
   environment = { PARTNERS: partners, DOWN: down, BOOKS: books, ENDPOINTS_URL: `http://127.0.0.1:${(cluster.address() as any).port}`, HEALTH_PORT: '0', LOOK_EVERY_MS: '100', REPLY_AFTER_MS: '300', TRY_AGAIN_MS: '100', DOOR: `127.0.0.1:${(door.address() as any).port}` }
   await start()
 })
-after(() => { child.kill(); setTimeout(() => process.exit(), 200) })
+after(() => { child.kill('SIGKILL'); setTimeout(() => process.exit(), 200) })
 
 let turn = 0
 async function call(from: keyof typeof ADDRESS, partner: string, what: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number, body: any }> {

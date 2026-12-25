@@ -290,7 +290,7 @@ test('the whole program: reads org, brings the sign-in in step, and carries out 
   t.after(() => child.kill())
   let said = ''
   child.stdout.on('data', d => { said += d })
-  for (let i = 0; i < 100 && !f.user('a-real-account'); i++) await new Promise(done => setTimeout(done, 50))
+  for (let i = 0; i < 200 && f.users.size < 8; i++) await new Promise(done => setTimeout(done, 50))
   assert.equal(f.users.size, 8, said)
   const b = (d: any) => Buffer.from(JSON.stringify(d)).toString('base64url'), now = Math.floor(Date.now() / 1000)
   const order = (more: any = {}, typ = 'order+jwt') => { const p = `${b({ alg: 'EdDSA', kid: 'calls', typ })}.${b({ iss: 'pave-approval', aud: 'people', iat: now, exp: now + 60, jti: randomUUID(), order: 'out', name: 'owen-price', by: 'amara-mensah', ...more })}`; return `${p}.${sign(null, Buffer.from(p), privateKey).toString('base64url')}` }
