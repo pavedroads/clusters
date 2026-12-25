@@ -5,7 +5,7 @@ cd "$(dirname "$0")" || exit; set -euo pipefail
 to=${1:-/srv/tools}; mkdir -p "$to"; tmp=$(mktemp -d); trap 'rm -rf "${tmp:?}"' EXIT
 grep -v '^#' tools.list | while read -r name url sum; do
   if [ -x "$to/$name" ] && [ "$(cat "$to/.$name" 2>/dev/null)" = "$sum" ]; then continue; fi
-  curl -fsSL --retry 3 -o "$tmp/file" "$url"
+  curl -fsSL --retry 5 --retry-all-errors --connect-timeout 15 --speed-limit 10000 --speed-time 20 -o "$tmp/file" "$url"
   echo "$sum  $tmp/file" | sha256sum -c --quiet || { echo "$name: this is not the file of its maker"; exit 1; }
   case $url in
     *.tar.gz) mkdir -p "$tmp/$name"; tar -xzf "$tmp/file" -C "$tmp/$name"; find "$tmp/$name" -type f -name "$name" -exec install -m 0755 {} "$to/$name" \; ;;

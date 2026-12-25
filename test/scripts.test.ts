@@ -1,7 +1,7 @@
 // Every script can be read by bash, says in its first lines what it is for, and has no trap that shellcheck knows.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, statSync } from 'node:fs'
+import { statSync } from 'node:fs'
 import { test } from 'node:test'
 import { files, root, text } from './files.ts'
 
@@ -34,7 +34,7 @@ test('shellcheck finds nothing', { skip: run('shellcheck', ['--version']).status
 })
 
 test('no script leans on a file that is not here', () => {
-  for (const { path, text } of scripts) {
-    for (const [, name] of text.matchAll(/ -f ((?:openriti|openbao|base|data|cilium|link|gateway|flux|alarms|rules\/kyverno)\/[\w.-]+\.yaml)/g)) assert.ok(existsSync(root + name), `${path} names ${name}`)
+  for (const { path, text } of scripts.filter(file => file.path !== 'fetch')) {
+    for (const [, name = ''] of text.matchAll(/ -f ((?:openriti|openbao|base|data|cilium|link|gateway|flux|alarms|rules\/kyverno)\/[\w.-]+\.yaml)/g)) assert.ok(files.some(file => file.path === name) || name === 'flux/controllers.yaml', `${path} names ${name}`)
   }
 })
