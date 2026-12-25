@@ -89,6 +89,95 @@ test('where the check is on, "rules/up" hands over what runs there now. Where it
   assert.equal(readFileSync(join(folder, 'handed'), 'utf8'), '')
 })
 
+/** A cluster that remembers its rules: `docker` fills in the ones of now, `kubectl` keeps them, and whatever else is asked is answered by `says`. */
+const cluster = (rule: string, says = ''): void => {
+  play('docker', `for a; do case $a in *:/out) out=\${a%:/out} ;; esac; done; for c in platform nonprod production; do case "$*" in *"/rules/$c.json"*) mkdir -p "$out/$c"; cp "${folder}"/new/* "$out/$c/" ;; esac; done`)
+  rmSync(join(folder, 'new'), { recursive: true, force: true }); mkdirSync(join(folder, 'new'))
+  for (const one of JSON.parse(rule)) writeFileSync(join(folder, `new/${one}.yaml`.replace(/ .*(?=\.yaml)/, '')), JSON.stringify({ apiVersion: 'policies.kyverno.io/v1', kind: 'ImageValidatingPolicy', metadata: { name: one.split(' ')[0] }, spec: { validationActions: ['Deny'], says: one } }))
+  play('curl', 'exit 1'); play('helm', 'echo "[]"')
+  play('kubectl', `for last; do :; done; at="${folder}/stands-$2.json"; [ -s "$at" ] || echo '{"kind":"List","items":[{"kind":"ValidatingAdmissionPolicy","metadata":{"name":"sec-01-blocked"},"spec":{}}]}' > "$at"; case "$*" in ${says}
+    *"get pods"*) echo '{"items":[{"metadata":{"name":"keycloak","namespace":"sign-in"},"spec":{"containers":[{"image":"any"}]}}]}' ;; *"dry-run=client"*) cat > /dev/null; echo '{"metadata":{"name":"a-file-of-ours","namespace":"sign-in"},"spec":{"template":{"spec":{"containers":[]}}}}' ;; *"dry-run=server"*) cat > /dev/null ;;
+    *"get replicasets,statefulsets"*) echo '{"items":[{"kind":"ReplicaSet","metadata":{"namespace":"a-cell","name":"dead"},"spec":{"replicas":2},"status":{"replicas":1}},{"kind":"StatefulSet","metadata":{"namespace":"a-cell","name":"never"},"spec":{"replicas":1}},{"kind":"ReplicaSet","metadata":{"namespace":"a-cell","name":"whole"},"spec":{"replicas":2},"status":{"replicas":2}},{"kind":"ReplicaSet","metadata":{"namespace":"a-cell","name":"of-before"},"spec":{"replicas":0},"status":{"replicas":0}}]}' ;;
+    *" get "*/sec-01-*) jq --arg asked "$*" '.items |= map(select("/" + .metadata.name as $name | $asked | contains($name)) | .metadata.uid = "7" | .status = {ready: true})' "$at" ;; *" get "*) cat "$at" ;;
+    *" apply "*) if [ -d "$last" ]; then jq -s . "$last"/*.yaml; else jq .items "$last"; fi | jq --slurpfile now "$at" '{kind: "List", items: ($now[0].items + . | group_by(.metadata.name) | map(last))}' > "$at.new" && mv "$at.new" "$at" ;;
+    *" delete "*) for one; do jq --arg one "\${one#*/}" '.items |= map(select(.metadata.name != $one))' "$at" > "$at.new" && mv "$at.new" "$at"; done ;; esac`)
+}
+/** Our rules as they stand there. The one of another program is called like ours, and nobody may touch it. */
+const stands = (name: string): string[] => {
+  const all: any[] = JSON.parse(readFileSync(join(folder, `stands-k3d-${name}.json`), 'utf8')).items
+  assert.ok(all.some(one => one.metadata.name === 'sec-01-blocked'), 'the rule of another program is gone')
+  return all.filter(one => one.metadata.name !== 'sec-01-blocked').map(one => one.spec.says)
+}
+const NOW = '["sec-01-apps of before", "sec-01-shape"]', NEW = '["sec-01-apps that refuses everything", "sec-01-shape", "sec-01-tools"]'
+
+test('A new rule refuses everything', () => {
+  cluster(NOW); assert.equal(bash('rules/up on production').status, 0)
+  cluster(NEW); const brought = bash('rules/up on production')
+  assert.match(brought.said, /production gets new rules\. Those of before come back at once with: rules\/up back production/)
+  assert.deepEqual(stands('production'), JSON.parse(NEW))
+
+  // Nothing but Kubernetes and Kyverno answers now, and somebody else still holds the lock.
+  cluster(NEW); for (const gone of ['docker', 'curl', 'helm', 'crane', 'git']) play(gone, 'exit 1')
+  rmSync(join(folder, 'calls')); const holds = spawn('bash', ['-c', '. ./lib.sh; alone up; touch ~/holds; sleep 60'], { cwd: here, env: env(), detached: true })
+  const { said } = bash('for _ in $(seq 300); do [ ! -e ~/holds ] || break; sleep 0.1; done; rules/up back production'); process.kill(-holds.pid!)
+  assert.match(said, /Somebody else is at work here too: [^\n]*process \d+/)
+  assert.match(said, /production has its rules of \d{4}-\d\d-\d\d-\d{6} back, and the check was on the whole time/)
+  assert.deepEqual(stands('production'), JSON.parse(NOW))
+  assert.doesNotMatch(calls(), /^(docker|curl|crane|git) /m)
+  assert.deepEqual([...calls().matchAll(/ -n (\S+) annotate --overwrite (\S+) /g)].map(([, space, what]) => `${space} ${what}`), ['a-cell replicaset/dead', 'a-cell statefulset/never'], 'whatever lacks a copy is tried at once')
+  assert.doesNotMatch(calls().slice(0, calls().indexOf(' apply ')), / delete /, 'no moment without a rule')
+
+  // Once more by mistake: nothing happens, and the older ones are named.
+  cluster(NOW); const again = bash('rules/up back production')
+  assert.equal(again.status, 1, again.said)
+  assert.match(again.said, /Nothing was changed: production has the rules of \S+ already\. The rules of before that lie here: \S+\. Bring one with/)
+  assert.deepEqual(stands('production'), JSON.parse(NOW))
+})
+
+test('the same rules twice are no change, so "rules/up back" still leads to the ones of before', () => {
+  cluster(NOW); bash('rules/up on nonprod'); cluster(NEW)
+  for (const time of ['first', 'second', 'third']) assert.equal(bash('rules/up on nonprod; sleep 1.1').status, 0, time)
+  assert.equal(bash('rules/up back nonprod').status, 0)
+  assert.deepEqual(stands('nonprod'), JSON.parse(NOW))
+
+  // Two real changes: one step back, and with its time also two.
+  const LATER = '["sec-01-apps of later", "sec-01-shape", "sec-01-tools"]'
+  bash('sleep 1.1; rules/up on nonprod'); cluster(LATER); bash('sleep 1.1; rules/up on nonprod')
+  assert.deepEqual(stands('nonprod'), JSON.parse(LATER))
+  assert.equal(bash('rules/up back nonprod').status, 0)
+  assert.deepEqual(stands('nonprod'), JSON.parse(NEW))
+  const first = /The rules of before that lie here: (\S+) /.exec(bash('rules/up back nonprod').said)![1]!
+  assert.equal(bash(`rules/up back nonprod ${first}`).status, 0)
+  assert.deepEqual(stands('nonprod'), JSON.parse(NOW))
+  assert.equal(bash('rules/up back platform').status, 1, 'where nothing was changed, nothing comes back')
+  assert.equal(bash('rules/up back everywhere').status, 1)
+})
+
+test('The last check itself is dead', () => {
+  // Its hook stays in Kubernetes and only the program could take it away, so everything is still refused after the last rule is gone.
+  const hook = join(folder, 'hook'), HOOK = 'validatingwebhookconfiguration/kyverno-resource-validating-webhook-cfg'
+  const lives = `*" get "*" ${HOOK} "*) [ ! -e "${hook}" ] || echo '{"webhooks":[{"name":"ivpol.validate.kyverno.svc-fail-finegrained-sec-01-apps"}]}' ;; *" delete "*" ${HOOK}"*) rm "${hook}" ;;`, dead = `${lives} *" apply "*) echo 'failed calling webhook "validate-policy.kyverno.svc"' >&2; exit 1 ;;`
+  cluster(NOW); bash('rules/up on production'); cluster(NEW); bash('rules/up on production')
+  cluster(NEW, dead); writeFileSync(hook, '')
+  const { status, said } = bash('rules/up back production')
+  assert.equal(status, 1, said)
+  assert.match(said, /only take it away: rules\/up off production/)
+  assert.deepEqual(stands('production'), JSON.parse(NEW), 'nothing was changed')
+  for (const gone of ['docker', 'curl']) play(gone, 'exit 1')
+  play('sleep', '')
+  const off = bash('rules/up off production')
+  assert.equal(off.status, 0, off.said)
+  assert.deepEqual(stands('production'), [])
+  assert.equal(existsSync(hook), false, 'Kubernetes still asks a dead program, and starts nothing')
+  assert.match(off.said, /Kyverno does not answer[\s\S]*production starts everything again, also what nobody signed\. The check comes back with: rules\/up on production/)
+  cluster(NEW); assert.equal(bash('rules/up back production').status, 0)
+  assert.deepEqual(stands('production'), JSON.parse(NOW), 'and once it lives again, the rules of before come back')
+
+  // While it lives, it takes its hook away by itself, and nobody touches that.
+  cluster(NEW, lives); rmSync(hook, { force: true }); rmSync(join(folder, 'calls')); bash('rules/up off production')
+  assert.doesNotMatch(calls(), / delete .*webhook/)
+})
+
 test('"./down" keeps the data, says what is lost, and takes the data only for a word', () => {
   for (const name of ['docker', 'k3d', 'systemctl']) play(name)
   play('sudo', 'case "$1" in rm) shift; for a; do case "$a" in /etc/*|-*) ;; *) rm -rf "$a" ;; esac; done ;; esac')

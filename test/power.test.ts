@@ -4,22 +4,25 @@ import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { type TestContext, test } from 'node:test'
 import { root } from './files.ts'
 
 const MiB = 1 << 20
+/** The service writes into the folder until it is stopped. So it goes first at the end, and then the folder: the other way round a write in between keeps both there, and the tests never end. */
+const serve = (t: TestContext, folder: string, env: Record<string, string>) => {
+  const service = spawn(join(root, 'power'), ['files'], { env: { ...process.env, EVERY: '0.05', ...env }, stdio: 'ignore', detached: true }), ended = new Promise(done => service.once('exit', done))
+  t.after(async () => { try { process.kill(-service.pid!) } catch { /* it has ended */ } await ended; rmSync(folder, { recursive: true }) })
+}
 
 test('a node never stands at its hard limit: Linux gives files back 32 MiB before', async t => {
   const slice = mkdtempSync(join(tmpdir(), 'power-')), high = (box: string) => readFileSync(join(slice, box, 'memory.high'), 'utf8').trim()
-  t.after(() => rmSync(slice, { recursive: true }))
   const box = (name: string, max: string, pods: boolean) => {
     mkdirSync(join(slice, name, ...(pods ? ['kubepods'] : [])), { recursive: true })
     // As nonprod stood at 04:25 on 25 December 2026, when the permit of a database was refused.
     for (const [file, text] of Object.entries({ 'memory.max': max, 'memory.high': 'max', 'memory.current': String(5629 * MiB), 'memory.stat': `anon ${3626 * MiB}\nactive_file ${383 * MiB}\ninactive_file ${877 * MiB}\n` })) writeFileSync(join(slice, name, file), `${text}\n`)
   }
   box('docker-node.scope', String(5632 * MiB), true); box('docker-store.scope', String(256 * MiB), false); box('docker-free.scope', 'max', true)
-  const service = spawn(join(root, 'power'), ['files'], { env: { ...process.env, SLICE: slice, EVERY: '0.05' }, stdio: 'ignore', detached: true })
-  t.after(() => { try { process.kill(-service.pid!) } catch { /* it has ended */ } })
+  serve(t, slice, { SLICE: slice })
   for (let i = 0; i < 100 && high('docker-node.scope') === 'max'; i++) await new Promise(done => setTimeout(done, 100))
   assert.equal(high('docker-node.scope'), String(5600 * MiB))
   assert.equal(high('docker-store.scope'), 'max', 'a box without pods is not ours')
@@ -28,7 +31,6 @@ test('a node never stands at its hard limit: Linux gives files back 32 MiB befor
 
 test('the whole machine is full: production keeps 512 MiB of files in each node, and gives them away before a program somewhere has to end', async t => {
   const home = mkdtempSync(join(tmpdir(), 'power-')), slice = join(home, 'slice'), tools = join(home, 'tools'), kept = (box = '') => Number(readFileSync(join(slice, box, 'memory.min'), 'utf8')) / MiB
-  t.after(() => rmSync(home, { recursive: true }))
   const box = (id: string, mib: number, holds: number) => {
     mkdirSync(join(slice, `docker-${id}.scope`, 'kubepods'), { recursive: true })
     for (const [file, text] of Object.entries({ 'memory.max': mib * MiB, 'memory.high': 'max', 'memory.min': 0, 'memory.current': (holds + 700) * MiB, 'memory.stat': `anon ${(holds - 200) * MiB}\nfile ${700 * MiB}\nkernel ${200 * MiB}\nactive_file ${100 * MiB}\ninactive_file ${600 * MiB}` })) writeFileSync(join(slice, `docker-${id}.scope`, file), `${text}\n`)
@@ -37,8 +39,7 @@ test('the whole machine is full: production keeps 512 MiB of files in each node,
   // A Docker that knows which boxes belong to production.
   mkdirSync(tools); writeFileSync(join(tools, 'docker'), '#!/usr/bin/env bash\n[[ "$*" == *"--no-trunc"*"label=k3d.cluster=production"* ]] && printf "bb22\\ncc33\\ndd44\\n"\n', { mode: 0o755 })
   box('aa11', 7424, 6100); box('bb22', 4736, 3600); box('cc33', 3072, 2300); writeFileSync(join(slice, 'memory.min'), '0\n'); left(2900)
-  const service = spawn(join(root, 'power'), ['files'], { env: { ...process.env, PATH: `${tools}:${process.env.PATH}`, SLICE: slice, MEMINFO: join(home, 'meminfo'), EVERY: '0.05' }, stdio: 'ignore', detached: true })
-  t.after(() => { try { process.kill(-service.pid!) } catch { /* it has ended */ } })
+  serve(t, home, { PATH: `${tools}:${process.env.PATH}`, SLICE: slice, MEMINFO: join(home, 'meminfo') })
   const until = async (mib: number) => { for (let i = 0; i < 100 && kept() !== mib; i++) await new Promise(done => setTimeout(done, 100)); return kept() }
   assert.equal(await until(4112 + 2812), 6924, 'the group around the boxes keeps the same as both together')
   assert.deepEqual(['aa11', 'bb22', 'cc33'].map(id => kept(`docker-${id}.scope`)), [0, 4112, 2812])

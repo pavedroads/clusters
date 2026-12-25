@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { statSync } from 'node:fs'
+import { posix } from 'node:path'
 import { test } from 'node:test'
 import { files, root, text } from './files.ts'
 
@@ -37,4 +38,19 @@ test('no script leans on a file that is not here', () => {
   for (const { path, text } of scripts.filter(file => file.path !== 'fetch')) {
     for (const [, name = ''] of text.matchAll(/ -f ((?:openriti|openbao|base|data|cilium|link|gateway|flux|alarms|rules\/kyverno)\/[\w.-]+\.yaml)/g)) assert.ok(files.some(file => file.path === name) || name === 'flux/controllers.yaml', `${path} names ${name}`)
   }
+})
+
+test('whoever runs a file of ours in a container hands in every file that it leans on', () => {
+  const run: string[] = []
+  for (const { path, text: script } of scripts) for (const line of script.replaceAll('\\\n', ' ').split('\n')) {
+    const mounts = [...line.matchAll(/-v "\$PWD\/([\w./-]+):([\w./-]+)(?::ro)?"/g)], seen = new Set<string>()
+    const here = (there: string) => mounts.filter(([, , to = '']) => there === to || there.startsWith(`${to}/`)).map(([, from = '', to = '']) => from + there.slice(to.length))[0]
+    const look = (there: string, by: string): void => {
+      const file = here(there); assert.ok(file && text(file), `${path}: ${by} asks for ${there}, and nobody hands it in`)
+      if (seen.size < seen.add(there).size) for (const [, next = ''] of text(file).matchAll(/ from ["'](\.[^"']+)["']/g)) look(posix.join(posix.dirname(there), next), there)
+    }
+    const first = /"\$RUN_IMAGE" (\/[\w./-]+\.ts)/.exec(line)?.[1]
+    if (first && here(first)) { look(first, 'the script'); run.push(`${path} ${first}`) }
+  }
+  assert.deepEqual(run, ['rules/up /rules/render.ts', 'steps/signed_store.sh /app/filler/fill-main.ts'])
 })

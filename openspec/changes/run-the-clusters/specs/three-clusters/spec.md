@@ -35,12 +35,22 @@ While GitHub, Pave, the platform cluster or non-production is down, every app in
 
 ### Requirement: Images come from our own store
 
-Every image that starts in a cluster SHALL come from our own store beside them, never from its maker: what others built as our signed copy (`images/copies`), what we built with its proofs. The store SHALL take additions only: no account can change or delete one.
+Every image that starts in a cluster SHALL come from our own store beside them, never from its maker: what others built as our signed copy (`images/copies`), what we built with its proofs. All images of an app SHALL lie there under its one name, whatever its repository is called, now or before. The store SHALL take additions only: no account can change or delete one.
 
 #### Scenario: The line is cut
 
 - **WHEN** Mateo makes non-production again from nothing, without the internet
 - **THEN** every part of it starts from our store
+
+#### Scenario: The repository gets another name
+
+- **WHEN** the repository of payments is called `app-api-payments` from now on
+- **THEN** its new images lie beside the old ones as `pavedroads/payments`, and no cell needs another address
+
+#### Scenario: Two repositories for one app
+
+- **WHEN** `org` names `app-api-loyalty` and `app-web-loyalty`
+- **THEN** our store brings nothing new for loyalty until one of them is left, and every other app goes on
 
 ### Requirement: A cluster is made again from Git
 
