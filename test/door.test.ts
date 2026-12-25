@@ -1,15 +1,20 @@
 // The door itself, HAProxy with our file, in a container. Behind it stands nobody, so whoever gets through reads 503.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
-import { after, before, test } from 'node:test'
-import { root, text } from './files.ts'
+import { tmpdir } from 'node:os'
+import { after, test } from 'node:test'
+import { text } from './files.ts'
 
-const [name, digest] = text('stores/images.list').split('\n').find(line => line.startsWith('docker.io/library/haproxy:'))!.split(/\s+/)
+const [tag, digest] = text('stores/images.list').split('\n').find(line => line.startsWith('docker.io/library/haproxy:'))!.split(/\s+/)
+const image = `${tag}@${digest}`
 const docker = (...args: string[]) => spawnSync('docker', args, { encoding: 'utf8' })
 const skip = docker('version').status !== 0 && 'Docker is not on this computer'
-const allowed = Number(/^CALLS_A_MINUTE=(\d+)/m.exec(text('settings.env'))![1]), box = `clusters-door-${process.pid}`
+const allowed = Number(/^CALLS_A_MINUTE=(\d+)/m.exec(text('settings.env'))![1]), box = `clusters-door-${process.pid}`, quick = `${box}-quick`
 let address = ''
+const atTheEnd: (() => void)[] = []
+after(() => { for (const work of atTheEnd) work() })
 
 /** One caller from outside: how often each answer came, and the last sentence. */
 const once = (page: string) => new Promise<{ status: number, says: string, after?: string | undefined }>((done, failed) => http.get(address, { headers: { host: `${page}.pavedroads.localhost:7080` } }, async answer => {
@@ -26,17 +31,21 @@ async function calls(page: string, times: number) {
 /** Another caller, from another address: the container itself. */
 const neighbour = (page: string) => /HTTP\/1\.\d (\d+)/.exec(docker('exec', box, 'wget', '-S', '-O', '-', '--header', `Host: ${page}.pavedroads.localhost:7080`, 'http://127.0.0.1:7080/').stderr)?.[1]
 
-before(async () => {
-  if (skip) return
-  const { status, stderr } = docker('run', '-d', '--rm', '--name', box, '--memory', '96m', '-p', '127.0.0.1::7080', '-e', `CALLS_A_MINUTE=${allowed}`, '-v', `${root}door:/usr/local/etc/haproxy:ro`, `${name}@${digest}`)
+/** Starts the door. For it a minute may be shorter, so that a test need not wait. */
+async function start(name: string, minute: string): Promise<string> {
+  const folder = mkdtempSync(`${tmpdir()}/door-`), file = text('door/haproxy.cfg'), clock = file.replace('gpc0_rate(1m)', `gpc0_rate(${minute})`)
+  assert.ok(minute === '1m' || clock !== file, 'the limit counts by the minute')
+  atTheEnd.push(() => { docker('rm', '-f', name); rmSync(folder, { recursive: true, force: true }) })
+  writeFileSync(`${folder}/haproxy.cfg`, clock); chmodSync(folder, 0o755)
+  const { status, stderr } = docker('run', '-d', '--rm', '--name', name, '--memory', '96m', '-p', '127.0.0.1::7080', '-e', `CALLS_A_MINUTE=${allowed}`, '-v', `${folder}:/usr/local/etc/haproxy:ro`, image)
   assert.equal(status, 0, stderr)
-  address = `http://${docker('port', box, '7080').stdout.trim().split('\n')[0]}/`
-  for (let n = 0; n < 50; n++) { if (await once('nobody').then(() => true, () => false)) return; await new Promise(done => setTimeout(done, 100)) }
-  assert.fail(docker('logs', box).stderr)
-})
-after(() => { if (!skip) docker('rm', '-f', box) })
+  address = `http://${docker('port', name, '7080').stdout.trim().split('\n')[0]}/`
+  for (let n = 0; n < 50; n++) { if (await once('nobody').then(() => true, () => false)) return address; await new Promise(done => setTimeout(done, 100)) }
+  assert.fail(docker('logs', name).stderr)
+}
 
 test('a flood from one address stops at the door with a sentence, and everybody else goes on', { skip }, async () => {
+  await start(box, '1m')
   assert.deepEqual((await calls('merchant-app.production', allowed)).seen, { 503: allowed }, 'as many as allowed get through')
   const more = await calls('merchant-app.production', 3)
   assert.deepEqual(more.seen, { 429: 3 })
@@ -50,4 +59,12 @@ test('a flood from one address stops at the door with a sentence, and everybody 
 
 test('whoever was stopped still reaches the sign-in, the portal, and the pages for our own people', { skip }, async () => {
   for (const page of ['login', 'portal', 'api', 'desk-payouts.staff.production']) assert.deepEqual((await calls(page, 1)).seen, { 503: 1 }, page)
+})
+
+test('whoever waits a minute goes on, however big the flood was', { skip }, async () => {
+  await start(quick, '3s')       // twenty times quicker than in the cluster
+  const flood = await calls('merchant-app.production', allowed * 5)
+  assert.ok(flood.seen[429]! > 0, JSON.stringify(flood.seen))
+  await new Promise(done => setTimeout(done, 3_100))
+  assert.deepEqual((await calls('merchant-app.production', 1)).seen, { 503: 1 })
 })
