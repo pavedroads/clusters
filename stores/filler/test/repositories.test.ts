@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { appRepository } from "../../../words.js";
+import { NAMES } from "../../../test/names.ts";
 import type { Line } from "../fill.ts";
 import { Org, apps, own } from "../repositories.ts";
 
@@ -23,6 +24,10 @@ const short = (lines: Line[]): string[] => lines.map(({ from, to }) => `${from.s
 
 test("an app needs no line here: org names it, and both names of its repository lead to the app", () =>
   assert.deepEqual(short(apps(list, nobody)), ["app-api-refunds to refunds", "refunds to refunds", "app-web-merchant-app to merchant-app", "merchant-app to merchant-app", "app-api-loyalty to loyalty", "payments to payments", "old-app to old-app"]));
+
+test("One list of names, and three answers: our store brings each one to the app that a person wrote down, and nothing for a name that is none", () => {
+  for (const [name, app] of NAMES.filter(([name]) => !/\s/.test(name))) assert.deepEqual(short(apps(`${name}: merchants\n`, () => {})), app ? [`${name} to ${app}`] : [], name);
+});
 
 test("a line in another form of YAML is read too, and one that is not is said", () => {
   const forms = ['app-api-refunds: {team: checkout, was: refunds}', '"app-api-refunds": {team: checkout, was: refunds}', "'app-api-refunds' : {'team': checkout, 'was' : 'refunds'}", "app-api-refunds: {\n  team: checkout,\n  was: refunds\n}", "app-api-refunds:\n  team: checkout\n\n  # of before\n  was : refunds", "app-api-refunds:\r\n  team: checkout\r\n  was: refunds\r", "---\napp-api-refunds: {was: refunds, team: checkout}"];

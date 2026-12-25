@@ -14,6 +14,7 @@ import { render, security, type Values } from '../rules/render.ts'
 import { type Fake, fakeRegistry } from '../stores/filler/test/fake-registry.ts'
 import { text } from './files.ts'
 import { SHARED_BUILD, attach, github, type Run } from './github.ts'
+import { NAMES, type Name } from './names.ts'
 
 /** Of the makers of Kyverno, signed by their release of this version. It goes along with the Kyverno in stores/images.list. */
 const JUDGE = 'ghcr.io/kyverno/kyverno-cli:v1.20.1-rc.2@sha256:079d8c1588bf05a9e3e39f21534c2d201b2c7ba4126d8041d5e4d2d9e4d2d7b6'
@@ -114,12 +115,19 @@ describe('whose image is it', { skip }, () => {
   })
 
   test('A name that only looks like one', async () => {
-    const strange = ['app-api-', 'app-api', 'app-', 'app-payments', 'app-foo-payments', 'app-apis-payments', 'App-api-payments', 'app-API-payments', 'app-api-Payments', 'Payments', 'app-api-app-web-payments', 'app-api-app-payments', 'app-api-payments-', 'app-api--payments',
-      'app-api-payments.', 'app--payments', 'my-app-api-payments', 'api-payments', 'payments-api', 'app_api_payments', 'app-api-team-checkout', 'team-checkout', 'app-api-9', `app-api-${'x'.repeat(words.longestName + 1)}`, ...[...words.tools, ...words.plain, ...words.programs, ...words.takenWords].map(ours => appRepository('api', ours))]
-    // Each one in the place of payments, in the one that its whole name would have, and in the one of whatever follows the second hyphen.
-    const cases = strange.flatMap(name => ['payments', name, name.split('-').slice(2).join('-')].filter(Boolean).map(app => [from(name), cell(app, 'staging')] as [Run, string]))
+    const strange = [...NAMES.flatMap(([name, app]) => app ? [] : [name]), ...[...words.tools, ...words.plain, ...words.programs, ...words.takenWords].map(ours => appRepository('api', ours))]
+    // Each one in the place of payments, in the one that its whole name would have, and in the one of whatever follows the second hyphen. Also with the number of payments, so nothing but the name stops it.
+    const cases = strange.flatMap(name => ['payments', name, name.split('-').slice(2).join('-')].filter(app => /^[\w.-]+$/.test(app)).flatMap(app => [{}, { number: numbers.payments! }].map(more => [from(name, more), cell(app, 'staging')] as [Run, string])))
     await noneStarts('nonprod', ANOTHER, cases)
-    for (const name of strange) assert.ok(!/^app-/.test(name) || appOf(name) === undefined, `${name}: the shared words know the app ${appOf(name)} here`)
+  })
+
+  test('One list of names, and three answers: the shared words and this rule say of each one what a person wrote down', async () => {
+    assert.deepEqual(NAMES.map(([name]) => [name, appOf(name)]), NAMES.map(([name, app]) => [name, app]))
+    const apps = NAMES.filter((one): one is [string, string, Name[2]] => one[1] !== undefined)
+    await allStart('nonprod', apps.filter(([, , form]) => form !== 'bare').map(([name, app]) => [from(name), cell(app, 'staging')]))
+    await noneStarts('nonprod', ANOTHER, apps.filter(([, , form]) => form === 'bare').map(([name, app]) => [from(name), cell(app, 'staging')]))
+    // The number of payments does not make an app out of another one.
+    await noneStarts('nonprod', ANOTHER, apps.filter(([, app]) => app !== 'payments').map(([name]) => [from(name, { number: numbers.payments! }), cell('payments', 'staging')]))
   })
 
   test('the rule and the shared words name the same app', async () => {
