@@ -5,6 +5,7 @@ images:
   letterbox: letterbox
   outward: outward
   look: look
+  look-door: look-door
   by-hand: by-hand
   staff-door: staff-door
   blocked: blocked

@@ -44,7 +44,7 @@ No computer for that? `npm ci && npm test` looks at every file here, with Node 2
 | `programs/` | our own programs, one file each, with exactly the rights it needs |
 | `alarms/` | when an alarm rings |
 | `rules/` | the last check before a program starts |
-| `letterbox/`, `outward/`, `look/`, `by-hand/`, `blocked/`, `staff-door/`, `agents/` | small programs of ours that run in the clusters, each with a README |
+| `letterbox/`, `outward/`, `look/`, `look-door/`, `by-hand/`, `blocked/`, `staff-door/`, `agents/` | small programs of ours that run in the clusters, each with a README |
 
 ## How a change gets in
 
