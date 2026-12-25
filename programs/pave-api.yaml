@@ -1,0 +1,149 @@
+# clusters: platform
+# Pave's API (code: pave/api). The command, the portal, the letterboxes and pave-approval talk to it. It asks GitHub as the App "pave", and the key of that App stays in the key service.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pave
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+# With this name it signs in to the key service, and the sign-in knows it too.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: pave-api, namespace: pave}
+---
+# It reads how every app does, and gives orders to the release controller. It may do nothing else in this cluster.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: pave-api, namespace: pavedroads}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: pave-api, namespace: pavedroads}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: pave-api}
+subjects:
+  - {kind: ServiceAccount, name: pave-api, namespace: pave}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pave-api
+  namespace: pave
+  labels: {app.kubernetes.io/name: pave-api}
+spec:
+  replicas: 1
+  # A new one starts beside the old one, so nobody meets a closed door. Both answer, and a lock in the database lets only one of them work on what people asked for.
+  strategy: {type: RollingUpdate, rollingUpdate: {maxSurge: 1, maxUnavailable: 0}}
+  selector: {matchLabels: {app.kubernetes.io/name: pave-api}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: pave-api}}
+    spec:
+      serviceAccountName: pave-api
+      enableServiceLinks: false
+      dnsConfig: {options: [{name: ndots, value: "1"}]}       # a name is asked for once, as it stands
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+      # First the tables, as the administrator of the database. The API below never sees this password, so it can add a line to a record and never change one.
+      initContainers:
+        - name: tables
+          image: ghcr.io/pavedroads/pave:0.0.6@sha256:cc30c2a14079ebb959e3ad76f2c13fc7286e1dd703969415ee71c8cb8b58402c
+          args: [tables]
+          env:
+            - {name: PGHOST, value: pave-db-rw.pave.svc.cluster.local}
+            - {name: PGDATABASE, value: app}
+            - name: PGUSER
+              valueFrom: {secretKeyRef: {name: pave-db-superuser, key: username}}
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: pave-db-superuser, key: password}}
+          resources: {requests: {cpu: 10m, memory: 48Mi}, limits: {memory: 128Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+      containers:
+        - name: api
+          image: ghcr.io/pavedroads/pave:0.0.6@sha256:cc30c2a14079ebb959e3ad76f2c13fc7286e1dd703969415ee71c8cb8b58402c
+          args: [api]
+          env:
+            - {name: BASE, value: "pavedroads.localhost:7080"}
+            - {name: SIGN_IN, value: "http://keycloak.sign-in.svc.cluster.local:8080"}
+            - {name: PEOPLE, value: "http://people.sign-in.svc.cluster.local:8080"}
+            - {name: KEY_SERVICE, value: "http://openbao.openbao.svc.cluster.local:8200"}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: pave-db-app, key: fqdn-uri}}
+            # The copy of every run record, outside this cluster. This account can add there, and take nothing away.
+            - {name: OUTSIDE_URL, value: "http://files.pavedroads.localhost:7080"}
+            - {name: OUTSIDE_BUCKET, value: records}
+            - name: OUTSIDE_KEY
+              valueFrom: {secretKeyRef: {name: records-copy, key: id}}
+            - name: OUTSIDE_SECRET
+              valueFrom: {secretKeyRef: {name: records-copy, key: secret}}
+            - {name: GH_CONFIG_DIR, value: /tmp/gh}
+            - {name: NODE_OPTIONS, value: --max-old-space-size=160}
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+          ports:
+            - {name: http, containerPort: 8080}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources: {requests: {cpu: 20m, memory: 128Mi}, limits: {memory: 320Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: settings, mountPath: /etc/pave, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # Who counts: the public keys of the three clusters and of the approval machine. ./up programs writes them.
+        - name: settings
+          configMap:
+            name: pave-settings
+            items:
+              - {key: clusters.jwks.json, path: clusters.json}
+              - {key: approval.jwks.json, path: approval.json}
+        - name: tmp
+          emptyDir: {sizeLimit: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: pave-api, namespace: pave}
+spec:
+  selector: {app.kubernetes.io/name: pave-api}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+# Every call says who asks, so the whole API may be reached: http://api.pavedroads.localhost:7080
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: api, namespace: pave}
+spec:
+  parentRefs:
+    - {name: gateway-default, namespace: openriti-control-plane}
+  hostnames: [api.pavedroads.localhost]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /v1}
+        - path: {type: Exact, value: /health}
+      backendRefs:
+        - {name: pave-api, port: 8080}
+---
+# In the cluster only two may knock: the gateway, where everybody comes in, and the portal.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: pave-api, namespace: pave}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: pave-api}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: openriti-control-plane}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: gateway-default}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: openriti-control-plane}}
+          podSelector: {matchLabels: {app.kubernetes.io/component: backstage}}
+      ports: [{port: 8080, protocol: TCP}]
