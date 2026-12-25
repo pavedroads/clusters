@@ -50,10 +50,13 @@ test('Chloe opens the page of Settlement, and the app reads who is there', async
   assert.equal(reads(await openAs('chloe-dubois', staff)), 'chloe-dubois', 'and a page for all of ours, without a second sign-in')
 })
 
-test('Leila from Checkout does not, and reads who may', async () => {
+test('Leila from Checkout does not, reads who may, and stays Leila whatever she sends', async () => {
   jar.clear()
   const page = await openAs('leila-haddad', team)
   assert.equal(page.status, 403)
   assert.match(page.text, /This page is for Settlement/)
   assert.equal(reads(await openAs('leila-haddad', staff)), 'leila-haddad')
+  // She is signed in now, and calls herself Chloe. The gateway writes the true name over it.
+  assert.equal(reads(await open(staff, undefined, { ...browser, 'x-pavedroads-person': 'chloe-dubois' })), 'leila-haddad')
+  assert.equal(reads(await open(staff, undefined, { ...browser, 'x-pavedroads-person': ['chloe-dubois', 'marta-nowak'] as any })), 'leila-haddad')
 })

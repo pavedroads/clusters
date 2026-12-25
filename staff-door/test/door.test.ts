@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { connect } from 'node:net'
 import { after, before, beforeEach, test } from 'node:test'
 import { Door } from '../door.ts'
 import { mayCome, Pages, pagesIn } from '../pages.ts'
@@ -155,6 +156,19 @@ test('the way back leads only to a page that sent somebody away', async () => {
   const { searchParams } = new URL((await new Browser().one(w.page(LUNCH))).headers.location!)
   assert.equal((await new Browser().one(`${home}?state=${searchParams.get('state')}&code=1`)).status, 400, 'a start in development does not end in production')
   assert.deepEqual(client.redirectUris.filter((uri: string) => !/^http:\/\/door\.staff\.(development|staging|production)\.pavedroads\.localhost:7080\/signed-in$/.test(uri)), [])
+})
+
+test('strange letters in an address break nothing', async () => {
+  const chloe = new Browser()
+  for (const path of ['/caf%C3%A9?a=%0d%0aSet-Cookie:%20x=1', '/%00', '//elsewhere.example/', '/\\elsewhere.example', `/${'a'.repeat(3_000)}`]) {
+    const page = await chloe.openAs('chloe-dubois', w.page(DESK, path))
+    assert.equal(page.status, 200, path)
+    assert.equal(new URL(page.url).host, new URL(w.page(DESK)).host)
+    chloe.jar.clear()
+  }
+  const raw = await new Promise<string>(done => { const line = connect(Number(new URL(w.page(DESK)).port), '127.0.0.1', () => line.end(Buffer.from(`GET /caf\xe9\xff HTTP/1.1\r\nHost: ${new URL(w.page(DESK)).host}\r\nAccept: text/html\r\nConnection: close\r\n\r\n`, 'latin1'))); let all = ''; line.on('data', part => { all += part }).on('close', () => done(all)) })
+  assert.match(raw, /^HTTP\/1\.1 400 /)
+  assert.equal((await chloe.one(w.page(DESK))).status, 303, 'the program still stands')
 })
 
 test('two tabs at once: both open', async () => {

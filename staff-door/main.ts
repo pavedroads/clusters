@@ -13,10 +13,11 @@ const { ROUTES_URL } = process.env                    // for tests: a list of ro
 const pages = new Pages(ROUTES_URL ? async () => (await (await fetch(ROUTES_URL)).json() as { items: Route[] }).items : routesOfThisCluster)
 const door = new Door({ pages, seal: new Seal(readFileSync(env('KEY_FILE'), 'utf8').trim()), signIn: new SignIn(env('ISSUER')), address: env('ADDRESS'), say })
 
-const server = createServer(async (asked, response) => {
-  const said = await door.answer({ method: asked.method ?? 'GET', path: asked.url ?? '/', headers: asked.headers })
-    .catch(error => { say('error', String(error)); return { status: 500, headers: {}, body: '' } })
-  response.writeHead(said.status, { ...said.headers, 'content-length': Buffer.byteLength(said.body) }).end(asked.method === 'HEAD' ? '' : said.body)
+// Whatever goes wrong with one call, the next one finds this program standing. A 500 lets nobody in.
+const server = createServer((asked, response) => {
+  door.answer({ method: asked.method ?? 'GET', path: asked.url ?? '/', headers: asked.headers })
+    .then(said => response.writeHead(said.status, { ...said.headers, 'content-length': Buffer.byteLength(said.body) }).end(asked.method === 'HEAD' ? '' : said.body))
+    .catch(error => { say('error', String(error)); if (!response.headersSent) response.writeHead(500); response.end() })
 })
 // The gateway closes a quiet connection after an hour. If we did it first, a call could arrive at a closing one, and somebody would be refused.
 server.keepAliveTimeout = 65 * 60_000
