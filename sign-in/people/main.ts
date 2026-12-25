@@ -61,6 +61,7 @@ class Nobody extends Error {}
 async function order(name: string, out: boolean, by: string) {
   const who = (await keycloak.everybody()).get(name)
   if (!who) throw new Nobody(`${name} has no account here`)
+  if (!out && !who.putOut) return say('info', `${by} lets ${name} in, and they were not out`)      // letting them in again would sign them out for half a minute
   if (out) await keycloak.out(who, `${new Date().toISOString()} by ${by}`)
   else { await keycloak.letBackIn(who); state.compared = 0 }
   say('warn', `${name} was ${out ? 'put out' : 'let back in'} by ${by}`)
@@ -99,7 +100,8 @@ if (word === 'files') {
 // Pave only carries the order. It counts when pave-approval signed it.
 // Its public key is read for each order, so a new one counts without a restart.
 const signersFile = env('SIGNERS_FILE', '/etc/people/approval.jwks.json')
-const used = new Map<string, number>()
+/** Each paper by its number, until its time is over. Pave brings one again when it heard no answer, also while we still work on it. It counts once, and both hear how it went. */
+const taken = new Map<string, { work: Promise<void>, until: number }>()
 createServer(async (request, response) => {
   const end = (code: number, body: unknown) => response.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(body))
   if (request.url === '/health') return end(200, {})
@@ -112,20 +114,21 @@ createServer(async (request, response) => {
   let said: { [name: string]: unknown }
   try {
     const signers = createLocalJWKSet(JSON.parse(readFileSync(signersFile, 'utf8')))
-    said = (await jwtVerify(paper, signers, { issuer: 'pave-approval', audience: 'people', typ: 'order+jwt', algorithms: ['EdDSA'], maxTokenAge: '5 minutes', requiredClaims: ['jti', 'exp'] })).payload
+    // How long a paper counts is written in it by whoever signs it (`guardrails/approval/calls.ts`), and nowhere here.
+    said = (await jwtVerify(paper, signers, { issuer: 'pave-approval', audience: 'people', typ: 'order+jwt', algorithms: ['EdDSA'], requiredClaims: ['jti', 'exp'] })).payload
   } catch (error) { say('error', String(error)); return end(403, { error: 'refused' }) }
-  const id = String(said.jti)
-  for (const [old, until] of used) if (until < Date.now()) used.delete(old)
-  if (used.has(id)) return end(409, { error: 'this order was carried out already' })
   if (said.order !== 'out' && said.order !== 'in') return end(400, { error: 'an order is out or in' })
-  used.set(id, Date.now() + 600_000)
+  for (const [old, { until }] of taken) if (until < Date.now()) taken.delete(old)
+  const id = String(said.jti), had = taken.get(id), work = had?.work ?? oneAtATime(() => order(String(said.name), said.order === 'out', String(said.by)))
+  if (!had) taken.set(id, { work, until: Number(said.exp) * 1000 + 60_000 })
   try {
-    await oneAtATime(() => order(String(said.name), said.order === 'out', String(said.by)))
+    await work
+    if (had) return end(409, { error: 'this order was carried out already' })
     end(200, {})
   } catch (error) {
     if (error instanceof Nobody) { say('error', error.message); return end(404, { error: error.message }) }
-    used.delete(id)      // the paper is good and the sign-in is not there: the same paper counts when Pave brings it once more
-    say('error', `${said.name} is not ${said.order} yet: ${(error as Error).message}`)
+    if (taken.get(id)?.work === work) taken.delete(id)      // the paper is good and the sign-in is not there: the same paper counts when Pave brings it once more
+    if (!had) say('error', `${said.name} is not ${said.order} yet: ${(error as Error).message}`)
     end(503, { error: 'the sign-in does not answer, bring this order again' })
   }
 }).listen(Number(env('PORT', '8080')))
