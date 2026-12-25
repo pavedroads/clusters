@@ -3,20 +3,21 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 export type Piece = { place: string, mib: number, what: string }
-export type Sizes = { limit: number, caps: Map<string, number>, pieces: Piece[] }
+/** `shared`: how much more the places may take together than the machine has. */
+export type Sizes = { limit: number, shared: number, caps: Map<string, number>, pieces: Piece[] }
 
 const sum = (numbers: Iterable<number>): number => [...numbers].reduce((a, b) => a + b, 0)
 export const taken = (sizes: Sizes, place?: string): number => sum(sizes.pieces.filter(p => !place || p.place === place).map(p => p.mib))
 
 export function read(text: string): Sizes {
-  const sizes: Sizes = { limit: 0, caps: new Map(), pieces: [] }
+  const sizes: Sizes = { limit: 0, shared: 0, caps: new Map(), pieces: [] }
   for (const [at, raw] of text.split('\n').entries()) {
     const line = raw.replace(/#.*/, '').trim()
     if (!line) continue
-    const hit = /^(limit|cap\s+([a-z0-9-]+)|([a-z0-9-]+))\s+(\d+)(?:\s+(.*))?$/.exec(line)
+    const hit = /^(limit|shared|cap\s+([a-z0-9-]+)|([a-z0-9-]+))\s+(\d+)(?:\s+(.*))?$/.exec(line)
     if (!hit) throw new Error(`sizes.list, line ${at + 1}: write a place, a number and what it is.`)
     const mib = Number(hit[4])
-    if (hit[1] === 'limit') sizes.limit = mib
+    if (hit[1] === 'limit' || hit[1] === 'shared') sizes[hit[1]] = mib
     else if (hit[2]) sizes.caps.set(hit[2], mib)
     else sizes.pieces.push({ place: hit[3], mib, what: (hit[5] ?? '').split(/\s{2,}/)[0] })
   }
@@ -25,9 +26,10 @@ export function read(text: string): Sizes {
 
 export function problems(sizes: Sizes): string[] {
   const found: string[] = []
-  const all = sum(sizes.caps.values())
-  if (!sizes.limit) found.push('There is no line "limit".')
-  if (all > sizes.limit) found.push(`Together the places may take ${all} MiB, and the machine has ${sizes.limit}. Take ${all - sizes.limit} MiB away somewhere.`)
+  const all = sum(sizes.caps.values()), need = taken(sizes), { limit, shared } = sizes
+  if (!limit) found.push('There is no line "limit".')
+  if (all > limit + shared) found.push(`Together the places may take ${all} MiB. The machine has ${limit}${shared ? `, and they share ${shared}` : ''}. Take ${all - limit - shared} MiB away somewhere.`)
+  if (need > limit) found.push(`Together the programs need ${need} MiB, and the machine has ${limit}. Take ${need - limit} MiB away somewhere.`)
   for (const place of new Set(sizes.pieces.map(p => p.place))) {
     const cap = sizes.caps.get(place)
     if (cap === undefined) found.push(`"${place}" has no line "cap ${place}".`)

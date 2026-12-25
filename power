@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Switches the clusters off and on in the right order.
 #   ./power off   ./power on   ./power install      ("install": the machine does both by itself when it stops and starts, and keeps "files" running)
-#   ./power files      never ends. Kubernetes takes files that Linux only keeps at hand for memory in use, and ends programs that have room enough. So Linux gives some files back before that
+#   ./power files      never ends. Kubernetes takes files that Linux only keeps at hand for memory in use, and ends programs that have room enough. So Linux gives some files back before that.
+#                      When the whole machine is full, production keeps the files that it needs, and the others give first
 #   ./power sizes      gives each node the memory that sizes.list names, while it runs. Nothing starts anew
 # A plain restart of Docker is not enough: the nodes come up, but the names in the pods stay broken until k3d itself starts the cluster.
 cd "$(dirname "$0")"; . ./lib.sh
@@ -12,19 +13,32 @@ off() {
   k3d cluster stop --all >/dev/null 2>&1 || true
 }
 files() {
-  local g max used active idle soft
+  local slice=${SLICE:-/sys/fs/cgroup/system.slice} boxes had='' first='' g id max used active idle holds share kept      # the test names other places
+  put() { [ "$(<"$1")" = "$2" ] || echo "$2" > "$1" || true; } 2>/dev/null
   while sleep "${EVERY:-5}"; do
-    for g in "${SLICE:-/sys/fs/cgroup/system.slice}"/docker-*.scope; do      # the test names other places
+    # When the whole machine is full, Linux takes files back from everybody, also the programs that production is running just now. It reads them again at once, and its Kubernetes
+    # answers late. So 512 MiB of files stay with each node of production, and the other two clusters give first. (memory.low would only ask for that, and this Linux does not listen: tried.)
+    # It is a wall, so it opens in time: with less than 1.5 GB left for all, a program somewhere would have to end because of it.
+    share=$(awk -v least=$(( 1536 << 10 )) '/^MemAvailable:/ {print ($2 < least ? 0 : 512)}' "${MEMINFO:-/proc/meminfo}")
+    boxes=$(printf '%s ' "$slice"/docker-*.scope) kept=0
+    if [ "$boxes" != "$had" ] && first=$(timeout 5 docker ps -q --no-trunc --filter label=k3d.cluster=production); then had=$boxes; fi      # a box came or went
+    for g in $boxes; do
       [ -d "$g/kubepods" ] || continue      # only the nodes hold pods
       { max=$(<"$g/memory.max") && used=$(<"$g/memory.current"); } 2>/dev/null && [ "$max" != max ] || continue
       # Linux fills free memory with files, up to the hard limit. A program waits there until some are given back. What can't wait is refused, such as a permit
       # of the network, and then a call that is allowed finds a closed door for up to 15 minutes. So Linux begins to give files back 32 MiB before.
       # Not more: on a full node these files are its own programs, and it would read them from the disk again and again.
-      soft=$(( max - (32 << 20) )); [ "$(<"$g/memory.high")" = "$soft" ] || echo "$soft" > "$g/memory.high" 2>/dev/null || true
-      read -r active idle < <(awk '/^active_file /{a = $2} /^inactive_file /{i = $2} END {print a, i}' "$g/memory.stat")
+      put "$g/memory.high" $(( max - (32 << 20) ))
+      read -r active idle holds < <(awk '/^active_file /{a = $2} /^inactive_file /{i = $2} /^(anon|kernel) /{h += $2} END {print a, i, h + 0}' "$g/memory.stat")
+      id=${g##*/docker-} id=${id%.scope}
+      if [[ $first == *"$id"* ]]; then
+        if (( share )); then holds=$(( holds + (share << 20) )) kept=$(( kept + holds )); else holds=0; fi
+        put "$g/memory.min" "$holds"
+      fi
       # What Kubernetes calls available is the first sum. With few files left the memory is really in use: then it is right, and nobody takes the files that programs are reading.
       if (( max - used + idle < 400 << 20 && active > 200 << 20 )); then echo 200M > "$g/memory.reclaim" 2>/dev/null || true; fi
     done
+    put "$slice/memory.min" "$kept"      # the group around the boxes has to keep the same, or they keep nothing
   done
 }
 # A node has two numbers: the hard limit of its box, and the size that Kubernetes counts with (k3d gives it a file for that). When more is in use than Kubernetes counts with,
@@ -62,5 +76,5 @@ case "${1:-}" in
            once=/run/systemd/system/clusters.service.d; sudo mkdir -p "$once"; printf '[Service]\nExecStart=\nExecStart=/bin/true\n' | sudo tee "$once/once.conf" >/dev/null
            sudo systemctl daemon-reload; sudo systemctl enable --now clusters.service; sudo rm -r "$once"; sudo systemctl daemon-reload
            sudo systemctl enable clusters-files.service; sudo systemctl restart clusters-files.service ;;
-  *) sed -n '2,6p' "$0"; exit 3 ;;
+  *) sed -n '2,7p' "$0"; exit 3 ;;
 esac

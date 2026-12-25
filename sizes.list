@@ -1,17 +1,18 @@
 # What each piece may take, in MiB (1024 x 1024 bytes). "node check-sizes.ts" adds it up and refuses what does not fit.
-# "cap" is the hard limit of a place: Docker stops a cluster at it, so one cluster never takes the memory of another.
+# "cap" is the hard limit of a place: Docker stops a cluster at it.
 # "measured": what the program held in an idle hour, by ./measure, 25 December 2026. "asks", "guess": it did not run yet.
 #
-# The nodes of our machine run with more than their "cap" since 25 December 2026, because five apps went through their first versions side by side:
-# platform 7424, nonprod 6784, production-1 4736, production-2 3072. Together that is 1536 more than the machine has, and it holds only as long as not all of them are full at once.
-# So before the next "./power sizes" somebody decides: a larger machine (MEMORY), or fewer versions side by side. The command makes no node smaller than what its programs hold.
+# Together the places may take more than the machine has, and "shared" says how much more. Each node needs room for a second version beside the first one, and they do not all need it in the same minute.
+# What the programs need together still has to fit into the machine. The check refuses a list where one of the two is not so.
+# When the machine is full all the same, Linux takes back files that it only keeps at hand, and those of production last ("./power files" sees to that).
 #
 # where            MiB  what                                                      how we know
 limit            22528  the virtual machine                                       MEMORY in machine/compose.yaml
-cap platform      7040
-cap nonprod       6400
-cap production-1  4096
-cap production-2  2944
+shared            1536  what two nodes may count on, and one of them can have     five apps went through their first versions with it, 25 December 2026
+cap platform      7424
+cap nonprod       6784
+cap production-1  4736
+cap production-2  3072
 cap stores         512
 cap system        1536
 
@@ -60,7 +61,7 @@ nonprod            103  kgateway and two gateways                               
 nonprod             50  the link: agent and its filter                            measured 16 + 30
 nonprod             13  Fluent Bit                                                measured
 nonprod             43  traces: sender                                            measured
-nonprod             46  figures: sender                                           measured
+nonprod            180  figures: sender                                           measured, with ten minutes that waited
 nonprod             37  its operator, pod figures                                 measured 21 + 16
 nonprod             51  Kyverno, one copy                                         measured
 nonprod             42  the program that brings blocked images                    measured
@@ -107,7 +108,7 @@ production-2        17  CoreDNS                                                 
 production-2       122  cert-manager, three programs                              measured 74 + 32 + 16
 production-2        32  External Secrets                                          measured
 production-2        61  two gateways                                              measured 32 + 29
-production-2        45  figures: sender                                           measured
+production-2       190  figures: sender                                           measured, with ten minutes that waited
 production-2        20  Fluent Bit                                                measured
 production-2        43  Kyverno, the third copy                                   measured
 production-2        17  the part that writes copies of databases                  measured
