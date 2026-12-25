@@ -164,3 +164,8 @@ spec:
       ports:
         - {port: 5432}
         - {port: 8000}
+    - from:                      # its figures: do its copies still leave?
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: openriti-observability-plane}
+      ports:
+        - {port: 9187}

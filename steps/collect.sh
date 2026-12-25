@@ -8,7 +8,7 @@ one_collector() {
   chart "$c" $SIGNALS observability-tracing-opensearch observability-tracing-opensearch -f openriti/values-traces-data-plane.yaml --timeout 15m
   k "$c" -n $SIGNALS patch prometheusagent openriti-prometheus-agent --type json -p "$(jq -nc --arg c "$c" '[{op: "add", path: "/spec/externalLabels", value: {cluster: $c}},
     {op: "add", path: "/spec/remoteWrite/0/basicAuth", value: {username: {name: "signals-pass", key: "username"}, password: {name: "signals-pass", key: "password"}}}]')"      # without the name nobody can tell the clusters apart, without the pass the door says no
-  k "$c" apply -f openriti/topics-figures.yaml -f openriti/gateway-figures.yaml
+  k "$c" apply -f openriti/topics-figures.yaml -f openriti/gateway-figures.yaml -f openriti/copies-figures.yaml
   k "$c" -n $SIGNALS wait deployment --all --for=condition=Available --timeout=900s
   k "$c" -n $SIGNALS rollout status ds/fluent-bit --timeout=600s
   one_network "$c"      # once more: now the network's figures can be collected
