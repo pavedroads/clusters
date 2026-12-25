@@ -27,21 +27,21 @@ In every cluster, whenever a program starts or its image changes, the image SHAL
 
 ### Requirement: An app is known by its repository
 
-The app of an image SHALL be the one whose repository made it: payments for `app-api-payments` (`specs/app-file`, "An app has one name, and its repository is called after it"). A name that no app can have SHALL count for nobody. Three programs read such a name here: the shared words, this rule, which has the form written down a second time, and the filler. `test/names.ts` holds sixty names with the right answer, and all three SHALL give it.
+The app of an image SHALL be the one whose repository made it: payments for `product-api-payments` (`specs/app-file`, "An app has one name, and its repository is called after it"). A name that no app can have SHALL count for nobody. Three programs read such a name here: the shared words, this rule, which has the form written down a second time, and the filler. `test/names.ts` holds some eighty names with the right answer, and all three SHALL give it.
 
 #### Scenario: The repository has the longer name
 
-- **WHEN** the repository of payments is called `app-api-payments` from now on, and makes a new version
+- **WHEN** the repository of payments is called `product-api-payments` from now on, and makes a new version
 - **THEN** it starts as payments, and nowhere else
 
 #### Scenario: A name that only looks like one
 
-- **WHEN** an image was made in `app-foo-payments`, in `App-api-payments` or in `app-api-app-web-payments`
+- **WHEN** an image was made in `product-foo-payments`, in `Product-api-payments` or in `product-api-product-web-payments`
 - **THEN** it does not start as payments, nor as any other app
 
 #### Scenario: One list of names, and three answers
 
-- **WHEN** somebody changes the form of such a name in one of the three, and `app-api-` with 21 letters behind it is an app there
+- **WHEN** somebody changes the form of such a name in one of the three, and `product-api-` with 21 letters behind it is an app there
 - **THEN** the test for the list is red, and names it
 
 ### Requirement: The six apps from before keep their place
@@ -55,7 +55,7 @@ Six apps ran here before that, from repositories that had only the name of the a
 
 #### Scenario: Somebody takes the old name
 
-- **WHEN** the repository of payments has its longer name, and somebody makes a new repository `payments` or `app-web-payments` and builds an image there
+- **WHEN** the repository of payments has its longer name, and somebody makes a new repository `payments` or `product-web-payments` and builds an image there
 - **THEN** it starts nowhere
 
 ### Requirement: Production asks for the permit too

@@ -1,29 +1,30 @@
-/** One of the six apps from before: its repository had only the name of the app, and its images from then still start. */
+/** One of the six apps from before: what was built under this older name of its repository still starts. */
 type Before = 'before'
-/** Only an app by the form of before. The words know it until the last app has its new name, and nothing of it starts here. */
+/** Only an app by one of the two forms of before. The words know it, and nothing of it starts here. */
 type Bare = 'bare'
 export type Name = [name: string, app: string | undefined, form?: Before | Bare]
 
 const x = (letters: number) => 'x'.repeat(letters)
-/** Sixty names that a repository can have, or that somebody would like it to have, each with the app that lives there. A person wrote the answers down, and no program: so a mistake in our words is one here too. */
+/** Some eighty names that a repository can have, or that somebody would like it to have, each with the app that lives there. A person wrote the answers down, and no program: so a mistake in our words is one here too. */
 export const NAMES: Name[] = [
-  ['app-api-payments', 'payments'], ['app-web-merchant-app', 'merchant-app'], ['app-api-practice-letters', 'practice-letters'], ['app-api-loyalty', 'loyalty'], ['app-worker-mailer', 'mailer'], ['app-job-nightly', 'nightly'], ['app-custom-legacy', 'legacy'],
+  ['product-api-payments', 'payments'], ['product-web-merchant-app', 'merchant-app'], ['product-api-practice-letters', 'practice-letters'], ['product-api-loyalty', 'loyalty'], ['product-worker-mailer', 'mailer'], ['product-job-nightly', 'nightly'], ['product-custom-legacy', 'legacy'],
   // The app is called like a type, begins like one, or looks like something of ours and is not.
-  ['app-api-api', 'api'], ['app-api-web-x', 'web-x'], ['app-web-api-payments', 'api-payments'], ['app-web-app', 'app'], ['app-api-apple', 'apple'], ['app-api-a', 'a'], ['app-api-practice', 'practice'], ['app-api-payments-pr-12', 'payments-pr-12'], [`app-api-${x(20)}`, x(20)],
-  // The form of before.
-  ['payments', 'payments', 'before'], ['practice-letters', 'practice-letters', 'before'], ['loyalty', 'loyalty', 'bare'], ['practice-owen', 'practice-owen', 'bare'], ['payments-api', 'payments-api', 'bare'], ['my-app-api-payments', 'my-app-api-payments', 'bare'],
+  ['product-api-api', 'api'], ['product-api-web-x', 'web-x'], ['product-web-api-payments', 'api-payments'], ['product-web-app', 'app'], ['product-web-product', 'product'], ['product-api-apple', 'apple'], ['product-api-products', 'products'], ['product-api-a', 'a'], ['product-api-practice', 'practice'], ['product-api-payments-pr-12', 'payments-pr-12'], [`product-api-${x(20)}`, x(20)],
+  // The two forms of before.
+  ['app-api-payments', 'payments', 'before'], ['app-web-merchant-app', 'merchant-app', 'before'], ['app-api-practice-letters', 'practice-letters', 'before'], ['payments', 'payments', 'before'], ['practice-letters', 'practice-letters', 'before'],
+  ['app-api-loyalty', 'loyalty', 'bare'], ['app-web-product', 'product', 'bare'], ['app-worker-mailer', 'mailer', 'bare'], ['loyalty', 'loyalty', 'bare'], ['product', 'product', 'bare'], ['products-api-pay', 'products-api-pay', 'bare'], ['practice-owen', 'practice-owen', 'bare'], ['payments-api', 'payments-api', 'bare'], ['my-app-api-payments', 'my-app-api-payments', 'bare'], ['my-product-api-pay', 'my-product-api-pay', 'bare'],
   // No type, or none of ours.
-  ['app-foo-payments', undefined], ['app-apis-payments', undefined], ['app-payments', undefined], ['app--payments', undefined], ['app-practice-api-x', undefined],
+  ['product-foo-payments', undefined], ['product-apis-payments', undefined], ['product-payments', undefined], ['product--payments', undefined], ['product-practice-api-x', undefined], ['app-foo-payments', undefined], ['app-payments', undefined], ['app--payments', undefined],
   // Nothing behind the type.
-  ['app-', undefined], ['app-api', undefined], ['app-api-', undefined], ['app-api-practice-', undefined],
+  ['product-', undefined], ['product-api', undefined], ['product-api-', undefined], ['product-api-practice-', undefined], ['app-', undefined], ['app-api', undefined], ['app-api-', undefined],
   // Two of them in one name.
-  ['app-api-app-web-payments', undefined], ['app-api-app-payments', undefined], ['app-app-api-payments', undefined], ['app-api-team-checkout', undefined], ['team-checkout', undefined],
-  // Capital letters, and letters that only look like ours: a Cyrillic а twice, other hyphens, and one that nobody sees.
-  ['App-api-payments', undefined], ['app-API-payments', undefined], ['app-api-Payments', undefined], ['Payments', undefined], ['app-api-p\u0430yments', undefined], ['\u0430pp-api-payments', undefined], ['app\u2010api\u2010payments', undefined], ['app-api-pay\u200bments', undefined],
+  ['product-api-product-web-payments', undefined], ['product-api-product-payments', undefined], ['product-product-api-payments', undefined], ['product-api-app-payments', undefined], ['product-app-api-payments', undefined], ['app-api-product-payments', undefined], ['app-app-api-payments', undefined], ['product-api-team-checkout', undefined], ['team-checkout', undefined], ['team-product', undefined],
+  // Capital letters, and letters that only look like ours: a Cyrillic а and о, other hyphens, and one that nobody sees.
+  ['Product-api-payments', undefined], ['product-API-payments', undefined], ['product-api-Payments', undefined], ['Payments', undefined], ['product-api-p\u0430yments', undefined], ['pr\u043educt-api-payments', undefined], ['product\u2010api\u2010payments', undefined], ['product-api-pay\u200bments', undefined],
   // More around it.
-  ['app-api-payments\n', undefined], ['evil\napp-api-payments', undefined], [' app-api-payments', undefined], ['app-api-payments ', undefined], ['app-api-payments.x', undefined], ['app-api-payments-', undefined], ['app-api--payments', undefined], ['app_api_payments', undefined], ['app-api-9lives', undefined],
+  ['product-api-payments\n', undefined], ['evil\nproduct-api-payments', undefined], [' product-api-payments', undefined], ['product-api-payments ', undefined], ['product-api-payments.x', undefined], ['product-api-payments-', undefined], ['product-api--payments', undefined], ['product_api_payments', undefined], ['product-api-9lives', undefined],
   // Too long.
-  [`app-api-${x(21)}`, undefined], [x(21), undefined],
+  [`product-api-${x(21)}`, undefined], [x(21), undefined],
   // Ours, or a word that every map of JavaScript knows.
-  ['app-api-pave', undefined], ['app-api-people', undefined], ['app-api-org', undefined], ['pave', undefined], ['app-api-constructor', undefined],
+  ['product-api-pave', undefined], ['product-api-people', undefined], ['product-api-org', undefined], ['app-api-pave', undefined], ['pave', undefined], ['product-api-constructor', undefined],
 ]
