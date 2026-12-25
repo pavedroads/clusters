@@ -141,10 +141,12 @@ test('Silence: when no figure from production has arrived for five minutes, its 
 test('a part of the platform without a copy calls somebody too', { skip }, () => play('parts', [
   put('kube_deployment_spec_replicas', { namespace: 'pave', deployment: 'pave-api' }, '1x2000'), put('kube_deployment_status_replicas_available', { namespace: 'pave', deployment: 'pave-api' }, '0x2000'),
   put('kube_statefulset_replicas', { cluster: 'production', namespace: 'openbao', statefulset: 'openbao' }, '1x2000'), put('kube_statefulset_status_replicas_ready', { cluster: 'production', namespace: 'openbao', statefulset: 'openbao' }, '0x2000'),
-  put('up', { cluster: 'production', job: 'kubelet' }, '0x2000')
+  put('up', { cluster: 'production', job: 'kubelet' }, '0x2000'),
+  // Somebody set it to no copy at all, and forgot it.
+  put('kube_deployment_spec_replicas', { cluster: 'production', namespace: 'openbao', deployment: 'letterbox-production' }, '0x2000'), put('kube_deployment_status_replicas_available', { cluster: 'production', namespace: 'openbao', deployment: 'letterbox-production' }, '0x2000')
 ], [
   { at: '4m', alarm: 'PartNotReady', rings: [] },
-  { at: '6m', alarm: 'PartNotReady', rings: [{ part: 'pave/pave-api', cluster: 'platform', tier: 'standard' }, { part: 'openbao/openbao', cluster: 'production', tier: 'critical' }] },
+  { at: '6m', alarm: 'PartNotReady', rings: [{ part: 'pave/pave-api', cluster: 'platform', tier: 'standard' }, { part: 'openbao/openbao', cluster: 'production', tier: 'critical' }, { part: 'openbao/letterbox-production', cluster: 'production', tier: 'critical' }] },
   { at: '6m', alarm: 'FiguresAreMissing', rings: [{ part: 'figures of kubelet', cluster: 'production', tier: 'critical' }] }
 ]))
 

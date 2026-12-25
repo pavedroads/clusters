@@ -26,12 +26,21 @@ A person SHALL be called when at least ten calls went wrong, 14.4 times faster t
 
 ### Requirement: An alarm is an issue
 
-An alarm SHALL open one issue, labelled `alarm`, in the repository of its app, or in `clusters` for a part of the platform. It names whoever is on call, what fails, since when, the last release and the runbook, never a customer, an amount or a log line. The same trouble opens no second one. Pave adds its number, such as INC-209, within a minute, or when it is back. A person closes it, and it opens again if the trouble goes on. One setting plugs in a phone service.
+An alarm SHALL open one issue, labelled `alarm`, in the repository of its app, or in `clusters` for a part of the platform. It names whoever is on call, what fails, since when, the last release and the runbook, never a customer, an amount or a log line. The same trouble opens no second one. Pave adds its number, such as INC-209, within a minute, or when it is back. One setting plugs in a phone service.
 
 #### Scenario: The card processor is down
 
 - **WHEN** payments and refunds both fail because of the card processor
 - **THEN** one issue names all three, and one person is called
+
+### Requirement: An alarm ends by itself
+
+The issue SHALL close five minutes after the trouble is over, and say how long it took. When the trouble comes back within a day, the same issue SHALL open again, and wait twice as long before it closes, up to an hour. While the figures of a cluster are missing, no alarm about it SHALL end. Whoever closes an issue too early finds it open again.
+
+#### Scenario: A program that starts and falls over all night
+
+- **WHEN** the letterbox stops six times between 01:00 and 04:00
+- **THEN** one issue tells the whole night, and five others were never opened
 
 ### Requirement: Strangers read issues, and can write them
 

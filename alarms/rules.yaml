@@ -128,10 +128,11 @@ spec:
     - name: alarms-of-the-platform
       interval: 30s
       rules:
+        # Also when somebody set it to no copy at all. An app may want none, a part of our own never does.
         - alert: PartNotReady
           expr: |
-            label_join(kube_deployment_status_replicas_available{namespace!~"dp-.+"} == 0 and on (cluster, namespace, deployment) kube_deployment_spec_replicas > 0, "part", "/", "namespace", "deployment")
-            or label_join(kube_statefulset_status_replicas_ready{namespace!~"dp-.+"} == 0 and on (cluster, namespace, statefulset) kube_statefulset_replicas > 0, "part", "/", "namespace", "statefulset")
+            label_join(kube_deployment_status_replicas_available{namespace!~"dp-.+"} == 0, "part", "/", "namespace", "deployment")
+            or label_join(kube_statefulset_status_replicas_ready{namespace!~"dp-.+"} == 0, "part", "/", "namespace", "statefulset")
           for: 5m
           labels: {alarm: no-copy-ready, cluster: '{{ or $labels.cluster "platform" }}', tier: '{{ if eq $labels.cluster "production" }}critical{{ else }}standard{{ end }}'}
           annotations: {says: "{{ $labels.part }}: no copy is ready."}

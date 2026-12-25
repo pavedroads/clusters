@@ -14,6 +14,7 @@ what_pave_needs() { # nothing in pave-settings is secret
     --from-file=clusters.jwks.json="$TMP/clusters.jwks.json" --from-file=approval.jwks.json=rules/trust/approval.jwks.json
   settings sign-in approval-keys --from-file=approval.jwks.json=rules/trust/approval.jwks.json
   secret platform pave records-copy id=files/records.name secret=files/records      # the copy of every run record goes there. The account can add, and take nothing away
+  secret platform pave pave-db-copies id=files/copies-platform.name secret=files/copies-platform      # the same for the copies of Pave's database
   news_key
 }
 
