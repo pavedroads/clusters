@@ -27,6 +27,13 @@ test('no container of ours has more rights than it needs, or sees a file of the 
   }
 })
 
+test('"machine up" a second time starts nothing again: no two containers build an image of the same name', () => {
+  // Compose writes the name of the container into the image. On 25 December 2026 three containers built one name, and each "machine up" was a restart of both machines, by chance.
+  const names = Object.entries(compose.services).filter(([, one]) => one.build).map(([name, one]) => one.image ?? `pavedroads-${name}`) as string[]
+  assert.ok(names.length > 1)
+  assert.deepEqual(names, [...new Set(names)])
+})
+
 test('both looks at the door know its own refusal from an answer behind it, and ask as a browser does', () => {
   const refusal = /return status 421 content-type text\/plain string "([^"]+)"/.exec(text('machine/door.cfg'))![1]
   for (const file of ['machine/check', 'machine/check-inside']) {
