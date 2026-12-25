@@ -38,7 +38,10 @@ platform           225  Pave: API, cell maker, release controller               
 platform            46  Flux, two programs                                        measured 25 + 21
 platform            48  Kyverno, one copy                                         measured
 platform            42  the program that brings blocked images                    measured
-platform            80  AI gateway                                                guess
+platform            80  our door to the model, with the stand-in behind it          guess
+platform            42  the place that starts the tasks of our agents              guess
+platform            45  the door for the agent of a person                        measured 42 on a laptop
+platform           128  a task of an agent, two at most                           guess, only while one works
 platform            42  OpenBao, the key service of Pave                          measured
 
 nonprod            60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml

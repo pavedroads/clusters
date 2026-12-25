@@ -81,6 +81,8 @@ done
 figures=$(k platform -n "$SIGNALS" exec statefulset/prometheus-openriti-observability -c prometheus -- promtool query instant http://localhost:9090 'count by (cluster) (up)' 2>&1 || true)
 for c in "${PLANES[@]}"; do has "$c: its figures arrive" "$figures" "cluster=\"$c\""; done
 
+agents/check || bad=1
+
 echo "== files"
 who=copies-staging; me() { printf 'user = "%s:%s"\n' $who "$(cat "$CLUSTERS_SECRETS/files/$who")" | curl -K - -s -o /dev/null -w '%{http_code}' --aws-sigv4 aws:amz:us-east-1:s3 "$@"; }
 at=http://127.0.0.1:8333/copies-staging/check-$RANDOM$RANDOM
