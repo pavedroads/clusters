@@ -1,6 +1,6 @@
 # clusters
 
-Three clusters and an approval machine, built from Git.
+Three clusters and an approval machine, built from Git. What it promises, and how far it is: [the spec](openspec/changes/run-the-clusters/proposal.md), and [what is done and what is not](openspec/changes/run-the-clusters/tasks.md).
 
 Everything that has to run before the first app can: one cluster for the platform itself, one for development and staging, one for production. Beside them stand our own stores of images and files, and one door for every name. On its own machine, out of reach of all three, a yes becomes a signature.
 
@@ -26,6 +26,13 @@ Two things are not there yet, because they are yours to bring:
 - **The program of the approval page** lives in [guardrails](https://github.com/pavedroads/guardrails), folder `approval/`. `approval/up` there brings it into the approval machine. Until then its link on the entrance page answers nothing.
 - **Your own key for permits.** `rules/trust/permit.pub` and `approval.jwks.json` are the public halves of our approval machine. The key service of yours prints its own two at its first start: put them there, then `./up programs`, and the last check believes your yes and not ours.
 
+What nobody can do with it yet:
+
+- Go back by hand while Pave is down. The way is there and was tried with a key that a program held, but no person has such a key.
+- Lose the disk and keep the data. The copies of the databases lie outside the clusters, and on the same disk.
+- Hear of an app that knocks on many closed doors. That alarm can't ring before Cilium has started once more.
+- Trust these lines on another computer. Nobody has followed them on a second one.
+
 Something you want different on your computer goes into `~/pavedroads/settings`, see [settings.example](machine/settings.example). `machine/machine` without a word names all it can do.
 
 **Everything is down, and you sit at the computer of the demo?** The folder `machine/` lies there in `~/pavedroads/machine`. `cd ~/pavedroads/machine && ./machine` says what it can do, `./machine restart clusters` switches the three clusters off and on. Four minutes later everything runs again, and nobody has to touch it. Inside the machine, this repository lies in `/srv/clusters`.
@@ -41,7 +48,7 @@ The last step, `rules`, switches the last check on: from then on only signed pro
 | `./down` | the keys (`/srv/secrets`), the copies and files of apps (`/srv/files`), our images with their permits (`/srv/signed-store`). `./up` makes the clusters again with them | what stands only on the disks of the clusters: the values in OpenBao, so also the key of the App `pave`, the lines and figures, and of every database the last minutes. `./up` brings Pave's and that of the sign-in back from their copies. Those of the apps need one line each: `copies/back` |
 | `./down --with-data` | the images that others built (`/srv/store`), because it takes long to fetch them again | everything else. Nobody can bring it back |
 
-No computer for that? `npm ci && npm test` looks at every file here, with Node 26, in half a minute. The checks of the alarms need Docker too.
+No computer for that? `npm ci && npm test` looks at every file here, with Node 26, in about a minute. The checks of the alarms need Docker too.
 
 ## What is where
 
