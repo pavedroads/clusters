@@ -64,3 +64,11 @@ test('the door for looks knows the same tool and the same key as the last check'
   assert.deepEqual(role.rules.flatMap((rule: any) => rule.resources.map((what: string) => `${what}: ${rule.verbs.join(', ')}`)), ['namespaces: list', 'pods: get, list', 'pods/ephemeralcontainers: patch', 'pods/attach: get, create'], 'no command in an app, no secret, no lines of an app')
   for (const cluster of ['nonprod', 'production']) { assert.ok(values(cluster).platform.includes('look-door')); assert.ok(values(cluster).named.includes(/look-door@(sha256:[0-9a-f]{64})/.exec(door)![1]!)) }
 })
+
+test('a look ends when its yes says so: the tool reads its end from its name, and the last check compares that name with the permit', () => {
+  const rule = parseAllDocuments(render(readFileSync(new URL('sec-01-look.yaml', templates), 'utf8'), values('production'), root, key))[0]!.toJS().spec
+  assert.match(rule.variables.find((one: any) => one.name === 'names').expression, /\.map\(c, c\.name\)$/)
+  assert.ok(rule.validations.some(({ expression }: any) => expression.includes("variables.names.all(n, n == 'look-' + string(int(timestamp(p.end))))")))
+  assert.match(text('look-door/door.ts'), /name = `look-\$\{end\}`/, 'the door gives it the same name')
+  assert.match(text('programs/look-door.yaml'), /!has\(c\.command\) && !has\(c\.args\) && !has\(c\.env\) && !has\(c\.envFrom\) && !has\(c\.volumeMounts\)/, 'and starts it as it is')
+})
