@@ -349,6 +349,12 @@ test('the whole program: reads org, brings the sign-in in step, and carries out 
   const changes = f.log.length
   assert.equal(await send(order({ order: 'in', name: 'yuki-tanaka' })), 200)
   assert.deepEqual([f.user('yuki-tanaka').enabled, f.log.slice(changes)], [true, []], 'whoever is not out stays signed in when somebody lets them in')
+  // Let in again: whoever hears "done" can sign in from then on. While GitHub is silent nobody can read their line, so it is not done yet.
+  renameSync(join(folder, 'org.tgz'), join(folder, 'org-away.tgz'))
+  const back = order({ order: 'in' })
+  assert.deepEqual([await send(back), await send(back), f.user('owen-price').enabled], [503, 503, false])
+  renameSync(join(folder, 'org-away.tgz'), join(folder, 'org.tgz'))
+  assert.deepEqual([await send(back), f.user('owen-price').enabled], [200, true])
   assert.match(said, /owen-price was put out by amara-mensah/)
   assert.equal(said.split('it works again').length, 2)
   const { publicKey: another } = generateKeyPairSync('ed25519')
