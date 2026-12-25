@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# blocked/add sha256:... [R-1093]    blocks one image in all three clusters, in the same second. By hand, on the machine of the clusters.
+# For the hour in which Pave or GitHub is down. On every other day Security blocks it with Pave, and the clusters hear of it by themselves.
+cd "$(dirname "$0")/.." || exit 1; . ./lib.sh
+[[ "${1:-}" =~ ^sha256:[0-9a-f]{64}$ && "${2:-}" =~ ^(R-[0-9]+)?$ ]] || { echo "Say which image: blocked/add sha256:<64 letters>, and the number of the run record if there is one: R-1093"; exit 2; }
+line=$(jq -nc --arg image "${1#sha256:}" --arg record "${2:-}" '{data: {($image): $record}}') bad=0
+for c in "${CLUSTERS[@]}"; do      # one that does not answer holds up none of the others
+  if k "$c" -n flux-system patch configmap blocked --type merge -p "$line" > /dev/null; then echo "$c: starts it no more"; else echo "$c: NOT blocked here. Run this again when it answers"; bad=1; fi
+done
+echo "What runs already goes on. Who runs it: blocked/ask $1"
+echo "Now bring the same line onto main of guardrails, into blocked.yaml, or an alarm asks after an hour why it stands only here:"
+echo "- $1${2:+ # $2}"
+exit $bad

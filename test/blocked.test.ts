@@ -125,6 +125,18 @@ describe('an image that Security blocks', { skip }, () => {
     assert.deepEqual(lines(), { [C]: 'R-1110' })
   })
 
+  test('Pave and GitHub are down, and Security blocks an image by hand: it counts at once, also when one cluster is silent', async () => {
+    const letters = 'e'.repeat(64), add = (silent: string, ...words: string[]) => { const { status, stdout } = spawnSync('bash', [`${root}blocked/add`, ...words], { encoding: 'utf8', env: { ...process.env, SILENT: silent, PATH: `${folder}:${process.env.PATH}` } }); return { status, said: stdout.trim().split('\n') } }
+    assert.ok(start('by-hand', letters).ok)
+    for (const wrong of [[], ['latest'], [`sha256:${letters}`, 'because']]) assert.equal(add('', ...wrong).status, 2)
+    const { status, said } = add('k3d-nonprod', `sha256:${letters}`, 'R-1120')
+    assert.deepEqual(said.slice(0, 3), ['platform: starts it no more', 'nonprod: NOT blocked here. Run this again when it answers', 'production: starts it no more'])
+    assert.deepEqual([status, said.at(-1)], [1, `- sha256:${letters} # R-1120`], 'somebody runs it again for the silent one, and brings this line to guardrails')
+    await until('the image is refused', () => !start('by-hand', letters).ok, 3)
+    refused(start('by-hand', letters), /Ask why with: pave why R-1120/)
+    assert.equal(add('', `sha256:${letters}`, 'R-1120').status, 0, 'the same line once more harms nothing')
+  })
+
   test('without its list a cluster starts nothing, so a lost list is never an open door', async () => {
     must(['delete', 'validatingadmissionpolicybinding', 'sec-01-blocked-list'])      // an attacker with every right
     await until('the list is gone', () => kubectl(['delete', ...LIST]).ok)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Does somebody notice when something breaks? Breaks one thing in "production" that harms nobody, waits until its alarm rings, keeps it broken a little, and mends it.
-#   alarms/try calls [APP]     every call to a program that nobody needs goes wrong. Its alarm is for APP, or for practice-letters
+# Does somebody notice when something breaks? Breaks one thing that harms nobody, waits until its alarm rings, keeps it broken a little, and mends it.
+#   alarms/try copy [APP]      an app has no copy that is ready. It is a place in "nonprod" that only looks like APP in production, or like practice-letters
 #   alarms/try part            the letterbox of production has no copy. Nobody can set a secret value there meanwhile
 #   alarms/try figures         nobody sends the figures of production. No release there while it lasts
 # It stays broken for KEEP seconds after the alarm rings (180), so that the look from outside sees it twice. Whatever ends this program, the thing is mended.
@@ -8,17 +8,17 @@
 cd "$(dirname "$0")/.." || exit; . ./lib.sh
 what=${1:-} app=${2:-practice-letters} ns=dp-trial-of-alarms-production-00000000 keep=${KEEP:-180}
 say() { echo "$(date -u +%T) $*"; }
-image() { k production get deployments -A -l "openriti.dev/component=$1-api" -o json | jq -er '.items[0].spec.template.spec.containers[0].image'; }      # the practice apps run there already
-ringing() { curl -s -m 10 -H "Host: metrics.$ADDRESS:$PORT" "http://127.0.0.1:$PORT/api/v1/alerts" | jq -r '.data.alerts[] | select(.state == "firing" and .labels.cluster == "production") | [.labels.alertname, .labels.app, .labels.part] | join(" ")'; }
+ringing() { curl -s -m 10 -H "Host: metrics.$ADDRESS:$PORT" "http://127.0.0.1:$PORT/api/v1/alerts" | jq -r --arg c "${1:-production}" '.data.alerts[] | select(.state == "firing" and .labels.cluster == $c) | [.labels.alertname, .labels.app, .labels.part] | join(" ")'; }
 
 case $what in
-  calls)
-    rings() { ringing | grep -q "^CallsFail $app "; }
-    mend_it() { k production delete namespace "$ns" --ignore-not-found --timeout=120s > /dev/null; }
+  copy)      # the last check starts none of our images in a strange place, so this one never gets a copy
+    rings() { ringing nonprod | grep -q "^NoCopyReady $app "; }
+    mend_it() { k nonprod delete namespace "$ns" --ignore-not-found --timeout=120s > /dev/null; }
     break_it() {
-      local fails calls; fails=$(image practice-app); calls=$(image practice-caller)
-      sed "s|THE_APP|$app|g; s|THE_PLACE|$ns|g; s|IMAGE_THAT_FAILS|$fails|; s|IMAGE_THAT_CALLS|$calls|" alarms/try.yaml | k production apply -f - > /dev/null
-      k production -n "$ns" rollout status deployment --timeout=120s > /dev/null
+      jq -n --arg app "$app" --arg ns "$ns" '{apiVersion: "v1", kind: "List", items: [
+        {apiVersion: "v1", kind: "Namespace", metadata: {name: $ns, labels: {"openriti.dev/environment": "production", "pavedroads.dev/app": $app, "pavedroads.dev/tier": "critical"}}},
+        {apiVersion: "apps/v1", kind: "Deployment", metadata: {name: ($app + "-api"), namespace: $ns}, spec: {selector: {matchLabels: {trial: "copy"}}, template: {metadata: {labels: {trial: "copy"}},
+          spec: {automountServiceAccountToken: false, containers: [{name: "main", image: "store.pavedroads.internal/pavedroads/nobody-made-this:trial"}]}}}}]}' | k nonprod apply -f - > /dev/null
     } ;;
   part)
     rings() { ringing | grep -q '^PartNotReady  openbao/letterbox-production$'; }

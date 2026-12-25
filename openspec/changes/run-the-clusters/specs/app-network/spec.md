@@ -51,9 +51,9 @@ A program SHALL get an answer only for the names that its app file opens, becaus
 - **WHEN** a hacked package in payouts looks up a name that starts with an account number
 - **THEN** it gets no answer, and no server outside sees the name
 
-### Requirement: Encrypted, and both sides proven
+### Requirement: Encrypted, and the caller proves who it is
 
-Calls between cells SHALL be encrypted on their way between machines. Each side SHALL be known by a proof from the cluster, never by its address or what it says about itself. A pass from the cluster tells the called app who calls, so it can check each action itself (`golden-paths/starter-code`).
+Calls between cells SHALL be encrypted on their way between machines. The caller SHALL be known by a proof from the cluster, never by its address or what it says about itself. A pass from the cluster tells the called app who calls, so it can check each action itself (`golden-paths/starter-code`). The called app shows no proof of its own: the network alone knows which program stands behind a name, and only the cluster can change that.
 
 #### Scenario: Somebody says they are refunds
 
