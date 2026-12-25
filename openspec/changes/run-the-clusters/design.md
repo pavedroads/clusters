@@ -15,7 +15,7 @@ The demo runs in two virtual machines on one computer. On 25 December both stood
 
 **One entrance,** port 7080, with a fixed list of names. A browser takes `pavedroads.localhost` to its own computer and trusts it without a certificate. Kubernetes gets no sign-in of its own here: Platform uses SSH (`org/strong-accounts`), everybody else the portal and `pave`.
 
-**The size:** about 6 GB each for platform and production, 5 for non-production, 3 for the system and the stores. It just fits, because our five apps are in Node, and Java takes more. Most lines are guesses.
+**The size:** about 6.5 GB for platform, 7 for production, 5.5 for non-production, 3 for the system and the stores. It just fits, because our five apps are in Node, and Java takes more. Most lines are guesses.
 
 **Two clusters, three registrations.** For OpenRiti a secret store belongs to a registration, so development and staging share a cluster and are registered apart.
 
@@ -39,7 +39,7 @@ The demo runs in two virtual machines on one computer. On 25 December both stood
 
 ## Risks / Trade-offs
 
-- [It does not fit into 20 GB] → fewer apps at a time, then one node for production.
+- [It does not fit into 22 GB] → fewer apps at a time, then one node for production.
 - [One of the two open proofs fails] → `tasks.md` has a second way for each.
 - [Somebody holds the platform cluster] → they start nothing of their own, read no secret and delete no data, but they can stop every app, and change settings and doors.
 - [Somebody holds the computer, or may start containers on it] → they hold the keys too: its own chip, or a person, opens them at each start. A stolen disk alone opens none.

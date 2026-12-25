@@ -8,7 +8,7 @@ The two sealed virtual machines that carry the demo on one computer.
 
 ### Requirement: Two virtual machines, nothing installed
 
-The three clusters SHALL run in one virtual machine (20 GB of memory, 12 threads) and the approvals in a second (2 GB, 2 threads). The computer needs Linux, Docker and KVM, and nothing SHALL be installed on it.
+The three clusters SHALL run in one virtual machine (22 GB of memory, 12 threads) and the approvals in a second (2 GB, 2 threads). The computer needs Linux, Docker and KVM, and nothing SHALL be installed on it.
 
 #### Scenario: A computer in use
 
@@ -62,9 +62,9 @@ When the computer restarts, each virtual machine SHALL stop properly, and then e
 
 ### Requirement: The size is a list
 
-A list SHALL say how much memory each piece may take, and a check SHALL refuse more than 20 GB for the clusters and what stands beside them. That is room for our five apps in Node, two copies in production, three at a time in development. A piece that wants more than its line SHALL stop alone.
+A list SHALL say how much memory each piece may take, and a check SHALL refuse more than 22 GB for the clusters and what stands beside them. That is room for our five apps in Node: two copies of each and two releases at once in production, three apps at once in development. A piece that wants more than its line SHALL stop alone.
 
 #### Scenario: Room for more lines
 
-- **WHEN** Elin gives the log lines 1 GB more, and the list adds up to 21 GB
+- **WHEN** Elin gives the log lines 1 GB more, and the list adds up to 23 GB
 - **THEN** the check refuses, and names the largest pieces
