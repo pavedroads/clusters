@@ -27,6 +27,12 @@ test('it reads no secret and no line of a log, opens no shell, starts nothing wi
   for (const { rules } of roles) for (const { verbs } of rules) for (const verb of ['*', 'escalate', 'bind', 'impersonate']) assert.ok(!verbs.includes(verb), verb)
 })
 
+test('./check asks the running clusters for the right things: "can-i get pods/log" would ask for a pod with the name "log", and say yes', () => {
+  const asked = [...text('check').matchAll(/for what in (.*?); do/g)].flatMap(hit => [...hit[1]!.matchAll(/"([^"]+)"/g)].map(it => it[1]!))
+  assert.ok(asked.length > 5)
+  for (const what of asked) assert.ok(!what.includes('/'), what)
+})
+
 test('and still brings an app', () => {
   for (const [group, what] of [['', 'namespaces'], ['apps', 'deployments'], ['batch', 'cronjobs'], ['external-secrets.io', 'externalsecrets'], ['cilium.io', 'ciliumnetworkpolicies'], ['postgresql.cnpg.io', 'clusters']] as const) assert.ok(may('patch', group, what), what)
 })

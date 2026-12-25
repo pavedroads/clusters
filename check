@@ -43,7 +43,7 @@ echo "== the links"
 for p in development staging production; do is "the link to $p stands" "$(k platform get clusterdataplane "$p" -o jsonpath='{.status.agentConnection.connected}')" true; done
 who=system:serviceaccount:openriti-data-plane:cluster-agent-dataplane      # as whom the platform comes into the other two
 for c in "${PLANES[@]}"; do
-  for what in "get secrets" "get pods/log" "create pods/exec" "create pods" "create serviceaccounts/token" "create rolebindings" "create clusterroles"; do
+  for what in "get secrets" "list secrets" "get pods --subresource=log" "create pods --subresource=exec" "create pods" "create serviceaccounts --subresource=token" "create rolebindings" "create clusterroles"; do      # "pods/log" would ask for a pod with the name "log"
     is "$c: the platform may not $what" "$(k "$c" auth can-i $what --all-namespaces --as "$who" 2>/dev/null || true)" no
   done
   is "$c: the platform may bring an app" "$(k "$c" auth can-i create deployments.apps --all-namespaces --as "$who" 2>/dev/null || true)" yes
