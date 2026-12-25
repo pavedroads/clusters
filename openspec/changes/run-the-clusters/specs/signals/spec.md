@@ -8,7 +8,7 @@ Lines, figures and traces of every app: there without setting them up, without p
 
 ### Requirement: There from the first start
 
-Lines, processor, memory and what the cost is counted from SHALL be there from the first start of a component. Calls, failures, speed and traces SHALL be there from its first call. A team sets nothing up. Each line says from which app, component, version and environment it comes.
+Lines, processor, memory and what the cost is counted from SHALL be there from a component's first start, and calls, failures, speed and traces from its first call. A team sets nothing up. Each line names its app, component, version and environment.
 
 #### Scenario: Owen's first component
 
@@ -30,16 +30,16 @@ A list SHALL name the fields that may stay in lines, traces and figures. Everyth
 
 #### Scenario: A name in a line
 
-- **WHEN** payouts prints a line with the fields `customer` and `account`, which are not on the list
+- **WHEN** payouts prints a line with `customer` and `account`, which are not on the list
 - **THEN** Ravi reads that two fields are hidden, and nobody finds them in the store
 
 ### Requirement: The same answer at every door
 
-Who may read SHALL follow from `data` in the app file. `confidential`: its own team, and whoever is on call. `internal`: all of us, but no guest. `public`: anybody. The command, the portal and an agent get the same answer, and an agent gets no more than the person who asked it. What somebody reads of an app that is not their team's is written down.
+Who may read SHALL follow from `data` in the app file. `confidential`: its own team, and whoever is on call. `internal`: all of us, but no guest. `public`: anybody. The command, the portal and an agent get the same answer, an agent no more than whoever asked it. What somebody reads of an app that is not their team's is written down.
 
 #### Scenario: Chloe's week on call
 
-- **WHEN** Chloe of Settlement reads the lines of refunds, an app of Checkout, in the week on call
+- **WHEN** Chloe, of Settlement and on call, reads the lines of refunds
 - **THEN** they see them, and Checkout sees that they looked
 - **AND** a week later the same question is refused
 
@@ -49,7 +49,7 @@ Other lines and traces SHALL be deleted after 30 days, in the small demo after 3
 
 #### Scenario: The auditor asks for September
 
-- **WHEN** in December the auditor asks for the lines of the release R-1077 in September
+- **WHEN** in December the auditor asks for the lines of R-1077 in September
 - **THEN** the lines are gone, and `specs/run-record` still says who, what and when
 
 ### Requirement: A blocked call explains itself
@@ -59,7 +59,7 @@ Each call and lookup that `clusters/app-network` blocks SHALL stand among the li
 #### Scenario: Payouts and payments
 
 - **WHEN** `api` of payouts calls payments, which is not open to payouts
-- **THEN** `pave app logs payouts` shows "api called payments: blocked", and that payments is not open to payouts
+- **THEN** `pave app logs payouts` shows "api called payments: blocked", and why
 
 ### Requirement: An app never waits for its signals
 
