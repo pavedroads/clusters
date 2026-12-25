@@ -36,6 +36,7 @@ spec:
               subjectRegExp: '^https://github\.com/{{ORG}}/workflows/\.github/workflows/tool\.yml@refs/tags/({{TOOL_VERSIONS}})$'
           additionalExtensions:
             sourceRepositoryOwnerIdentifier: '{{OWNER}}'
+            sourceRepositoryRef: refs/heads/main
             runnerEnvironment: github-hosted
         trustedRoot: {value: {{TRUSTED_ROOT}}}
   variables:

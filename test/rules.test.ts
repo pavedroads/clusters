@@ -36,6 +36,29 @@ test('a program of ours needs no second line: its file says where it starts, and
   for (const beside of ['outward', 'by-hand']) assert.ok(values('production').named.includes(digest(beside)), `${beside} stands beside the apps, so its digest is named`)
 })
 
+test('a program of ours is asked for the record of our shared build wherever it stands, also where the cluster itself starts', () => {
+  const rule = (name: string, cluster: string) => parseAllDocuments(render(readFileSync(new URL(name, templates), 'utf8'), values(cluster), root, key))[0]!.toJS().spec
+  const holds = (spec: any, space: string): boolean => spec.matchConstraints.namespaceSelector.matchExpressions.every((one: any) => one.operator === 'In' ? one.values.includes(space) : !one.values.includes(space))
+  let looked = 0
+  for (const cluster of ['platform', 'nonprod', 'production']) for (const text of programs) {
+    if (!/^# clusters: (.+)$/m.exec(text)![1]!.split(' ').includes(cluster)) continue
+    for (const one of text.split(/^---$/m)) {
+      const space = /^(?:metadata: *\{.*\b| {2})namespace: *([a-z0-9-]+)/m.exec(one)?.[1]
+      if (!space || !/^ *(?:- )?image: *\S*\/pavedroads\/(?!images\/)/m.test(one)) continue
+      const asked = ['sec-01-ours.yaml', 'sec-01-tools.yaml'].filter(name => holds(rule(name, cluster), space))
+      assert.equal(asked.length, 1, `${cluster}: a program of ours in ${space} is asked by ${asked.length} rules`)
+      for (const { cosign: { keyless: { identities: [who], additionalExtensions: from } } } of rule(asked[0]!, cluster).attestors) {
+        assert.match(who.subjectRegExp, /\/workflows\/tool\\\.yml@refs\/tags\//)
+        assert.equal(from.sourceRepositoryRef, 'refs/heads/main', 'made from main, and from no other branch')
+      }
+      looked++
+    }
+  }
+  assert.ok(looked > 12)
+  // A database, or OpenBao, has to start before this check can answer. So Kubernetes asks Kyverno only about a pod with a program of ours.
+  assert.match(rule('sec-01-ours.yaml', 'platform').matchConditions[0].expression, /exists\(c, c\.image\.contains\('\/pavedroads\/'\) && !c\.image\.contains\('\/pavedroads\/images\/'\)\)$/)
+})
+
 test('every image that a file starts where the clusters themselves start is on the list of its cluster', () => {
   let looked = 0
   for (const file of files.filter(file => /\.ya?ml$/.test(file.path) && !/^(rules|machine|\.github)\/|\/check\/|\/test\//.test(file.path))) for (const one of objects(file)) {
