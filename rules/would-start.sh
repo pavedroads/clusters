@@ -8,7 +8,8 @@ show() { # show any|rule: reads pods, one on a line. "rule": only a no of our ow
   local pod said right
   while read -r pod; do
     all=$((all + 1)); right=yes
-    said=$("${k[@]}" create --dry-run=server -f - <<< "$pod" 2>&1 > /dev/null) || { [ "$1" = rule ] || right=no; }
+    # A full room says nothing about the check: Kubernetes counts last, after every rule has answered. The pod that runs there leaves its place first.
+    said=$("${k[@]}" create --dry-run=server -f - <<< "$pod" 2>&1 > /dev/null) || { [ "$1" = rule ] || grep -q 'is forbidden: exceeded quota: ' <<< "$said" || right=no; }
     if [ $right = no ] || grep -q SEC-01 <<< "$said"; then bad=$((bad + 1)); printf '%s\n    %s\n' "$(jq -r '.metadata.namespace + "/" + .metadata.name' <<< "$pod")" "$(head -c 600 <<< "$said")"; fi
   done
 }
