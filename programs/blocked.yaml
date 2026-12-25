@@ -137,7 +137,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: blocked
-          image: store.pavedroads.internal/pavedroads/blocked@sha256:5873456afdb60ed5f810174a518f0f521cd1d9c5cb06b44397cfbc749bedf06e
+          image: store.pavedroads.internal/pavedroads/blocked@sha256:b3a7373b6ebae2f8374a473cdc444a622e838e2514f7ecba2c6039bd88c2e679
           env:
             - {name: NODE_OPTIONS, value: --max-old-space-size=48}
             - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
