@@ -127,7 +127,7 @@ spec:
         - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 20}
       containers:
         - name: by-hand
-          image: ghcr.io/pavedroads/by-hand:0.0.2@sha256:f476540cd72e9b04a7623757ac1584f889563067aa82d5c763558c51b2d75993
+          image: store.pavedroads.internal/pavedroads/by-hand@sha256:7c294c2483b217a01f9214b7ce06dcbda203e5974b16ff7284ebf3b76fcee3f2
           env:
             - {name: ADDRESS, value: "http://by-hand.production.pavedroads.localhost:7080"}
             - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}

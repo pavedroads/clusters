@@ -34,7 +34,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: people
-          image: ghcr.io/pavedroads/people:0.1.3
+          image: store.pavedroads.internal/pavedroads/people@sha256:65fa15cbde8b1ef72625c574368644c2354fb303874e302eaaad61ed6582b6dc
           env:
             - {name: ORG, value: pavedroads/org}
             - {name: REALM, value: "http://keycloak.sign-in.svc.cluster.local:8080/realms/pavedroads"}

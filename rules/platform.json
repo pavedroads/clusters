@@ -8,7 +8,7 @@
   "onlyNamed": false,
   "start": ["kube-system", "kyverno", "cert-manager", "openbao", "cnpg-system", "flux-system", "openriti-control-plane", "openriti-observability-plane", "sign-in", "pave", "check"],
   "platform": [],
-  "look": "store.pavedroads.internal/pavedroads/look@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "look": "store.pavedroads.internal/pavedroads/look@sha256:f44e6e5402abec2e06ad1d485e6e0f904e70c8e3eff79d0d1c28e17cf4c877c3",
   "mounts": ["/config", "/secrets", "/data", "/tmp"],
   "starts": []
 }
