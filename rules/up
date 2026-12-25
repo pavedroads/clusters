@@ -28,9 +28,10 @@ guard() { # what Security blocked, and which versions of the shared build count,
   done
 }
 
-files() { # files CLUSTER: the rules of this cluster, filled in, below $TMP
+files() { # files CLUSTER [running]: the rules of this cluster, filled in, below $TMP. "running": the programs of ours that run there now stay on the list too, until the next time
   local ours; mapfile -t ours < <(grep -l '^# clusters: ' programs/*.yaml sign-in/*.yaml link/*.yaml)      # each says where it runs, and names its images by digest
-  mkdir -p "$TMP/trust" "$TMP/rules/$1"; guard
+  mkdir -p "$TMP/trust" "$TMP/rules/$1"; guard; : > "$TMP/trust/running.txt"
+  [ "${2:-}" != running ] || k "$1" get pods --all-namespaces --field-selector status.phase=Running -o json | jq -r '.items[] | .metadata.namespace + " " + (.spec | .containers[], .initContainers[]? | .image)' | sort -u > "$TMP/trust/running.txt"
   cp rules/trust/trusted_root.json "$TMP/trust/"
   if [ -s "$PERMIT" ]; then cp "$PERMIT" "$TMP/trust/permit.pub"; else
     echo "$PERMIT is not here yet: the rules take a key that nobody has, so production starts no app" >&2
@@ -66,7 +67,7 @@ rules() { # Where the check is on, the new rules count at once. Everywhere else 
   lists
   for c in "${CLUSTERS[@]}"; do
     files "$c"; on=$(refuses "$c")
-    if [ "$on" = yes ]; then put "$c"; else new+=("$c"); put "$c" warn; fi
+    if [ "$on" = yes ]; then files "$c" running; put "$c"; else new+=("$c"); put "$c" warn; fi      # only where the check is on already: there it let in whatever runs
   done
   look || { echo "Something would not start again, see above. ${new[*]:-Nothing} was not switched on." >&2; return 1; }
   for c in "${new[@]}"; do files "$c"; put "$c"; echo "$c refuses from now on"; done

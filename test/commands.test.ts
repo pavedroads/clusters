@@ -78,6 +78,16 @@ test('"rules/up on nonprod" switches on one cluster, after a look at it, and lea
   assert.equal(readFileSync(join(folder, 'applied'), 'utf8').split('\n').length, 3)
 })
 
+test('where the check is on, "rules/up" hands over what runs there now. Where it is off, whatever runs gets onto no list', () => {
+  play('docker', `for a; do case $a in *:/out) out=\${a%:/out} ;; *:/trust:ro) trust=\${a%:/trust:ro} ;; esac; done; cat "$trust/running.txt" >> "${folder}/handed"; mkdir -p "$out/nonprod"; echo "validationActions: [Deny]" > "$out/nonprod/a.yaml"`)
+  play('curl', 'exit 1'); play('helm', 'echo "[]"')
+  const kubectl = (stands: string): void => play('kubectl', `case "$*" in *"get pods"*) echo '{"items":[{"metadata":{"name":"a","namespace":"outward"},"spec":{"containers":[{"image":"the-older-one"}]}}]}' ;; *" get "*) echo '{"items":[{"spec":{"validationActions":["${stands}"]}}]}' ;; *"dry-run"*) cat > /dev/null ;; esac`)
+  kubectl('Deny'); bash('rules/up on nonprod')
+  assert.equal(readFileSync(join(folder, 'handed'), 'utf8'), 'outward the-older-one\n')
+  rmSync(join(folder, 'handed')); kubectl('Warn'); bash('rules/up on nonprod')
+  assert.equal(readFileSync(join(folder, 'handed'), 'utf8'), '')
+})
+
 test('"./down" keeps the data, says what is lost, and takes the data only for a word', () => {
   for (const name of ['docker', 'k3d', 'systemctl']) play(name)
   play('sudo', 'case "$1" in rm) shift; for a; do case "$a" in /etc/*|-*) ;; *) rm -rf "$a" ;; esac; done ;; esac')

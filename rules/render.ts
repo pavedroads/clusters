@@ -42,15 +42,16 @@ export function security(versions: string, blocked: string): Pick<Values, "appVe
 }
 
 /** Our own programs. Their files name each one by its digest, so a new version needs no second line here. Where the cluster itself starts, the whole name counts. Beside the apps the digest does. */
-export function ours(files: string[], cluster: string, start: string[]): Pick<Values, "startImages" | "named"> {
-  const startImages = new Set<string>(), named = new Set<string>();
+/** `running` says what runs there right now, "namespace image" on a line. Between a new list and the new program the older one could not start again, so it stays on the list until the next time. */
+export function ours(files: string[], cluster: string, start: string[], running: string[] = []): Pick<Values, "startImages" | "named"> {
+  const startImages = new Set<string>(), named = new Set<string>(), names = new Set<string>(), spaces = new Set(start), nameOf = (image: string): string => image.split("@")[0]!.replace(/:[^/]*$/, "");
   for (const text of files) {
     const places = text.match(/^# clusters: (.+)$/m)?.[1]?.split(" ") ?? [];
     if (!places.includes(cluster)) continue;
     // The portal is only a part of somebody else's chart, so its file says "repository" and "tag" and names no namespace. It stands where the cluster itself starts.
     for (const [, name, tag] of text.matchAll(/^ *repository: *(\S+)\n *tag: *(\S+)$/gm)) {
       if (!DIGEST.test(tag!.split("@")[1] ?? "")) throw new Error(`${name}:${tag}: a program of ours is named by its digest`);
-      startImages.add(`${name}:${tag}`);
+      startImages.add(`${name}:${tag}`); names.add(name!);
     }
     for (const one of text.split(/^---$/m)) {
       const space = one.match(/^(?:metadata: *\{.*\b|  )namespace: *([a-z0-9-]+)/m)?.[1];
@@ -58,8 +59,14 @@ export function ours(files: string[], cluster: string, start: string[]): Pick<Va
         const digest = image!.split("@")[1] ?? "";
         if (!DIGEST.test(digest) || !space) throw new Error(`${image}: a program of ours is named by its digest, in a namespace`);
         if (start.includes(space)) startImages.add(image!); else named.add(digest);
+        names.add(nameOf(image!)); spaces.add(space);
       }
     }
+  }
+  for (const [space, image] of running.map(line => line.split(" ") as [string, string])) {
+    const digest = image.split("@")[1] ?? "";
+    if (!names.has(nameOf(image)) || !spaces.has(space) || !DIGEST.test(digest)) continue;      // not a program that our files bring here
+    if (start.includes(space)) startImages.add(image); else named.add(digest);
   }
   return { startImages: [...startImages], named: [...named] };
 }
@@ -69,7 +76,7 @@ if (import.meta.main) {
   const read = (path: string): string => readFileSync(path, "utf8"), list = (path: string): string[] => existsSync(path) ? lines(read(path)) : [];
   const own = JSON.parse(read(file!)) as Values;
   const values: Values = { ...own, ...security(read(`${guardrails}/build-versions.yaml`), read(`${guardrails}/blocked.yaml`)), startImages: list(`${here}/start-images/${own.cluster}.txt`), named: list(`${here}/named/${own.cluster}.txt`) };
-  const mine = ours(programs.map(read), own.cluster, own.start);
+  const mine = ours(programs.map(read), own.cluster, own.start, list(`${trust}/running.txt`));
   values.startImages.push(...mine.startImages); values.named.push(...mine.named);
   mkdirSync(to!, { recursive: true });
   for (const name of readdirSync(from).sort()) {

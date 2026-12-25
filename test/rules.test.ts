@@ -85,6 +85,17 @@ test('a program of ours without a digest is refused', () => {
   assert.deepEqual(ours([file(`ghcr.io/pavedroads/letterbox@sha256:${'0'.repeat(64)}`)], 'platform', ['openbao']), { startImages: [], named: [] })
 })
 
+test('between a new list and the new program the older one can still start again. Nothing else gets onto the list by running', () => {
+  const at = (name: string, n: number) => `store.pavedroads.internal/pavedroads/${name}@sha256:${String(n).repeat(64)}`
+  const file = (name: string, space: string) => `# clusters: production\nkind: Deployment\nmetadata:\n  name: x\n  namespace: ${space}\nspec:\n  image: ${at(name, 2)}\n`
+  const running = [`openbao ${at('letterbox', 1)}`, `outward ${at('outward', 1)}`, `outward ${at('outward', 2)}`,
+    `openbao ${at('images/openbao', 1)}`, `openbao ghcr.io/somebody/letterbox@sha256:${'3'.repeat(64)}`, 'openbao store.pavedroads.internal/pavedroads/letterbox:latest', `dp-payments ${at('payments', 1)}`, `dp-payments ${at('letterbox', 3)}`]
+  assert.deepEqual(ours([file('letterbox', 'openbao'), file('outward', 'outward')], 'production', ['openbao'], running),
+    { startImages: [at('letterbox', 2), at('letterbox', 1)], named: [2, 1].map(n => `sha256:${String(n).repeat(64)}`) })
+  const portal = '# clusters: platform\nbackstage:\n  image:\n    repository: store.pavedroads.internal/pavedroads/portal\n    tag: bbbbbbb@sha256:' + '2'.repeat(64) + '\n', older = `store.pavedroads.internal/pavedroads/portal:aaaaaaa@sha256:${'1'.repeat(64)}`
+  assert.ok(ours([portal], 'platform', ['openriti-control-plane'], [`openriti-control-plane ${older}`]).startImages.includes(older), 'the portal, whose file names no namespace')
+})
+
 test('the door for looks knows the same tool and the same key as the last check', () => {
   const door = text('programs/look-door.yaml'), tools = [...door.matchAll(/\S+\/pavedroads\/look@sha256:[0-9a-f]{64}/g)].map(hit => hit[0].replace(/^["']/, ''))
   for (const cluster of ['nonprod', 'production']) for (const tool of tools) assert.equal(tool, values(cluster).look, `${cluster}: another tool`)
