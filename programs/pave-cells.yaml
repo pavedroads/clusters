@@ -109,7 +109,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: cells
-          image: ghcr.io/pavedroads/pave:0.0.26@sha256:ec6e28354c92e2dafbc9b7dec46178164f91554856fe9844d9325921a0642848
+          image: ghcr.io/pavedroads/pave:0.0.32@sha256:505d3368387014ad5712b86382dcd38b27bd65e2f46fd538d43a3e2b3760a7a1
           args: [cells]
           env:
             # Where the clusters get the images of the apps. The store "images" stands in for ghcr.io until the signed store holds them.
