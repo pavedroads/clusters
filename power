@@ -17,8 +17,9 @@ files() {
       [ -d "$g/kubepods" ] || continue      # only the nodes hold pods
       { max=$(<"$g/memory.max") && used=$(<"$g/memory.current"); } 2>/dev/null && [ "$max" != max ] || continue
       # Linux fills free memory with files, up to the hard limit. A program waits there until some are given back. What can't wait is refused, such as a permit
-      # of the network, and then a call that is allowed finds a closed door for up to 15 minutes. So Linux begins to give files back 100 MiB before.
-      soft=$(( max - (100 << 20) )); [ "$(<"$g/memory.high")" = "$soft" ] || echo "$soft" > "$g/memory.high" 2>/dev/null || true
+      # of the network, and then a call that is allowed finds a closed door for up to 15 minutes. So Linux begins to give files back 32 MiB before.
+      # Not more: on a full node these files are its own programs, and it would read them from the disk again and again.
+      soft=$(( max - (32 << 20) )); [ "$(<"$g/memory.high")" = "$soft" ] || echo "$soft" > "$g/memory.high" 2>/dev/null || true
       read -r active idle < <(awk '/^active_file /{a = $2} /^inactive_file /{i = $2} END {print a, i}' "$g/memory.stat")
       # What Kubernetes calls available is the first sum. With few files left the memory is really in use: then it is right, and nobody takes the files that programs are reading.
       if (( max - used + idle < 400 << 20 && active > 200 << 20 )); then echo 200M > "$g/memory.reclaim" 2>/dev/null || true; fi
