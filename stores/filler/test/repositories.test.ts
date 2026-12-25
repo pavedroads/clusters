@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { Org, apps, own } from "../repositories.ts";
@@ -27,4 +28,12 @@ test("while GitHub is silent the last list counts", async () => {
   await assert.rejects(org.apps(), /503/);
   assert.equal(org.known.length, 3);
   server.close();
+});
+
+test("our store waits for a slow layer as long as the filler does", () => {
+  // Without a word about it, the store hangs up after 60 seconds. The filler passes a layer on as it comes from GitHub, so a large one never arrived over a slow line.
+  // Both are needed: the time to write counts from the first line of the call on, so with only the first one the whole layer is sent, and no answer comes.
+  const patience = readFileSync(new URL("../registry.ts", import.meta.url), "utf8").match(/headers, signal: AbortSignal\.timeout\(([\d_]+)\)/)?.[1]?.replaceAll("_", "");
+  const { readTimeout, writeTimeout } = JSON.parse(readFileSync(new URL("../../signed.json", import.meta.url), "utf8")).http, long = `${Number(patience) / 60_000}m`;
+  assert.deepEqual([readTimeout, writeTimeout], [long, long]);
 });
