@@ -3,7 +3,7 @@
 #
 # Every alarm has the label "alarm", the last word of its page: https://pavedroads.github.io/handbook/alarms/<alarm>/
 #   about an app               app, component (<app>-<component>, as OpenRiti calls it), tier, environment, cluster
-#   about a part of our own    part (<namespace>/<name>, or what is missing), tier, cluster
+#   about a part of our own    part (<namespace>/<name>, or what is missing), tier, cluster. The copies of an app's database are ours too
 # "tier" says when somebody is called: critical day and night, standard in working hours, low on the morning list.
 # Development and staging call nobody, so nothing here looks at the apps there.
 apiVersion: monitoring.coreos.com/v1
@@ -156,6 +156,26 @@ spec:
           expr: max by (cluster, part, tier) (label_join((pave:blocked_calls:5m >= 30) * on (cluster, namespace) group_left (tier) pave:app, "part", "/", "namespace", "component"))
           labels: {alarm: many-blocked-calls, to: security}
           annotations: {says: '{{ $labels.part }} was blocked {{ $value | printf "%.0f" }} times in five minutes.'}
+
+    # The copies of the databases (copies/README.md). Only a database that sends copies away has these figures.
+    - name: copies
+      interval: 30s
+      rules:
+        # Changes wait inside, and none has left for a quarter of an hour. A quiet database has nothing to send, and that is right.
+        - alert: CopiesStopped
+          expr: |
+            label_join(
+              max by (cluster, namespace, database) (min_over_time(cnpg_collector_pg_wal_archive_status{value="ready"}[10m])) > 0
+              unless max by (cluster, namespace, database) (changes(cnpg_pg_stat_archiver_archived_count[10m])) > 0, "part", "/", "namespace", "database")
+          for: 5m
+          labels: {alarm: copies-stopped, cluster: '{{ or $labels.cluster "platform" }}', tier: '{{ if eq $labels.cluster "production" }}critical{{ else }}standard{{ end }}'}
+          annotations: {says: "{{ $labels.part }}: no change has left for the copies for 15 minutes. Whatever is written from now on would be lost with its disk."}
+        # One is made each night, and one when the database is new. It says 0 as long as there is none.
+        - alert: NoWholeCopy
+          expr: label_join(max by (cluster, namespace, database) (time() - barman_cloud_cloudnative_pg_io_last_available_backup_timestamp) > 26 * 3600, "part", "/", "namespace", "database")
+          for: 30m
+          labels: {alarm: copies-stopped, cluster: '{{ or $labels.cluster "platform" }}', tier: '{{ if eq $labels.cluster "production" }}critical{{ else }}standard{{ end }}'}
+          annotations: {says: "{{ $labels.part }}: there is no whole copy, or the newest one is older than 26 hours."}
 
     - name: alarms-of-the-platform
       interval: 30s

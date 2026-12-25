@@ -1,0 +1,16 @@
+# Do the copies of the apps' databases still leave? The databases say it themselves. Only those of production have copies.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: databases, namespace: openriti-observability-plane}
+spec:
+  namespaceSelector: {any: true}
+  selector:
+    matchLabels: {openriti.dev/environment: production}
+    matchExpressions: [{key: cnpg.io/cluster, operator: Exists}]
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 60s
+      relabelings:
+        - {sourceLabels: [__meta_kubernetes_pod_label_cnpg_io_cluster], targetLabel: database}
+      metricRelabelings:         # three figures of 500, the same as in alarms/copies.yaml
+        - {action: keep, sourceLabels: [__name__], regex: "cnpg_collector_pg_wal_archive_status|cnpg_pg_stat_archiver_archived_count|barman_cloud_cloudnative_pg_io_last_available_backup_timestamp"}

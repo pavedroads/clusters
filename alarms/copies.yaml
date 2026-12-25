@@ -1,0 +1,14 @@
+# Do the copies of Pave's database and of the sign-in still leave? The databases say it themselves. Those of the apps: openriti/copies-figures.yaml. The rules: "copies" in rules.yaml.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: databases, namespace: openriti-observability-plane, labels: {release: observability-metrics-prometheus}}
+spec:
+  namespaceSelector: {matchNames: [pave, sign-in]}
+  selector: {matchExpressions: [{key: cnpg.io/cluster, operator: Exists}]}
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 60s
+      relabelings:
+        - {sourceLabels: [__meta_kubernetes_pod_label_cnpg_io_cluster], targetLabel: database}
+      metricRelabelings:         # three figures of 500
+        - {action: keep, sourceLabels: [__name__], regex: "cnpg_collector_pg_wal_archive_status|cnpg_pg_stat_archiver_archived_count|barman_cloud_cloudnative_pg_io_last_available_backup_timestamp"}

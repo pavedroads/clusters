@@ -201,6 +201,32 @@ test('a part of the platform without a copy calls somebody too', { skip }, () =>
   { at: '6m', alarm: 'FiguresAreMissing', rings: [{ part: 'figures of kubelet', cluster: 'production', tier: 'critical' }] }
 ]))
 
+/** What a database says about its copies. Without a cluster: it runs in "platform". */
+const database = (name: string, namespace: string, cluster: string | undefined, { waits = '0x4000', left = '0+1x4000', whole }: { waits?: string, left?: string, whole: string }) => {
+  const labels = { ...(cluster ? { cluster } : {}), namespace, database: name, pod: `${name}-1` }
+  return [put('cnpg_collector_pg_wal_archive_status', { ...labels, value: 'ready' }, waits), put('cnpg_collector_pg_wal_archive_status', { ...labels, value: 'done' }, '20x4000'), put('cnpg_pg_stat_archiver_archived_count', labels, left), put('barman_cloud_cloudnative_pg_io_last_available_backup_timestamp', labels, whole)]
+}
+
+test('The copies of a database stop: somebody hears it after a quarter of an hour. A database that is quiet, or busy, or in non-production calls nobody', { skip }, () => play('copies stop', [
+  ...database('payments-db', refunds.namespace, 'production', { waits: '0x60 1+1x3940', left: '0+1x60 60x3940', whole: '1x4000' }),      // the store is gone at 00:30
+  ...database('pave-db', 'pave', undefined, { waits: '1x4000', left: '0x4000', whole: '1x4000' }),      // a new one that the helper refuses, because the copies of the first one lie there
+  ...database('quiet-db', 'quiet', 'production', { left: '7x4000', whole: '1x4000' }),
+  ...database('busy-db', 'busy', 'production', { waits: '2x4000', whole: '1x4000' }),
+  put('cnpg_collector_pg_wal_archive_status', { cluster: 'nonprod', namespace: 'dp-staging', database: 'ledger-db', value: 'ready' }, '0x4000')
+], [
+  { at: '29m', alarm: 'CopiesStopped', rings: [{ part: 'pave/pave-db', cluster: 'platform', tier: 'standard' }] },
+  { at: '40m', alarm: 'CopiesStopped', rings: [{ part: 'pave/pave-db', cluster: 'platform', tier: 'standard' }] },
+  { at: '46m', alarm: 'CopiesStopped', rings: [{ part: 'pave/pave-db', cluster: 'platform', tier: 'standard' }, { part: `${refunds.namespace}/payments-db`, cluster: 'production', tier: 'critical' }] }
+]))
+
+test('no whole copy for 26 hours calls somebody, and a database that never had one does after half an hour', { skip }, () => play('no whole copy', [
+  ...database('payments-db', refunds.namespace, 'production', { whole: '4500x4000' }),      // from 01:15, and the night after it failed
+  ...database('refunds-db', 'dp-refunds', 'production', { whole: '0x4000' })
+], [
+  { at: '26h40m', alarm: 'NoWholeCopy', rings: [{ part: 'dp-refunds/refunds-db', cluster: 'production', tier: 'critical' }] },
+  { at: '27h50m', alarm: 'NoWholeCopy', rings: [{ part: 'dp-refunds/refunds-db', cluster: 'production', tier: 'critical' }, { part: `${refunds.namespace}/payments-db`, cluster: 'production', tier: 'critical' }] }
+]))
+
 test('every alarm has a page in the handbook, and the one that always rings needs none', () => {
   const known = alarmWords as readonly string[]
   const words = files.filter(file => file.path.startsWith('alarms/') && file.path.endsWith('.yaml')).flatMap(objects).filter(one => one.kind === 'PrometheusRule')
