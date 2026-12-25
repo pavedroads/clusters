@@ -82,9 +82,9 @@ production-1       175  what the kernel keeps for the programs                  
 production-1        17  local volumes                                             measured
 production-1       561  Cilium: agent and Envoy                                   measured 351 + 210 with traffic
 production-1        88  Cilium: operator, relay                                   measured 68 + 20
-production-1       106  cert-manager, two of its three programs                   measured 74 + 32
 production-1        36  OpenBao                                                   measured
 production-1        58  kgateway                                                  measured
+production-1        78  two gateways and CoreDNS, the second copy of each         as on the other node
 production-1        50  the link: agent and its filter                            measured 16 + 32
 production-1         8  Fluent Bit                                                measured
 production-1        64  traces: sender                                            measured
@@ -103,7 +103,8 @@ production-2        60  what Kubernetes keeps free: below it, it ends programs  
 production-2       425  Kubernetes: kubelet, containerd, the helper of each pod   measured 57 + 367 with 23 pods
 production-2       170  what the kernel keeps for the programs                    measured 170
 production-2       420  Cilium: agent and Envoy                                   measured 311 + 91 with traffic
-production-2        33  CoreDNS, the third program of cert-manager                measured 17 + 16
+production-2        17  CoreDNS                                                   measured
+production-2       122  cert-manager, three programs                              measured 74 + 32 + 16
 production-2        32  External Secrets                                          measured
 production-2        61  two gateways                                              measured 32 + 29
 production-2        45  figures: sender                                           measured

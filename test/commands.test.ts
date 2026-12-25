@@ -5,7 +5,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rm
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { files, root } from './files.ts'
+import { files, objects, root } from './files.ts'
 
 let folder = '', here = ''
 beforeEach(() => {
@@ -159,4 +159,17 @@ test('in every cluster a dead connection to GitHub is thrown away after its firs
   const { status, said } = bash('. ./lib.sh; . steps/delivery.sh; FLUX_SUM=$(sha256sum < flux/controllers.yaml | cut -d" " -f1); delivery')
   assert.equal(status, 0, said)
   for (const cluster of ['platform', 'nonprod', 'production']) assert.match(calls(), new RegExp(`apply --server-side -f flux/controllers.yaml[\\s\\S]*kubectl --context k3d-${cluster} -n flux-system set env deployment/source-controller GODEBUG=http2client=0`))
+})
+
+test('a node of production dies, and the other one still has both entrances and somebody who answers names', () => {
+  play('kubectl', `case "$*" in *k3d-production*"get nodes"*) printf 'node/one\\nnode/two\\n' ;; *"get nodes"*) echo node/one ;; *" apply -f -"*) { echo ---; cat; } >> "${folder}/applied-$2" ;; esac`)
+  const { status, said } = bash('. ./lib.sh; . steps/base.sh; . steps/names.sh; chart() { :; }; outside() { echo 192.0.2.53; }; for c in nonprod production; do one_base $c; done; names')
+  assert.equal(status, 0, said)
+  for (const [cluster, copies] of [['nonprod', 1], ['production', 2]] as const) {
+    const entrances = objects({ path: cluster, text: readFileSync(join(folder, `applied-k3d-${cluster}`), 'utf8') }).filter(one => one.kind === 'GatewayParameters')
+    assert.deepEqual(entrances.map(one => [one.metadata.name, one.spec.kube.deployment.replicas]), [['fixed-ports', copies], ['fixed-ports-staff', copies]])
+    // Two copies help only when they stand apart, and Kubernetes counts them by a label of the gateway.
+    assert.deepEqual(entrances.map(one => one.spec.kube.podTemplate.topologySpreadConstraints.map((it: any) => [it.topologyKey, it.labelSelector.matchLabels['gateway.networking.k8s.io/gateway-name']])), [[['kubernetes.io/hostname', 'gateway-default']], [['kubernetes.io/hostname', 'gateway-staff']]])
+    assert.match(calls(), new RegExp(`k3d-${cluster} -n kube-system scale deploy/coredns --replicas=${copies}\\n`))
+  }
 })
