@@ -64,6 +64,7 @@ nonprod             42  the program that brings blocked images                  
 nonprod             44  Flux, two programs                                        measured 23 + 21
 nonprod             47  CloudNativePG and its helper for copies                   measured 31 + 16
 nonprod            126  two letterboxes, the way to partners                      measured 42 for one
+nonprod             42  the door for looks                                        as a letterbox, which is as small
 nonprod             41  the door for our own people                               measured
 nonprod            700  14 components: five apps in staging, three in development  50 each. Small ones on Node took 19 to 50
 nonprod            720  8 PostgreSQL, one for each app                            90 each, with the helper for copies. One took 86
@@ -107,6 +108,7 @@ production-2        20  Fluent Bit                                              
 production-2        43  Kyverno, the third copy                                   measured
 production-2        17  the part that writes copies of databases                  measured
 production-2        84  the letterbox, the way to partners                        measured 42 for one
+production-2        42  the door for looks                                        as a letterbox, which is as small
 production-2        41  the door for our own people, the second copy              measured in nonprod
 production-2        40  2 topics, a small NATS server for each                    20 each. One took 18
 production-2       215  the files of one app                                      measured 211, with the program that copies them

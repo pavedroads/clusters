@@ -1,0 +1,151 @@
+# clusters: nonprod production
+# The door for looks: after a yes it starts our tool for a look (`look/`) beside one copy of an app, and carries words in and lines out.
+# It asks Pave for that, and nobody calls it. What it can't do is as important: no command in an app, no secret, no lines of an app.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: look-door
+  labels: {pod-security.kubernetes.io/enforce: restricted}
+---
+# The public half of the key that signs permits on the approval machine, the same as rules/trust/permit.pub. A test compares them.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: permit-key, namespace: look-door}
+data:
+  permit.pub: |
+    -----BEGIN PUBLIC KEY-----
+    MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE4iqhVlE1967iG2APM2NK7KQ/EAL+
+    2MBROkpyLesm7U1esojkHYj0V9bxEh0nDTMwqt4oZvRcFsqmWg87ILJ9ew==
+    -----END PUBLIC KEY-----
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: look-door, namespace: look-door}
+---
+# It finds a cell and its copies, adds the tool to one copy, and hangs on to the tool. There is no `pods/exec` here, and no `secrets`.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: look-door}
+rules:
+  - {apiGroups: [""], resources: [namespaces], verbs: [list]}
+  - {apiGroups: [""], resources: [pods], verbs: [get, list]}
+  - {apiGroups: [""], resources: [pods/ephemeralcontainers], verbs: [patch]}
+  - {apiGroups: [""], resources: [pods/attach], verbs: [get, create]}      # one way in, asked for in two words
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: look-door}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: look-door}
+subjects:
+  - {kind: ServiceAccount, name: look-door, namespace: look-door}
+---
+# A role can't say "only the cells of apps" or "only this tool". So this does. The last check (sec-01-look) asks for the permit besides.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: look-door-only-looks}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - {apiGroups: ["*"], apiVersions: ["*"], operations: [CREATE, UPDATE, DELETE, CONNECT], resources: ["*/*"]}
+  matchConditions:
+    - name: the-door-for-looks
+      expression: request.userInfo.username == "system:serviceaccount:look-door:look-door"
+  variables:
+    - name: had
+      expression: "request.subResource != 'ephemeralcontainers' ? [] : oldObject.spec.?ephemeralContainers.orValue([]).map(c, c.name)"
+  validations:
+    - expression: >-
+        namespaceObject != null && has(namespaceObject.metadata.labels) && 'pavedroads.dev/app' in namespaceObject.metadata.labels
+        && 'openriti.dev/environment' in namespaceObject.metadata.labels
+      message: The door for looks works on the cells of apps, and on nothing else.
+    - expression: request.resource.resource == 'pods' && request.subResource in ['ephemeralcontainers', 'attach']
+      message: The door for looks adds our tool and hangs on to it, and does nothing else.
+    - expression: request.subResource != 'attach' || object.?container.orValue('').matches('^look-[0-9]{10}$')
+      message: The door for looks hangs on to our tool only, never to a program.
+    - expression: >-
+        request.subResource != 'ephemeralcontainers' || object.spec.?ephemeralContainers.orValue([]).filter(c, !(c.name in variables.had)).all(c,
+        c.name.matches('^look-[0-9]{10}$') && c.image == 'store.pavedroads.internal/pavedroads/look@sha256:f44e6e5402abec2e06ad1d485e6e0f904e70c8e3eff79d0d1c28e17cf4c877c3')
+      message: The door for looks starts exactly our tool, and its name says when it ends.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: look-door-only-looks}
+spec: {policyName: look-door-only-looks, validationActions: [Deny]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: look-door
+  namespace: look-door
+  labels: {app.kubernetes.io/name: look-door}
+spec:
+  # One copy: it knows which words went in. When it starts again it finds the looks that are open.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: look-door}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: look-door}
+    spec:
+      serviceAccountName: look-door
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      dnsConfig: {options: [{name: ndots, value: "1"}]}       # a name is asked for once, as it stands
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      tolerations:
+        - {key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 20}
+        - {key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 20}
+      containers:
+        - name: look-door
+          image: store.pavedroads.internal/pavedroads/look-door@sha256:5cb1020bd95bfc45cc2c8900f00fe75517b68e153f74c9b4c2780bdd138d6b55
+          env:
+            - {name: ENVIRONMENTS, value: "development,staging,production"}      # each cluster holds only its own cells, and Pave gives each door only its own looks
+            - {name: TOOL, value: "store.pavedroads.internal/pavedroads/look@sha256:f44e6e5402abec2e06ad1d485e6e0f904e70c8e3eff79d0d1c28e17cf4c877c3"}
+            - {name: PERMIT_KEY_FILE, value: /etc/permit/permit.pub}
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/look-door/ca.crt}
+          resources:
+            requests: {cpu: 10m, memory: 48Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: passes, mountPath: /var/run/secrets/look-door, readOnly: true}
+            - {name: permit, mountPath: /etc/permit, readOnly: true}
+      volumes:
+        # Two short passes, each good for one address: Pave, and this cluster.
+        - name: passes
+          projected:
+            sources:
+              - serviceAccountToken: {path: pave, audience: "http://api.pavedroads.localhost:7080", expirationSeconds: 600}
+              - serviceAccountToken: {path: cluster, expirationSeconds: 600}
+              - configMap: {name: kube-root-ca.crt, items: [{key: ca.crt, path: ca.crt}]}
+        - name: permit
+          configMap: {name: permit-key}
+---
+# Nobody reaches the door. It reaches Kubernetes, and Pave through the entrance.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: look-door, namespace: look-door}
+spec:
+  endpointSelector: {}
+  ingress: [{}]
+  egress:
+    - toEntities: [kube-apiserver]
+    - toEndpoints:
+        - matchLabels: {"k8s:io.kubernetes.pod.namespace": kube-system, "k8s:k8s-app": kube-dns}
+      toPorts:
+        - ports: [{port: "53", protocol: UDP}, {port: "53", protocol: TCP}]
+          rules:
+            dns: [{matchName: api.pavedroads.localhost}]
+    - toCIDR: [198.18.0.0/16]
+      toPorts:
+        - ports: [{port: "7080", protocol: TCP}]

@@ -1,4 +1,4 @@
-# Nobody opens a shell in a program or hangs on to it. Only in the tool for a look, whose container is called look-<something>.
+# Nobody starts a command in a running program or hangs on to it. Only the tool for a look can be hung on to, and its container is called look-<its end>.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -12,8 +12,8 @@ spec:
     resourceRules:
       - {apiGroups: [''], apiVersions: [v1], operations: [CONNECT], resources: [pods/exec, pods/attach]}
   validations:
-    - expression: object.?container.orValue('').startsWith('look-')
-      message: "SEC-01: no shell in a running program. Ask for a look with: pave app look"
+    - expression: request.subResource == 'attach' && object.?container.orValue('').startsWith('look-')
+      message: "SEC-01: no shell in a running program. Ask for a look with: pave access request"
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
