@@ -12,7 +12,7 @@
     "build": "./small-programs build"
   },
   "devDependencies": {
-    "@pavedroads/specs": "github:pavedroads/specs#30c338ab009e77a0c26a19676883ffa1e2ed7a4e",
+    "@pavedroads/specs": "github:pavedroads/specs#c9a2ff752eaabcf8fafa76bc8e72cdaad042a46f",
     "@types/node": "26.6.12",
     "typescript": "7.1.2",
     "yaml": "2.9.1"

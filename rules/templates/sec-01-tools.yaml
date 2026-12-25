@@ -33,7 +33,7 @@ spec:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
-              subjectRegExp: '^https://github\.com/{{ORG}}/workflows/\.github/workflows/tool\.yml@refs/tags/({{TOOL_VERSIONS}})$'
+              subjectRegExp: '^https://github\.com/{{ORG}}/({{TOOL_BUILDS}})$'
           additionalExtensions:
             sourceRepositoryOwnerIdentifier: '{{OWNER}}'
             sourceRepositoryRef: refs/heads/main

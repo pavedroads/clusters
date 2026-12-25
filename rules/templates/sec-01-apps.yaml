@@ -35,7 +35,7 @@ spec:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
-              subjectRegExp: '^https://github\.com/{{ORG}}/workflows/\.github/workflows/app\.yml@refs/tags/({{APP_VERSIONS}})$'
+              subjectRegExp: '^https://github\.com/{{ORG}}/({{APP_BUILDS}})$'
           additionalExtensions:
             sourceRepositoryOwnerIdentifier: '{{OWNER}}'
             sourceRepositoryRef: refs/heads/main
@@ -47,7 +47,7 @@ spec:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
-              subjectRegExp: '^https://github\.com/{{ORG}}/workflows/\.github/workflows/app\.yml@refs/tags/({{APP_VERSIONS}})$'
+              subjectRegExp: '^https://github\.com/{{ORG}}/({{APP_BUILDS}})$'
           additionalExtensions:
             sourceRepositoryOwnerIdentifier: '{{OWNER}}'
             buildTrigger: pull_request

@@ -13,7 +13,7 @@ import * as words from '@pavedroads/specs/words'
 import { render, security, type Values } from '../rules/render.ts'
 import { type Fake, fakeRegistry } from '../stores/filler/test/fake-registry.ts'
 import { text } from './files.ts'
-import { SHARED_BUILD, attach, github, type Run } from './github.ts'
+import { attach, github, sharedBuild, type Run, type Said } from './github.ts'
 import { NAMES, type Name } from './names.ts'
 
 /** Of the makers of Kyverno, signed by their release of this version. It goes along with the Kyverno in stores/images.list. */
@@ -36,7 +36,8 @@ const from = (repository: string, more: Partial<Run> = {}): Run => {
 }
 const pull = (number: number): Partial<Run> => ({ ref: `refs/pull/${number}/merge`, trigger: 'pull_request' })
 
-const security_ = security(text('rules/security/build-versions.yaml'), text('rules/security/blocked.yaml')), version = security_.appVersions.at(-1)!
+/** The three versions from before the shared build got its name of today, and the first one after it. */
+const security_ = { ...security(text('rules/security/build-versions.yaml'), text('rules/security/blocked.yaml')), appVersions: ['v1.0.0', 'v1.0.1', 'v1.1.0', 'v1.2.0'] }, version = security_.appVersions.at(-1)!
 const ANOTHER = /belongs to another app, another branch or another pull request/, NO_RECORD = /no build record of ours/
 
 describe('whose image is it', { skip }, () => {
@@ -51,15 +52,15 @@ describe('whose image is it', { skip }, () => {
   after(async () => { door.closeAllConnections(); door.close(); await store.close(); rmSync(folder, { recursive: true }) })
 
   /** Would these start? One answer for each: nothing when it starts, or why it does not. */
-  const judge = async (cluster: 'nonprod' | 'production', cases: [Run | undefined, string][]): Promise<string[]> => {
+  const judge = async (cluster: 'nonprod' | 'production', cases: [Run | undefined, string][], { rule = 'sec-01-apps', repo = 'pavedroads/any', said: other }: { rule?: string, repo?: string, said?: Said } = {}): Promise<string[]> => {
     const at = `127.0.0.1:${(door.address() as AddressInfo).port}`, here = join(folder, String(number++)), own = JSON.parse(text(`rules/${cluster}.json`)) as Values
     mkdirSync(join(here, 'rules'), { recursive: true })
     // The rule word for word. Only whom it trusts and where our store stands are exchanged, and one long environment is added.
-    writeFileSync(join(here, 'rules/apps.yaml'), render(text('rules/templates/sec-01-apps.yaml'), { ...own, ...security_, environments: places[cluster], startImages: [], named: [] }, signer.root, text('rules/trust/permit.pub')).replaceAll(own.store, at))
+    writeFileSync(join(here, 'rules/rule.yaml'), render(text(`rules/templates/${rule}.yaml`), { ...own, ...security_, environments: places[cluster], startImages: [], named: [] }, signer.root, text('rules/trust/permit.pub')).replaceAll(own.store, at))
     const pods = await Promise.all(cases.map(async ([run, namespace], n) => {
-      const digest = store.image('pavedroads/any', { layers: [`${number} ${n}`] }), { bytes } = await store.registry.document('pavedroads/any', digest)
-      if (run) await attach(store.registry, 'pavedroads/any', { digest, size: bytes.length }, signer.record(digest, run))
-      return { apiVersion: 'v1', kind: 'Pod', metadata: { name: `case-${n}`, namespace }, spec: { containers: [{ name: 'main', image: `${at}/pavedroads/any@${digest}` }] } }
+      const digest = store.image(repo, { layers: [`${number} ${n}`] }), { bytes } = await store.registry.document(repo, digest)
+      if (run) await attach(store.registry, repo, { digest, size: bytes.length }, signer.record(digest, run, other), other?.type)
+      return { apiVersion: 'v1', kind: 'Pod', metadata: { name: `case-${n}`, namespace }, spec: { containers: [{ name: 'main', image: `${at}/${repo}@${digest}` }] } }
     }))
     writeFileSync(join(here, 'pods.yaml'), pods.map(pod => JSON.stringify(pod)).join('\n---\n'))
     const spaces = [...new Set(cases.map(([, namespace]) => namespace))].map(name => ({ name, labels: { 'kubernetes.io/metadata.name': name } }))
@@ -115,7 +116,7 @@ describe('whose image is it', { skip }, () => {
   })
 
   test('A name that only looks like one', async () => {
-    const strange = [...NAMES.flatMap(([name, app]) => app ? [] : [name]), ...[...words.tools, ...words.plain, ...words.programs, ...words.takenWords].map(ours => appRepository('api', ours))]
+    const strange = [...NAMES.flatMap(([name, app]) => app ? [] : [name]), ...[...words.tools, ...words.plain, ...words.ourThings, ...words.programs, ...words.takenWords].map(ours => appRepository('api', ours))]
     // Each one in the place of payments, in the one that its whole name would have, and in the one of whatever follows the second hyphen. Also with the number of payments, so nothing but the name stops it.
     const cases = strange.flatMap(name => ['payments', name, name.split('-').slice(2).join('-')].filter(app => /^[\w.-]+$/.test(app)).flatMap(app => [{}, { number: numbers.payments! }].map(more => [from(name, more), cell(app, 'staging')] as [Run, string])))
     await noneStarts('nonprod', ANOTHER, cases)
@@ -146,13 +147,27 @@ describe('whose image is it', { skip }, () => {
     await noneStarts('production', NO_RECORD, both(repository => [[from(repository, pull(41)), cell('refunds', 'production')], [from(repository, pull(41)), preview('refunds', 41)]]))
   })
 
+  test('Each version of the shared build signs with the name that it had then', async () => {
+    const by = (version: string, home: string): [Run, string] => [from('app-api-payments', { signer: sharedBuild(version, home) }), cell('payments', 'staging')]
+    await allStart('nonprod', [by('v1.0.0', 'workflows'), by('v1.0.1', 'workflows'), by('v1.1.0', 'workflows'), by('v1.2.0', 'platform-workflows')])
+    await noneStarts('nonprod', NO_RECORD, [by('v1.1.0', 'platform-workflows'), by('v1.2.0', 'workflows'), by('v1.3.0', 'platform-workflows'), by('v1.2.0', 'platform-images')])
+  })
+
+  test('Our copy of what somebody else built', async () => {
+    const copy = { rule: 'sec-01-copies', repo: 'pavedroads/images/nats', said: { type: 'https://pavedroads.dev/evidence/copy/v1', predicate: { name: 'nats', use: 'as-is' } } }
+    const by = (home: string, ref = 'refs/heads/main', file = 'copy'): [Run, string] => [from(home, { ref, signer: `https://github.com/pavedroads/${home}/.github/workflows/${file}.yml@${ref}` }), cell('payments', 'staging')]
+    assert.deepEqual(await judge('nonprod', [by('platform-images'), by('images')], copy), ['', ''])
+    for (const why of await judge('nonprod', [by('platform-images', 'refs/heads/other'), by('platform-images', undefined, 'ci'), by('platform-clusters')], copy)) assert.match(why, /this is not our copy/)
+    for (const why of await judge('nonprod', [by('platform-images')], { ...copy, said: { ...copy.said, predicate: { name: 'nats', use: 'base' } } })) assert.match(why, /does not run by itself/)
+  })
+
   test('Another branch, another owner, another build', async () => {
     const here = cell('payments', 'staging'), mine = 'app-api-payments'
     await noneStarts('nonprod', NO_RECORD, [
       [from(mine, { ref: 'refs/heads/other' }), here], [from(mine, { ref: 'refs/tags/v1.0.0' }), here], [from(mine, { trigger: 'workflow_dispatch' }), here], [from(mine, { runner: 'self-hosted' }), here],
       [from(mine, { owner: '68448710' }), here], [{ repository: 'pavedroadz/app-api-payments', owner: '68448710' }, here],
-      [from(mine, { signer: `https://github.com/pavedroads/${mine}/.github/workflows/app.yml@refs/tags/${version}` }), here], [from(mine, { signer: `${SHARED_BUILD}v0.0.1` }), here], [from(mine, { signer: SHARED_BUILD.replace('/tags/', '/heads/') + 'main' }), here],
-      [from(mine, { signer: SHARED_BUILD.replace('app.yml', 'tool.yml') + version }), here]])
+      [from(mine, { signer: `https://github.com/pavedroads/${mine}/.github/workflows/app.yml@refs/tags/${version}` }), here], [from(mine, { signer: sharedBuild('v0.0.1') }), here], [from(mine, { signer: sharedBuild('main').replace('/tags/', '/heads/') }), here],
+      [from(mine, { signer: sharedBuild(version, undefined, 'tool.yml') }), here]])
     // The certificate is right, and the text of the record says something else. The other owner's name is as long as ours.
     await noneStarts('nonprod', ANOTHER, [[from(mine, { says: { ref: 'refs/heads/other' } }), here], [from(mine, { says: { repository: 'pavedroads/app-api-refunds' } }), here], [from(mine, { says: { repository: 'pavedroadz/app-api-payments' } }), here]])
   })
