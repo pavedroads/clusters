@@ -15,4 +15,5 @@ clusters() {
       docker exec "$node" sh -c '[ -s /etc/machine-id ] || tr -d - < /proc/sys/kernel/random/uuid > /etc/machine-id'
     done
   done
+  [ -f /etc/systemd/system/clusters.service ] || ./power install      # from now on they go off and on with the machine
 }

@@ -45,11 +45,16 @@ spec:
     - expression: variables.helpers.all(c, !has(c.command) && !has(c.args) && !has(c.env) && !has(c.envFrom) && !has(c.volumeMounts))
       message: "SEC-01: the tool for a look starts as it is, without a command, a setting or a file."
     - expression: >-
-        variables.apps.all(c, !has(c.lifecycle)
+        variables.apps.all(c, (!has(c.lifecycle) || (!has(c.lifecycle.postStart) && has(c.lifecycle.preStop) && has(c.lifecycle.preStop.sleep)))
           && (!has(c.livenessProbe) || !has(c.livenessProbe.exec))
           && (!has(c.readinessProbe) || !has(c.readinessProbe.exec))
           && (!has(c.startupProbe) || !has(c.startupProbe.exec)))
-      message: "SEC-01: no command beside the program. Ask an address (httpGet) instead of running something (exec)."
+      message: "SEC-01: no command beside the program. Ask an address (httpGet) instead of running something (exec). A wait before it stops is fine (preStop.sleep)."
+    # Only for pods with a program of ours: a database needs a token of the cluster, and gets it from its operator.
+    - expression: >-
+        variables.apps.size() == 0 || object.spec.?volumes.orValue([]).all(v, !has(v.projected) || v.projected.?sources.orValue([]).all(s, !has(s.serviceAccountToken)
+          || (has(s.serviceAccountToken.audience) && s.serviceAccountToken.audience != 'k3s' && s.serviceAccountToken.audience.matches('^[a-z][a-z0-9-]*$'))))
+      message: "SEC-01: a pass is good for one app that it names, and never for the cluster itself."
     - expression: >-
         variables.programs.all(c, c.?env.orValue([]).all(e, !e.name.matches('{{LOADS}}')))
       message: "SEC-01: a setting that makes the program load other code."

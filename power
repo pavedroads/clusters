@@ -16,6 +16,8 @@ case "${1:-}" in
       for c in "${CLUSTERS[@]}"; do k "$c" wait node --all --for=condition=Ready --timeout=300s; k "$c" -n kube-system rollout status deploy/coredns --timeout=300s; done ;;
   install) printf '[Unit]\nDescription=The three clusters of Paved Roads\nRequires=docker.service\nAfter=docker.service network-online.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nUser=%s\nEnvironment=KUBECONFIG=%s\nExecStart=%s/power on\nExecStop=%s/power off\nTimeoutStartSec=900\nTimeoutStopSec=100\n\n[Install]\nWantedBy=multi-user.target\n' \
              "$(id -un)" "${KUBECONFIG:-$HOME/.kube/config}" "$PWD" "$PWD" | sudo tee /etc/systemd/system/clusters.service >/dev/null
-           sudo systemctl daemon-reload; sudo systemctl enable clusters.service ;;
+           # They run already: this one time "on" does nothing, so that the machine switches them off at its next stop.
+           once=/run/systemd/system/clusters.service.d; sudo mkdir -p "$once"; printf '[Service]\nExecStart=\nExecStart=/bin/true\n' | sudo tee "$once/once.conf" >/dev/null
+           sudo systemctl daemon-reload; sudo systemctl enable --now clusters.service; sudo rm -r "$once"; sudo systemctl daemon-reload ;;
   *) sed -n '2,4p' "$0"; exit 3 ;;
 esac

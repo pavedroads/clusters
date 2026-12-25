@@ -59,6 +59,27 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: pave-cells}
 subjects:
   - {kind: ServiceAccount, name: pave-cells, namespace: flux-system}
 ---
+# The namespace of Pave's programs. pave-releases.yaml names it too, in the same words, so it does not matter which file comes first.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pave
+  labels: {pod-security.kubernetes.io/enforce: restricted}
+---
+# The public keys of the clusters, with which an app checks who calls it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: pave-cells, namespace: pave}
+rules:
+  - {apiGroups: [""], resources: [configmaps], resourceNames: [pave-settings], verbs: [get]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: pave-cells, namespace: pave}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: pave-cells}
+subjects:
+  - {kind: ServiceAccount, name: pave-cells, namespace: flux-system}
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata: {name: pave-cells-types}
@@ -88,7 +109,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: cells
-          image: ghcr.io/pavedroads/pave:0.0.2@sha256:b84f8b14efeb2315b862f1cce88f727471eeb7a3e28b5a3928c960e3300f014d
+          image: ghcr.io/pavedroads/pave:0.0.4@sha256:2829d5175e168b6c2a5a54d8f493b8c504fbb8673f7f7bbe04b7fb9465488ca7
           args: [cells]
           env:
             # Where the clusters get the images of the apps. The store "images" stands in for ghcr.io until the signed store holds them.

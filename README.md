@@ -8,7 +8,7 @@ It is made for Platform. Nobody who writes an app needs it: they use the portal,
 
 ## Try it
 
-You need a Linux computer with Docker, `/dev/kvm`, 24 GB of free memory, 60 GB of free disk, and an hour. Nothing is installed on it, and what runs there goes on.
+You need a Linux computer with Docker, `/dev/kvm`, 26 GB of free memory, 60 GB of free disk, and an hour. Nothing is installed on it, and what runs there goes on.
 
 ```
 machine/machine up                       # two virtual machines behind walls, about 3 minutes
@@ -23,7 +23,7 @@ Something you want different on your computer goes into `~/pavedroads/settings`,
 
 `./up` can run as often as you like: what is as it should be stays as it is. `./up steps` names the steps, and `./up signals link` runs only two of them. `./down` takes everything away again.
 
-No computer for that? `npm ci && npm test` looks at every file here, with Node 26, in half a minute.
+No computer for that? `npm ci && npm test` looks at every file here, with Node 26, in half a minute. The checks of the alarms need Docker too.
 
 ## What is where
 

@@ -1,0 +1,154 @@
+// When does somebody get called, and when not? Prometheus' own tool plays the figures of a night against our rules, without a cluster.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+import { alarmWords } from '@pavedroads/specs/words'
+import { stringify } from 'yaml'
+import { files, objects, text } from './files.ts'
+
+type Series = { series: string, values: string }
+type Expected = { at: string, alarm: string, rings: Record<string, string>[] }
+
+const rules = objects(files.find(file => file.path === 'alarms/rules.yaml')!)[0]!.spec as { groups: { name: string, rules: any[] }[] }
+const [name, digest] = text('stores/images.list').split('\n').find(line => line.startsWith('quay.io/prometheus/prometheus:'))!.split(/\s+/)
+const image = `${name}@${digest}`
+const skip = spawnSync('docker', ['version'], { encoding: 'utf8' }).status !== 0 && 'Docker is not on this computer'
+const folder = mkdtempSync(join(tmpdir(), 'alarms-'))
+after(() => rmSync(folder, { recursive: true }))
+writeFileSync(join(folder, 'rules.yaml'), stringify(rules))
+
+const promtool = (...args: string[]) => {
+  const { status, stdout, stderr } = spawnSync('docker', ['run', '--rm', '--network', 'none', '--memory', '512m', '--user', `${process.getuid?.()}:${process.getgid?.()}`, '-v', `${folder}:/alarms:ro`, '-w', '/tmp', '--entrypoint', '/bin/promtool', image, ...args], { encoding: 'utf8' })
+  return { ok: status === 0, said: stdout + stderr }
+}
+/** Plays the series, one value each 30 seconds from midnight on, and compares which alarms ring at the hour given. */
+const play = (what: string, series: Series[], expected: Expected[]) => {
+  const file = `${what.replace(/\W+/g, '-')}.yaml`
+  writeFileSync(join(folder, file), stringify({
+    rule_files: ['/alarms/rules.yaml'], evaluation_interval: '30s', group_eval_order: rules.groups.map(group => group.name),      // without it, the order changes from run to run
+    tests: [{ interval: '30s', input_series: series, promql_expr_test: expected.map(({ at, alarm, rings }) => ({
+      eval_time: at, expr: `count by (${['component', 'part', 'cluster', 'tier'].join(', ')}) (ALERTS{alertname="${alarm}", alertstate="firing"})`,
+      exp_samples: rings.map(labels => ({ labels: `{${Object.entries(labels).map(([key, value]) => `${key}="${value}"`).join(', ')}}`, value: 1 }))
+    })) }]
+  }))
+  const { ok, said } = promtool('test', 'rules', `/alarms/${file}`)
+  assert.ok(ok, said)
+}
+
+const cell = (app: string, tier: string, environment = 'production') => ({ cluster: environment === 'production' ? 'production' : 'nonprod', namespace: `dp-pavedroads-${app}-${environment}-0a1b2c3d`, app, tier, environment })
+type Cell = ReturnType<typeof cell>
+const put = (metric: string, labels: Record<string, string>, values: string): Series => ({ series: `${metric}{${Object.entries(labels).map(([key, value]) => `${key}="${value}"`).join(', ')}}`, values })
+const space = (c: Cell) => put('kube_namespace_labels', { cluster: c.cluster, namespace: c.namespace, label_pavedroads_dev_app: c.app, label_pavedroads_dev_tier: c.tier, label_openriti_dev_environment: c.environment }, '1x2000')
+const copies = (c: Cell, name: string, wanted: string, ready: string) => [
+  put('kube_deployment_spec_replicas', { cluster: c.cluster, namespace: c.namespace, deployment: `${c.app}-${name}` }, wanted),
+  put('kube_deployment_status_replicas_available', { cluster: c.cluster, namespace: c.namespace, deployment: `${c.app}-${name}` }, ready)]
+const calls = (c: Cell, name: string, status: string, values: string) =>
+  put('hubble_http_requests_total', { cluster: c.cluster, destination_namespace: c.namespace, component: `${c.app}-${name}`, destination_pod: `${c.app}-${name}-6b9f7c5d8-abcde`, counted: 'once', status }, values)
+const refunds = cell('refunds', 'critical')
+const rung = (c: Cell, name: string) => ({ component: `${c.app}-${name}`, cluster: c.cluster, tier: c.tier })
+
+test('promtool can read every rule', { skip }, () => { const { ok, said } = promtool('check', 'rules', '/alarms/rules.yaml'); assert.ok(ok, said) })
+
+test('Four in a hundred: refunds promises 99.9%, four in 100 calls fail since 02:36, and somebody is called at 02:58', { skip }, () => play('four in a hundred', [
+  space(refunds), ...copies(refunds, 'api', '2x2000', '2x2000'),
+  calls(refunds, 'api', '200', '0+50x312 15648+48x400'),
+  calls(refunds, 'api', '500', '0x312 2+2x400')
+], [
+  { at: '2h57m', alarm: 'CallsFail', rings: [] },
+  { at: '2h58m', alarm: 'CallsFail', rings: [rung(refunds, 'api')] }
+]))
+
+test('two bad calls call nobody, however few calls there are', { skip }, () => play('two bad calls', [
+  space(refunds), ...copies(refunds, 'api', '2x2000', '2x2000'), calls(refunds, 'api', '200', '0+1x20 20x600'), calls(refunds, 'api', '500', '0x10 1 2x600')
+], [{ at: '10m', alarm: 'CallsFail', rings: [] }, { at: '1h', alarm: 'CallsFail', rings: [] }]))
+
+test('an app that fails slowly, seven times faster than its goal, calls somebody within six hours', { skip }, () => play('slowly', [
+  space(refunds), ...copies(refunds, 'api', '2x2000', '2x2000'),
+  calls(refunds, 'api', '200', '0+993x1000'), calls(refunds, 'api', '500', '0+7x1000')
+], [{ at: '6h', alarm: 'CallsFail', rings: [rung(refunds, 'api')] }]))
+
+test('the app file decides before the tier does', { skip }, () => play('goal of its own', [
+  space(refunds), ...copies(refunds, 'api', '2x2000', '2x2000'), put('pave_goal_availability', { environment: 'production', app: 'refunds', component: 'refunds-api' }, '0.99x2000'),
+  calls(refunds, 'api', '200', '0+48x1000'), calls(refunds, 'api', '500', '0+2x1000')
+], [{ at: '3h', alarm: 'CallsFail', rings: [] }]))
+
+test('staging calls nobody', { skip }, () => {
+  const staging = cell('refunds', 'critical', 'staging')
+  play('staging', [space(staging), ...copies(staging, 'api', '1x2000', '0x2000'), calls(staging, 'api', '500', '0+50x1000')], [{ at: '3h', alarm: 'CallsFail', rings: [] }, { at: '3h', alarm: 'NoCopyReady', rings: [] }])
+})
+
+test('answers that take longer than the app file allows call somebody', { skip }, () => {
+  const took = (le: string, values: string) => put('hubble_http_request_duration_seconds_bucket', { cluster: refunds.cluster, destination_namespace: refunds.namespace, component: 'refunds-api', counted: 'once', le }, values)
+  play('slow', [
+    space(refunds), ...copies(refunds, 'api', '2x2000', '2x2000'), put('pave_goal_seconds', { environment: 'production', app: 'refunds', component: 'refunds-api' }, '1x2000'),
+    calls(refunds, 'api', '200', '0+50x1000'), took('0.5', '0+50x120 6000+10x800'), took('2.5', '0+50x1000'), took('+Inf', '0+50x1000')
+  ], [{ at: '1h', alarm: 'CallsAreSlow', rings: [] }, { at: '1h30m', alarm: 'CallsAreSlow', rings: [rung(refunds, 'api')] }])
+})
+
+test('no copy ready for two minutes calls somebody, a release does not, and neither does a component that nobody wants', { skip }, () => play('copies', [
+  space(refunds),
+  ...copies(refunds, 'api', '2x2000', '2x20 0x2000'),
+  ...copies(refunds, 'page', '2x2000', '0x2000'), ...copies(refunds, 'page-next', '2x2000', '2x2000'),
+  ...copies(refunds, 'old', '0x2000', '0x2000')
+], [{ at: '11m', alarm: 'NoCopyReady', rings: [] }, { at: '14m', alarm: 'NoCopyReady', rings: [rung(refunds, 'api')] }]))
+
+test('the oldest message waits longer than its goal', { skip }, () => {
+  const topic = { cluster: 'production', namespace: refunds.namespace, app: 'refunds', stream_name: 'refund-asked' }, worker = { ...topic, consumer_name: 'sender' }
+  play('messages', [
+    space(refunds), ...copies(refunds, 'sender', '2x2000', '2x2000'), put('pave_goal_seconds', { environment: 'production', app: 'refunds', component: 'refunds-sender' }, '300x2000'),
+    put('jetstream_stream_last_seq', topic, '0+1x2000'), put('jetstream_consumer_ack_floor_stream_seq', worker, '0+1x120 120x2000'),
+    put('jetstream_consumer_num_pending', worker, '0x120 1+1x2000'), put('jetstream_consumer_num_ack_pending', worker, '0x2000')
+  ], [{ at: '1h', alarm: 'MessageWaits', rings: [] }, { at: '1h4m', alarm: 'MessageWaits', rings: [] }, { at: '1h7m', alarm: 'MessageWaits', rings: [rung(refunds, 'sender')] }])
+})
+
+test('A job that never started: payout-file has 45 minutes from 02:30, and a person is called at 03:15', { skip }, () => {
+  const payouts = cell('payouts', 'critical'), file = { cluster: 'production', namespace: payouts.namespace, cronjob: 'payouts-payout-file' }
+  play('job', [
+    space(payouts), put('pave_goal_seconds', { environment: 'production', app: 'payouts', component: 'payouts-payout-file' }, '2700x2000'),
+    put('kube_cronjob_next_schedule_time', file, '9000x2000')
+  ], [{ at: '3h14m', alarm: 'JobDidNotEnd', rings: [] }, { at: '3h15m', alarm: 'JobDidNotEnd', rings: [rung(payouts, 'payout-file')] }])
+})
+
+test('a job that ended badly calls somebody at its time, and one that ended well does not', { skip }, () => {
+  const payouts = cell('payouts', 'critical'), of = (job: string) => ({ cluster: 'production', namespace: payouts.namespace, cronjob: `payouts-${job}` })
+  play('job that failed', [
+    space(payouts), ...['bad', 'good'].flatMap(job => [
+      put('pave_goal_seconds', { environment: 'production', app: 'payouts', component: `payouts-${job}` }, '2700x2000'),
+      put('kube_cronjob_next_schedule_time', of(job), '9000x300 95400x2000'), put('kube_cronjob_status_last_schedule_time', of(job), '_x300 9000x2000')]),
+    put('kube_cronjob_status_last_successful_time', of('good'), '_x320 9600x2000')
+  ], [{ at: '3h14m', alarm: 'JobDidNotEnd', rings: [] }, { at: '3h16m', alarm: 'JobDidNotEnd', rings: [rung(payouts, 'bad')] }])
+})
+
+test('Silence: when no figure from production has arrived for five minutes, its alarm that always rings is missing', { skip }, () => play('silence', [
+  put('up', { cluster: 'production', job: 'kubelet' }, '1x60 _x2000'), put('up', { cluster: 'nonprod', job: 'kubelet' }, '1x2000'), put('up', { job: 'prometheus' }, '1x2000')
+], [
+  { at: '30m', alarm: 'FiguresArrive', rings: [{ cluster: 'production' }, { cluster: 'nonprod' }, { cluster: 'platform' }] },
+  { at: '36m', alarm: 'FiguresArrive', rings: [{ cluster: 'nonprod' }, { cluster: 'platform' }] }
+]))
+
+test('a part of the platform without a copy calls somebody too', { skip }, () => play('parts', [
+  put('kube_deployment_spec_replicas', { namespace: 'pave', deployment: 'pave-api' }, '1x2000'), put('kube_deployment_status_replicas_available', { namespace: 'pave', deployment: 'pave-api' }, '0x2000'),
+  put('kube_statefulset_replicas', { cluster: 'production', namespace: 'openbao', statefulset: 'openbao' }, '1x2000'), put('kube_statefulset_status_replicas_ready', { cluster: 'production', namespace: 'openbao', statefulset: 'openbao' }, '0x2000'),
+  put('up', { cluster: 'production', job: 'kubelet' }, '0x2000')
+], [
+  { at: '4m', alarm: 'PartNotReady', rings: [] },
+  { at: '6m', alarm: 'PartNotReady', rings: [{ part: 'pave/pave-api', cluster: 'platform', tier: 'standard' }, { part: 'openbao/openbao', cluster: 'production', tier: 'critical' }] },
+  { at: '6m', alarm: 'FiguresAreMissing', rings: [{ part: 'figures of kubelet', cluster: 'production', tier: 'critical' }] }
+]))
+
+test('every alarm has a page in the handbook, and the one that always rings needs none', () => {
+  const words = rules.groups.flatMap(group => group.rules).filter(rule => rule.alert).map(rule => rule.labels.alarm)
+  assert.ok(words.length > 6)
+  for (const word of words) assert.ok(word === 'figures-arrive' || (alarmWords as readonly string[]).includes(word), word)
+})
+
+test('the network says which component was called, for the version of today and for the next one, and counts each call once', () => {
+  const [component, counted] = objects(files.find(file => file.path === 'cilium/values.yaml')!)[0]!.hubble.metrics.serviceMonitor.metricRelabelings as { regex: string }[]
+  const named = (pod: string) => new RegExp(`^(?:${component!.regex})$`).exec(pod)?.[1]
+  assert.deepEqual(['refunds-api-6b9f7c5d8-abcde', 'refunds-api-next-6b9f7c5d8-abcde', 'my-refunds-page-65975b955f-z5bdn', 'refunds-db-1'].map(named), ['refunds-api', 'refunds-api', 'my-refunds-page', undefined])
+  const once = (side: string, from: string) => new RegExp(`^(?:${counted!.regex})$`).test(`${side};${from}`)
+  assert.deepEqual([once('client', 'dp-pavedroads-refunds-production-0a1b2c3d'), once('server', 'dp-pavedroads-refunds-production-0a1b2c3d'), once('server', 'openriti-data-plane')], [true, false, true])
+})

@@ -1,0 +1,6 @@
+{
+  "distSpecVersion": "1.1.1",
+  "storage": { "rootDirectory": "/data", "gc": false, "dedupe": false },
+  "http": { "address": "0.0.0.0", "port": "5001", "compat": ["docker2s2"] },
+  "log": { "level": "warn" }
+}

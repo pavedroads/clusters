@@ -1,0 +1,2 @@
+# Where apps run: a piece of this program works inside each database, and the last check lets into a cell only what we signed. So here it is our own copy.
+image: {repository: store.pavedroads.internal/pavedroads/images/cnpg, tag: "1.31.0@sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e"}

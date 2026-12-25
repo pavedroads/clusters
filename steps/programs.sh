@@ -4,20 +4,36 @@ public_keys() { # with these each cluster signs the passes of its programs. A cl
   for c in "${CLUSTERS[@]}"; do k "$c" get --raw /openid/v1/jwks | jq --arg c "$c" '{($c): {issuer: "https://kubernetes.default.svc.cluster.local", keys: .keys}}'; done | jq -s add
 }
 
-settings_of_pave() { # what Pave's programs may know of this place. Nothing in it is secret
-  local ns
-  k platform create namespace pave --dry-run=client -o yaml | k platform label --local -f - pod-security.kubernetes.io/enforce=restricted -o yaml | k platform apply -f -
+# settings NAMESPACE NAME [kubectl options]    a ConfigMap of ours. Another program may own other lines in it.
+settings() { k platform -n "$1" create configmap "$2" "${@:3}" --dry-run=client -o yaml | k platform apply --server-side --force-conflicts --field-manager=clusters -f -; }
+
+what_pave_needs() { # nothing in pave-settings is secret
+  k platform create namespace pave --dry-run=client -o yaml | k platform label --local -f - pod-security.kubernetes.io/enforce=restricted -o yaml | k platform apply --server-side -f -
   public_keys > "$TMP/clusters.jwks.json"
-  for ns in pave flux-system; do
-    k platform -n "$ns" create configmap pave-settings --dry-run=client -o yaml \
-      --from-literal="address=http://api.$ADDRESS:$PORT" --from-literal="issuer=http://login.$ADDRESS:$PORT/realms/pavedroads" \
-      --from-file=clusters.jwks.json="$TMP/clusters.jwks.json" --from-file=approval.jwks.json=rules/trust/approval.jwks.json | k platform apply -f -
-  done
-  k platform -n sign-in create configmap approval-keys --from-file=approval.jwks.json=rules/trust/approval.jwks.json --dry-run=client -o yaml | k platform apply -f -
+  settings pave pave-settings --from-literal="address=http://api.$ADDRESS:$PORT" --from-literal="issuer=http://login.$ADDRESS:$PORT/realms/pavedroads" \
+    --from-file=clusters.jwks.json="$TMP/clusters.jwks.json" --from-file=approval.jwks.json=rules/trust/approval.jwks.json
+  settings sign-in approval-keys --from-file=approval.jwks.json=rules/trust/approval.jwks.json
+  secret platform pave records-copy id=files/records.name secret=files/records      # the copy of every run record goes there. The account can add, and take nothing away
+}
+
+places() { # the clusters of a file
+  local all; all=$(sed -n '1s/^# clusters: *//p' "$1")
+  [ -n "$all" ] || { echo "$1: the first line has to say where it runs, such as \"# clusters: platform\"" >&2; return 1; }
+  echo "$all"
+}
+
+ready() { # ready CLUSTER FILE: waits until everything in the file runs
+  local kind ns name
+  while read -r kind ns name; do
+    if [ "$kind" = Cluster ]; then k "$1" -n "$ns" wait "clusters.postgresql.cnpg.io/$name" --for=condition=Ready --timeout=600s; else k "$1" -n "$ns" rollout status "$kind/$name" --timeout=300s; fi
+  done < <(k "$1" get -f "$2" -o json | jq -r '(.items // [.])[] | select(.kind | IN("Deployment", "StatefulSet", "DaemonSet", "Cluster")) | "\(.kind) \(.metadata.namespace) \(.metadata.name)"')
 }
 
 programs() {
-  local f
-  settings_of_pave
-  for f in programs/*.yaml; do [ "$f" = programs/portal.yaml ] || program "$f"; done      # the portal belongs to OpenRiti's chart: the step "engine" adds that file
+  local f c all=()
+  what_pave_needs
+  for f in programs/*.yaml; do [ "$f" = programs/portal.yaml ] || all+=("$f"); done      # the portal belongs to OpenRiti's chart: the step "engine" adds that file
+  for f in "${all[@]}"; do for c in $(places "$f"); do k "$c" apply --server-side --force-conflicts -f "$f"; done; done
+  outward/up      # without the files of its partners the way out is not ready
+  for f in "${all[@]}"; do for c in $(places "$f"); do ready "$c" "$f"; done; done      # only now, because one waits for the other
 }

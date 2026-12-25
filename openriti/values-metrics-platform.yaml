@@ -6,9 +6,34 @@ prometheusCustomizations:
 kube-prometheus-stack:
   kubelet:
     serviceMonitor:
+      cAdvisorInterval: 60s
+      probes: false                              # how long each health check took: many figures that nobody reads
       metricRelabelings:                         # k3s is one program, so this page also shows the figures of Kubernetes' API: two thirds of all, and nobody reads them
         - {action: drop, sourceLabels: [__name__], regex: "(aggregator|apiextensions|apiserver|authentication|authorization|csi_operations|etcd|prober_probe|rest_client|scheduler|storage_operation|workqueue)_.+"}
   kube-state-metrics:
+    # The first nine figures and the labels of pods are those of OpenRiti's module, because a list here takes the place of the whole list there. The rest is for our alarms.
+    collectors: [pods, namespaces, deployments, statefulsets, cronjobs]
+    metricAllowlist:
+      - kube_pod_completion_time
+      - kube_pod_container_resource_limits
+      - kube_pod_container_resource_requests
+      - kube_pod_info
+      - kube_pod_init_container_resource_limits
+      - kube_pod_init_container_resource_requests
+      - kube_pod_labels
+      - kube_pod_start_time
+      - kube_pod_status_phase
+      - kube_namespace_labels
+      - kube_deployment_spec_replicas
+      - kube_deployment_status_replicas_available
+      - kube_statefulset_replicas
+      - kube_statefulset_status_replicas_ready
+      - kube_cronjob_next_schedule_time
+      - kube_cronjob_status_last_schedule_time
+      - kube_cronjob_status_last_successful_time
+    metricLabelsAllowlist:
+      - pods=[openriti.dev/component-uid,openriti.dev/project-uid,openriti.dev/environment-uid,openriti.dev/release-line-uid,openriti.dev/release-line-component-uid,openriti.dev/resource-uid,openriti.dev/namespace,openriti.dev/component,openriti.dev/project,openriti.dev/environment,openriti.dev/resource]
+      - namespaces=[openriti.dev/environment,pavedroads.dev/app,pavedroads.dev/tier]
     resources:                                   # the chart gives it no limit
       requests: {cpu: 5m, memory: 32Mi}
       limits: {memory: 96Mi}

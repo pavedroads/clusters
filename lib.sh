@@ -130,16 +130,3 @@ files_api() {
   printf 'user = "admin:%s"\n' "$(cat "$CLUSTERS_SECRETS/files/admin")" |
     curl -K - --silent --show-error --aws-sigv4 aws:amz:us-east-1:s3 -X "$m" "$@" "http://127.0.0.1:8333$p"
 }
-
-# program FILE    puts one program of ours into the clusters that the first line of its file names, and waits until it runs
-program() {
-  local c places kind ns name
-  places=$(sed -n '1s/^# clusters: *//p' "$1")
-  [ -n "$places" ] || { echo "$1: the first line has to say where it runs, such as \"# clusters: platform\""; return 1; }
-  for c in $places; do
-    number "$c" >/dev/null
-    k "$c" apply -f "$1"
-    while read -r kind ns name; do k "$c" -n "$ns" rollout status "$kind/$name" --timeout=300s; done \
-      < <(k "$c" get -f "$1" -o json | jq -r '(.items // [.])[] | select(.kind | IN("Deployment", "StatefulSet", "DaemonSet")) | "\(.kind) \(.metadata.namespace) \(.metadata.name)"')
-  done
-}

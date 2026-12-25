@@ -14,6 +14,8 @@ kubeAPI:
 volumes:
   - volume: ${CLUSTERS_SECRETS}/store-ca:/etc/pavedroads:ro      # the CA of the signed store, for containerd
     nodeFilters: ["server:*"]
+env:
+  - {envVar: GOGC=50, nodeFilters: ["server:*"]}      # Kubernetes keeps 400 MiB less in reserve, and works a little more for it
 options:
   k3d:
     wait: true
@@ -28,7 +30,8 @@ options:
       - {arg: "--disable=servicelb", nodeFilters: ["server:*"]}
       - {arg: "--disable=metrics-server", nodeFilters: ["server:*"]}
       - {arg: "--disable-helm-controller", nodeFilters: ["server:*"]}
-      - {arg: "--kubelet-arg=eviction-hard=memory.available<200Mi,imagefs.available<2%,nodefs.available<2%", nodeFilters: ["server:*"]}
+      - {arg: "--disable-default-registry-endpoint", nodeFilters: ["server:*"]}      # an image that our store lacks is refused, and not fetched from its maker
+      - {arg: "--kubelet-arg=eviction-hard=memory.available<60Mi,imagefs.available<2%,nodefs.available<2%", nodeFilters: ["server:*"]}      # Kubernetes counts files that Linux keeps at hand as taken. With 200 it ended programs while a fifth of the memory was free
       - {arg: "--kubelet-arg=eviction-minimum-reclaim=imagefs.available=1%,nodefs.available=1%", nodeFilters: ["server:*"]}
   kubeconfig:
     updateDefaultKubeconfig: true

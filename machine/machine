@@ -2,7 +2,7 @@
 # The machines of the demo, on the computer that carries them. It needs Docker and /dev/kvm, and installs nothing.
 #   machine up [SERVICE ...]      makes and starts everything (or only these), and waits until each machine answers
 #   machine down                  shuts everything down properly, and keeps the disks
-#   machine restart NAME          one machine off and on again
+#   machine restart NAME          one machine off and on again, with what compose.yaml says now
 #   machine status                says what runs
 #   machine ssh NAME [COMMAND]    opens a shell in `clusters` or `approval`, or runs one command there
 #   machine snap NAME LABEL       off, a picture of the disk, on
@@ -89,7 +89,7 @@ case "${1:-}" in
         if [[ $# -eq 0 || " $* " == *" $n "* ]] && running "$n"; then ready "$n"; fi
       done ;;
   down) compose down ;;
-  restart) a_machine "${2:-}"; compose restart "$2"; ready "$2" ;;
+  restart) a_machine "${2:-}"; compose up -d --no-deps --force-recreate "$2"; ready "$2" ;;
   status) compose ps -a --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}' ;;
   ssh) shift; a_machine "${1:-}"; into "$@" ;;
   snap | back | drop) a_machine "${2:-}"; a_label "${3:-}"; bad=0
