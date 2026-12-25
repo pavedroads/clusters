@@ -47,16 +47,19 @@ const kubernetes = createServer(async (q, a) => {
   end(200, { items: [...things].filter(([at]) => at.startsWith(`${path}/`) && !at.slice(path.length + 1).includes('/')).map(([, one]) => one).filter(one => wanted.every(([k, v]) => v ? one.metadata.labels[k] === v : k in one.metadata.labels)) })
 })
 const put = (path: string, spec: object, status = {}) => things.set(path, { metadata: { name: path.split('/').at(-1), labels: {}, annotations: {} }, spec, status })
-const deployment = (name: string, replicas: number) => put(`/apis/apps/v1/namespaces/${CELL}/deployments/${name}`, { replicas }, { readyReplicas: replicas })
+const IMAGE = { old: `sha256:${'a'.repeat(64)}`, bad: `sha256:${'b'.repeat(64)}` }
+const deployment = (name: string, replicas: number, image: string) => put(`/apis/apps/v1/namespaces/${CELL}/deployments/${name}`, { replicas, template: { spec: { containers: [{ image: `ghcr.io/pavedroads/refunds@${image}` }] } } }, { readyReplicas: replicas })
+let inGit = '', git = 200
+const github = createServer((q, a) => a.writeHead(q.url === '/apps/refunds/production.yaml' ? git : 404).end(inGit))
 const copies = () => Object.fromEntries([...things].filter(([at]) => at.includes('/deployments/')).map(([, d]) => [d.metadata.name, d.spec.replicas]))
 const cluster = (service: string, weight: number) => ({ name: `${CELL}/${service}:8080`, weight })
 beforeEach(() => {
-  things.clear(); asked = new Set(); starts = true
+  things.clear(); asked = new Set(); starts = true; git = 200; inGit = `version: v1.2.0\nimage: ${IMAGE.bad}\n`
   const space = (name: string, labels: object, annotations = {}) => things.set(`/api/v1/namespaces/${name}`, { metadata: { name, labels, annotations } })
   space(CELL, { 'pavedroads.dev/app': 'refunds', 'openriti.dev/environment': 'production' }, { 'pavedroads.dev/back': '{"api":"main","sender":"next"}' })
   space('dp-ledger', { 'pavedroads.dev/app': 'ledger', 'openriti.dev/environment': 'production' }, { 'pavedroads.dev/back': '{}' })
   space('outward', {})
-  deployment('refunds-api', 0); deployment('refunds-api-next', 3); deployment('refunds-sender', 1); deployment('refunds-sender-next', 0)
+  deployment('refunds-api', 0, IMAGE.old); deployment('refunds-api-next', 3, IMAGE.bad); deployment('refunds-sender', 1, IMAGE.bad); deployment('refunds-sender-next', 0, IMAGE.old)
   put(`/apis/batch/v1/namespaces/${CELL}/cronjobs/refunds-nightly`, { suspend: false })
   put(`/apis/batch/v1/namespaces/${CELL}/jobs/refunds-nightly-1`, {}, { active: 1 }); put(`/apis/batch/v1/namespaces/${CELL}/jobs/refunds-nightly-0`, {}, {})
   put(`/apis/gateway.networking.k8s.io/v1/namespaces/${CELL}/httproutes/refunds-api-public`, { rules: [{ matches: [{ path: { value: '/' } }], backendRefs: [{ name: 'refunds-api-next', port: 8080, weight: 100 }, { name: 'refunds-api', port: 8080, weight: 0 }] }] })
@@ -69,10 +72,11 @@ async function start() { child = spawn(process.execPath, ['main.ts'], { cwd: joi
 async function stop() { child.kill('SIGKILL'); await new Promise(done => child.once('exit', done)) }
 before(async () => {
   await new Promise(done => kubernetes.listen(0, '127.0.0.1', () => done(undefined)))
+  await new Promise(done => github.listen(0, '127.0.0.1', () => done(undefined)))
   const free = createServer().listen(0, '127.0.0.1'); await new Promise(done => free.once('listening', done)); const { port } = free.address() as any; free.close()
   writeFileSync(join(folder, 'pass'), 'the pod pass\n'); writeFileSync(join(folder, 'keys.json'), JSON.stringify({ 'chloe-dubois': [chloe.line] }))
   base = `http://127.0.0.1:${port}`
-  environment = { PORT: String(port), ADDRESS: ORIGIN, KEYS_FILE: join(folder, 'keys.json'), PASS_FILE: join(folder, 'pass'), KUBERNETES: `http://127.0.0.1:${(kubernetes.address() as any).port}`, LOOK_EVERY_MS: '100' }
+  environment = { PORT: String(port), ADDRESS: ORIGIN, KEYS_FILE: join(folder, 'keys.json'), PASS_FILE: join(folder, 'pass'), KUBERNETES: `http://127.0.0.1:${(kubernetes.address() as any).port}`, LOOK_EVERY_MS: '100', ASK_GIT_EVERY_MS: '100', GIT: `http://127.0.0.1:${(github.address() as any).port}` }
   await start()
 })
 after(() => { child.kill('SIGKILL'); setTimeout(() => process.exit(), 100) })
@@ -102,6 +106,22 @@ test('stop: nothing of the app runs, and going back later brings the copies agai
   await call('/v1/do', chloe.touch(await press('back')))
   await until(async () => (await use())?.state === 'back at the version before')
   assert.deepEqual(copies(), { 'refunds-api': 3, 'refunds-api-next': 0, 'refunds-sender': 0, 'refunds-sender-next': 1 })
+})
+
+test('the delivery leaves the app alone until Git says the same', async () => {
+  const mark = () => things.get(`/api/v1/namespaces/${CELL}`).metadata.labels['pavedroads.dev/by-hand'], wait = () => new Promise(done => setTimeout(done, 350))
+  await call('/v1/do', chloe.touch(await press('back'))); await until(async () => (await use())?.state === 'back at the version before')
+  await wait(); assert.equal(mark(), 'chloe-dubois', 'Git still names v1.2.0')
+  git = 503; inGit = `version: v1.1.0\nimage: ${IMAGE.old}\n`
+  await wait(); assert.equal(mark(), 'chloe-dubois', 'GitHub is down')
+  git = 200
+  await until(() => mark() === undefined)
+  assert.match((await use()).over, /^20/, 'Security can still see it')
+  assert.deepEqual((await call('/v1/apps')).body.apps[1], { app: 'refunds', canGoBack: true })
+  await call('/v1/do', chloe.touch(await press('stop'))); await until(async () => (await use())?.state.startsWith('stopped'))
+  await wait(); assert.equal(mark(), 'chloe-dubois', 'Git does not say that the app is stopped')
+  inGit += 'paused: R-1101\n'
+  await until(() => mark() === undefined)
 })
 
 test('The key in wrong hands: it does nothing but these two things, each touch counts once, and Security is called', async () => {
