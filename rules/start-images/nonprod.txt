@@ -27,3 +27,4 @@ reg.kyverno.io/kyverno/kyverno:v1.20.1-rc.2@sha256:5f496ca10b9d50f502af8c9bb51ac
 reg.kyverno.io/kyverno/kyvernopre:v1.20.1-rc.2@sha256:3a00a496954211f54426ff8bd2b6b58436ad29f14c64df319c5a55013d8b4af5
 registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0
 store.pavedroads.internal/pavedroads/images/cnpg:1.31.0@sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e
+store.pavedroads.internal/pavedroads/staff-door@sha256:59a61ac08337db9bcc7def37577ba4790dbf440723ee3f9ec9864ce6af786d7f
