@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Switches the clusters off and on in the right order.
-#   ./power off   ./power on   ./power install      ("install": the machine does both by itself when it stops and starts)
+#   ./power off   ./power on   ./power install      ("install": the machine does both by itself when it stops and starts, and keeps "files" running)
+#   ./power files      never ends. Kubernetes takes files that Linux only keeps at hand for memory in use, and ends programs that have room enough. So Linux gives some files back before that
 # A plain restart of Docker is not enough: the nodes come up, but the names in the pods stay broken until k3d itself starts the cluster.
 cd "$(dirname "$0")"; . ./lib.sh
 off() {
@@ -9,15 +10,30 @@ off() {
   if [ ${#all[@]} -gt 0 ]; then docker stop -t 60 "${all[@]}" >/dev/null; fi       # k3d itself gives a node only 10 seconds
   k3d cluster stop --all >/dev/null 2>&1 || true
 }
+files() {
+  local g max used active idle
+  while sleep 5; do
+    for g in /sys/fs/cgroup/system.slice/docker-*.scope; do
+      [ -d "$g/kubepods" ] || continue      # only the nodes hold pods
+      { max=$(<"$g/memory.max") && used=$(<"$g/memory.current"); } 2>/dev/null && [ "$max" != max ] || continue
+      read -r active idle < <(awk '/^active_file /{a = $2} /^inactive_file /{i = $2} END {print a, i}' "$g/memory.stat")
+      # What Kubernetes calls available is the first sum. With few files left the memory is really in use: then it is right, and nobody takes the files that programs are reading.
+      if (( max - used + idle < 400 << 20 && active > 200 << 20 )); then echo 200M > "$g/memory.reclaim" 2>/dev/null || true; fi
+    done
+  done
+}
 case "${1:-}" in
   off) off ;;
+  files) files ;;
   on) off; docker ps -aq --filter label=app=pavedroads | xargs -r docker start >/dev/null      # door, stores and whatever else "box" made
       for c in "${CLUSTERS[@]}"; do k3d cluster start "$c"; done
       for c in "${CLUSTERS[@]}"; do k "$c" wait node --all --for=condition=Ready --timeout=300s; k "$c" -n kube-system rollout status deploy/coredns --timeout=300s; done ;;
   install) printf '[Unit]\nDescription=The three clusters of Paved Roads\nRequires=docker.service\nAfter=docker.service network-online.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nUser=%s\nEnvironment=KUBECONFIG=%s\nExecStart=%s/power on\nExecStop=%s/power off\nTimeoutStartSec=900\nTimeoutStopSec=100\n\n[Install]\nWantedBy=multi-user.target\n' \
              "$(id -un)" "${KUBECONFIG:-$HOME/.kube/config}" "$PWD" "$PWD" | sudo tee /etc/systemd/system/clusters.service >/dev/null
+           printf '[Unit]\nDescription=Gives files back before Kubernetes takes them for programs\n\n[Service]\nExecStart=%s/power files\nRestart=always\nRestartSec=10\n\n[Install]\nWantedBy=multi-user.target\n' "$PWD" | sudo tee /etc/systemd/system/clusters-files.service >/dev/null
            # They run already: this one time "on" does nothing, so that the machine switches them off at its next stop.
            once=/run/systemd/system/clusters.service.d; sudo mkdir -p "$once"; printf '[Service]\nExecStart=\nExecStart=/bin/true\n' | sudo tee "$once/once.conf" >/dev/null
-           sudo systemctl daemon-reload; sudo systemctl enable --now clusters.service; sudo rm -r "$once"; sudo systemctl daemon-reload ;;
-  *) sed -n '2,4p' "$0"; exit 3 ;;
+           sudo systemctl daemon-reload; sudo systemctl enable --now clusters.service; sudo rm -r "$once"; sudo systemctl daemon-reload
+           sudo systemctl enable clusters-files.service; sudo systemctl restart clusters-files.service ;;
+  *) sed -n '2,5p' "$0"; exit 3 ;;
 esac
