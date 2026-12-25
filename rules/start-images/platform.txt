@@ -16,6 +16,7 @@ cr.openriti.dev/openriti-platform/openriti-api:v1.4.0-m.4
 cr.openriti.dev/openriti-platform/openriti-ui:v1.4.0-m.4
 curlimages/curl:8.23.0
 ghcr.io/cloudnative-pg/cloudnative-pg:1.31.0
+ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar:v0.16.0
 ghcr.io/cloudnative-pg/plugin-barman-cloud:v0.16.0
 ghcr.io/cloudnative-pg/postgresql:18.7-202612210809-minimal-trixie@sha256:c3b67d5f7961ff9970c85aec970a6a48c89d6fe6922588e1159af41f092deb8e
 ghcr.io/fluxcd/kustomize-controller:v1.10.3

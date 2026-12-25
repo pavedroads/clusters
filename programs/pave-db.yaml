@@ -1,11 +1,30 @@
 # clusters: platform
-# What Pave remembers: every ask, every step and every run record. Each record also leaves at once for the bucket "records", so this has no copies of its own.
+# What Pave remembers: every ask, every step and every run record. A copy of everything leaves each night, and every change within five minutes. "copies/try" brings one back.
 apiVersion: v1
 kind: Namespace
 metadata:
   name: pave
   labels:
     pod-security.kubernetes.io/enforce: restricted
+---
+# The copies lie outside this cluster. The account can add one, and neither change nor delete one.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata: {name: pave-db, namespace: pave}
+spec:
+  configuration:
+    destinationPath: s3://copies-platform/pave/
+    endpointURL: http://files.pavedroads.localhost:7080
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId: {name: pave-db-copies, key: id}
+      secretAccessKey: {name: pave-db-copies, key: secret}
+    wal: {compression: gzip}
+    data: {compression: gzip}
+  instanceSidecarConfiguration:
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 256Mi}
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
@@ -25,11 +44,27 @@ spec:
     parameters:
       max_connections: "50"
       shared_buffers: 48MB
+      archive_timeout: 4min      # at most five minutes are lost: a file with changes leaves after this time at the latest
       idle_in_transaction_session_timeout: 60s
       lock_timeout: 10s
   managed:
     services:
       disabledDefaultServices: [ro, r]
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters: {barmanObjectName: pave-db}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata: {name: pave-db, namespace: pave}
+spec:
+  schedule: "0 45 0 * * *"      # six fields: the first one is for seconds
+  immediate: true
+  backupOwnerReference: self
+  cluster: {name: pave-db}
+  method: plugin
+  pluginConfiguration: {name: barman-cloud.cloudnative-pg.io}
 ---
 # Only Pave's API may ask it, and the program that looks after it.
 apiVersion: networking.k8s.io/v1

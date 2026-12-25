@@ -9,7 +9,7 @@ only_adding() { # only_adding BUCKET DAYS: what lies here can't be changed or de
 has_bucket() { [ "$(files_api HEAD "/$1" --head -o /dev/null -w '%{http_code}')" = 200 ]; }
 
 files() {
-  local e one buckets=(records)
+  local e one buckets=(records copies-platform)
   for e in "${ENVIRONMENTS[@]}"; do buckets+=("copies-$e" "apps-$e"); done
   ( umask 077      # one account for each bucket, with the name of the bucket
     for one in admin "${buckets[@]}"; do

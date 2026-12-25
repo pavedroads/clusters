@@ -32,7 +32,7 @@ platform           440  Prometheus, 45 days or 12 GiB                           
 platform            85  its operator, pod figures, alarms                         measured 30 + 23 + 32
 platform           625  sign-in (Keycloak)                                        measured 623
 platform            52  the program that brings people from org to the sign-in    measured
-platform           190  two PostgreSQL: the sign-in and Pave                      measured 89 for one
+platform           240  two PostgreSQL: the sign-in and Pave, one with its copies   measured 89 for one, its helper for copies is a guess
 platform            53  CloudNativePG and its helper for copies                   measured 37 + 16
 platform           225  Pave: API, cell maker, release controller                 measured 199
 platform            46  Flux, two programs                                        measured 25 + 21
