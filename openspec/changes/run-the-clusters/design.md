@@ -25,6 +25,8 @@ The demo runs in two virtual machines on one computer. On 25 December both stood
 
 **Kyverno is the last check,** 1.20.1 or newer, three copies in production. What a cluster needs to start is compared by digest with Kubernetes' built-in rule, so the check never blocks its own repair.
 
+**The last check reads the app from the name of the repository,** `app-<type>-<app>`, and the build record says that name. Kyverno can't use a program of ours, so the pattern stands in the rule a second time, and a test compares both. Looked at: the list of repositories in the signed package. Then each new app would wait for a new package.
+
 **Cilium is the app network, kgateway the gateways.** OpenRiti opens a door to all apps of an environment, so our own type opens it for named callers. A new version runs as OpenRiti's second release line, and Pave sets the shares.
 
 **Signals** use OpenRiti's modules: Fluent Bit, OpenTelemetry Collector, Prometheus, and one small OpenSearch.
@@ -43,6 +45,7 @@ The demo runs in two virtual machines on one computer. On 25 December both stood
 - [One of the two open proofs fails] → `tasks.md` has a second way for each.
 - [Somebody holds the platform cluster] → they start nothing of their own, read no secret and delete no data, but they can stop every app, and change settings and doors.
 - [Somebody holds the computer, or may start containers on it] → they hold the keys too: its own chip, or a person, opens them at each start. A stolen disk alone opens none.
+- [Two repositories with one app in their names, such as `app-api-loyalty` and `app-web-loyalty`] → the last check takes both for loyalty. Only the six apps from before are known by GitHub's number too. But our store brings nothing of a repository that `org` does not name, and nothing for loyalty while `org` names two.
 - [GitHub or the computer is down] → no alarm in the demo. A lost disk takes the copies too.
 - [Ending an app in OpenRiti deletes its database] → the link has no right to. Production deletes it when its time is over.
 

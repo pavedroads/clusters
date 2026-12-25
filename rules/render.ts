@@ -1,6 +1,7 @@
 // node rules/render.ts <cluster>.json <folder with trusted_root.json and permit.pub> <out folder> <folder with build-versions.yaml and blocked.yaml> <the files of our own programs...>
 // Fills the templates for one cluster. What it can't read is an error, never left out.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { componentTypes, longestName, plain, programs, takenWords, tools } from "../words.js";
 
 export type Values = {
   cluster: string; organisation: string; owner: string; store: string; environments: string[]; previews: boolean; onlyNamed: boolean;
@@ -22,7 +23,7 @@ export function render(template: string, v: Values, trustedRoot: string, permitK
     START: JSON.stringify(all(v.start, NAME, "namespace")), PLATFORM: JSON.stringify(all(v.platform, NAME, "namespace")), NOT_CELLS: JSON.stringify([...v.start, ...v.platform]),
     APP_VERSIONS: versions(v.appVersions), TOOL_VERSIONS: versions(v.toolVersions), TRUSTED_ROOT: JSON.stringify(root), PERMIT_KEY: JSON.stringify(permitKey),
     ENVIRONMENTS: JSON.stringify(cel(all(v.environments, NAME, "environment"))), ENVIRONMENT: v.environments[0] ?? "none", PREVIEWS: String(v.previews), NAMED: JSON.stringify(cel(all(v.named, DIGEST, "named"))), ONLY_NAMED: String(v.onlyNamed),
-    BLOCKED: cel(all(v.blocked, DIGEST, "blocked")), START_IMAGES: JSON.stringify(cel(v.startImages)), STARTS: JSON.stringify(cel(all(v.starts, /^[a-z0-9.-]+( [A-Za-z0-9._/=-]+)+$/, "starts"))), LOOK: v.look, LOADS, MOUNTS: cel(v.mounts), MOUNTS_WORDS: v.mounts.join(" and "),
+    BLOCKED: cel(all(v.blocked, DIGEST, "blocked")), START_IMAGES: JSON.stringify(cel(v.startImages)), STARTS: JSON.stringify(cel(all(v.starts, /^[a-z0-9.-]+( [A-Za-z0-9._/=-]+)+$/, "starts"))), LOOK: v.look, LOADS, TYPES: componentTypes.join("|"), LONGEST: String(longestName), NOT_APPS: cel([...takenWords, ...tools, ...plain, ...programs]), MOUNTS: cel(v.mounts), MOUNTS_WORDS: v.mounts.join(" and "),
   };
   const out = template.replace(/\{\{([A-Z_]+)\}\}/g, (_, name: string) => fill[name] ?? (() => { throw new Error(`no value for ${name}`); })());
   return out;

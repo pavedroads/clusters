@@ -52,7 +52,7 @@ const kubernetes = createServer(async (q, a) => {
 })
 const put = (path: string, spec: object, status = {}) => things.set(path, { metadata: { name: path.split('/').at(-1), labels: {}, annotations: {} }, spec, status })
 const IMAGE = { old: `sha256:${'a'.repeat(64)}`, bad: `sha256:${'b'.repeat(64)}` }
-const deployment = (name: string, replicas: number, image: string) => put(`/apis/apps/v1/namespaces/${CELL}/deployments/${name}`, { replicas, template: { spec: { containers: [{ image: `ghcr.io/pavedroads/refunds@${image}` }] } } }, { readyReplicas: replicas })
+const deployment = (name: string, replicas: number, image: string) => put(`/apis/apps/v1/namespaces/${CELL}/deployments/${name}`, { replicas, template: { spec: { containers: [{ image: `store.pavedroads.internal/pavedroads/refunds@${image}` }] } } }, { readyReplicas: replicas })
 let inGit = '', git = 200
 const github = createServer((q, a) => a.writeHead(q.url === '/apps/refunds/production.yaml' ? git : 404).end(inGit))
 const copies = () => Object.fromEntries([...things].filter(([at]) => at.includes('/deployments/')).map(([, d]) => [d.metadata.name, d.spec.replicas]))
