@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createHash, generateKeyPairSync, sign } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, createPublicKey, generateKeyPairSync, sign } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -126,6 +126,20 @@ test('the delivery leaves the app alone until Git says the same', async () => {
   await wait(); assert.equal(mark(), 'chloe-dubois', 'Git does not say that the app is stopped')
   inGit += 'paused: R-1101\n'
   await until(() => mark() === undefined)
+})
+
+test('a broken list of keys is named, and ours is whole', async () => {
+  const file = join(folder, 'keys.json'), good = readFileSync(file, 'utf8')
+  writeFileSync(file, '')
+  const { status, body } = await call('/v1/apps')
+  writeFileSync(file, good)
+  assert.equal(status, 503)
+  assert.match(body.message, /^The list of keys can't be read, so no key counts/)
+  const ours = JSON.parse(/^  keys\.json: \|\n((?:    .*\n)+)/m.exec(readFileSync(join(import.meta.dirname, '../../programs/by-hand.yaml'), 'utf8'))![1])
+  for (const [person, lines] of Object.entries(ours) as [string, { id: string, key: string }[]][]) for (const line of lines) {
+    assert.match(line.id, /^[A-Za-z0-9_-]{16,}$/, person)
+    assert.equal(createPublicKey({ key: Buffer.from(line.key, 'base64'), format: 'der', type: 'spki' }).asymmetricKeyDetails?.namedCurve, 'prime256v1', person)
+  }
 })
 
 test('The key in wrong hands: it does nothing but these two things, each touch counts once, and Security is called', async () => {
