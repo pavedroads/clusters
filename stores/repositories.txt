@@ -16,3 +16,4 @@ pavedroads/letterbox
 pavedroads/outward
 pavedroads/look
 pavedroads/by-hand
+pavedroads/blocked

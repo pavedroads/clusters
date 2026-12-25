@@ -1,0 +1,173 @@
+# clusters: platform nonprod production
+# An image that Security blocks starts in no cluster, five minutes after its line stands on main of guardrails (blocked.yaml). The code of the program: blocked/
+# Kubernetes itself refuses the image, so this holds also while Kyverno, GitHub or the program below is down. The last check (rules/) compares with a second copy, which only "./up rules" renews.
+# The list of this cluster: the 64 letters of an image, and the run record that says why. The program below brings the lines, so none stands here.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: blocked, namespace: flux-system}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: sec-01-blocked}
+spec:
+  failurePolicy: Fail
+  paramKind: {apiVersion: v1, kind: ConfigMap}
+  matchConstraints:
+    resourceRules:      # every namespace, also those where the cluster itself starts
+      - {apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods, pods/ephemeralcontainers]}
+  variables:
+    - name: images
+      expression: >-
+        object.spec.containers.map(c, c.image) + object.spec.?initContainers.orValue([]).map(c, c.image) + object.spec.?ephemeralContainers.orValue([]).map(c, c.image)
+        + object.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.reference)
+    # A pod that runs already can still be changed and can end. Only what is new in it is compared.
+    - name: before
+      expression: >-
+        request.operation == 'CREATE' ? [] :
+        oldObject.spec.containers.map(c, c.image) + oldObject.spec.?initContainers.orValue([]).map(c, c.image) + oldObject.spec.?ephemeralContainers.orValue([]).map(c, c.image)
+        + oldObject.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.reference)
+    - name: found
+      expression: >-
+        variables.images.filter(i, !(i in variables.before) && i.contains('@sha256:')).map(i, i.split('@sha256:')[1]).filter(i, i in params.?data.orValue({}))
+  validations:
+    - expression: size(variables.found) == 0
+      message: "SEC-01: Security blocked this image. Take another version."
+      messageExpression: >-
+        'SEC-01: Security blocked this image. Take another version.' + (params.data[variables.found[0]] == '' ? '' : ' Ask why with: pave why ' + params.data[variables.found[0]])
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: sec-01-blocked}
+spec:
+  policyName: sec-01-blocked
+  paramRef: {name: blocked, namespace: flux-system, parameterNotFoundAction: Deny}      # no list is not an empty list
+  validationActions: [Deny]
+---
+# Lines come in, and none goes by itself, whoever asks. Taking one back is a step by hand: two people take it out of guardrails, then blocked/lift names it here.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: sec-01-blocked-list}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: flux-system}}
+    resourceRules:
+      - {apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE, DELETE], resources: [configmaps], resourceNames: [blocked]}
+  validations:
+    - expression: request.operation != 'DELETE'
+      message: "The list of blocked images stays. One line goes with: blocked/lift"
+    - expression: >-
+        request.operation != 'UPDATE' || oldObject.?data.orValue({}).all(line, line in object.?data.orValue({})
+          || ('system:masters' in request.userInfo.groups && object.metadata.?annotations[?'pavedroads.dev/lifts'].orValue('') == line))
+      message: "No line goes from the list of blocked images by itself. Two people take it out of guardrails first, then: blocked/lift"
+    - expression: request.operation == 'DELETE' || object.?data.orValue({}).all(line, line.matches('^[0-9a-f]{64}$'))
+      message: "A line in the list of blocked images is the 64 letters of an image."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: sec-01-blocked-list}
+spec: {policyName: sec-01-blocked-list, validationActions: [Deny]}
+---
+# Flux fetches the one file, each minute, in each cluster by itself. So a cluster needs no other one to hear of a block.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: {name: blocked, namespace: flux-system}
+spec:
+  interval: 1m
+  timeout: 60s
+  url: https://github.com/pavedroads/guardrails
+  ref: {branch: main}
+  ignore: |
+    /*
+    !/blocked.yaml
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: blocked, namespace: flux-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: blocked, namespace: flux-system}
+rules:
+  - {apiGroups: [source.toolkit.fluxcd.io], resources: [gitrepositories], resourceNames: [blocked], verbs: [get]}
+  - {apiGroups: [""], resources: [configmaps], resourceNames: [blocked], verbs: [get, patch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: blocked, namespace: flux-system}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: blocked}
+subjects:
+  - {kind: ServiceAccount, name: blocked, namespace: flux-system}
+---
+# Which images run, to name a blocked one to Security. It stops nothing.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: blocked}
+rules:
+  - {apiGroups: [""], resources: [pods], verbs: [list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: blocked}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: blocked}
+subjects:
+  - {kind: ServiceAccount, name: blocked, namespace: flux-system}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blocked
+  namespace: flux-system
+  labels: {app.kubernetes.io/name: blocked}
+spec:
+  replicas: 1      # when it is gone, the list and the rule stay. Only a new line waits, and an alarm says so
+  selector:
+    matchLabels: {app.kubernetes.io/name: blocked}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: blocked}
+    spec:
+      serviceAccountName: blocked
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: blocked
+          image: ghcr.io/pavedroads/blocked:0.0.1@sha256:dac4095b001b7193f50424d48b485221c32b7eb9a4e3e2a0f351e8f53d3a8d57
+          env:
+            - {name: NODE_OPTIONS, value: --max-old-space-size=48}
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+          ports:
+            - {name: figures, containerPort: 8080}      # the wall of flux-system lets the monitoring in at this port only
+          readinessProbe:
+            httpGet: {path: /ready, port: figures}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: figures}
+            periodSeconds: 60
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 10m, memory: 48Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+# Its figures go to the platform like all others, and alarms/blocked.yaml looks at them there.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: blocked
+  namespace: openriti-observability-plane
+  labels: {release: observability-metrics-prometheus}      # without it the monitoring of "platform" passes it by. The two others take every one
+spec:
+  namespaceSelector: {matchNames: [flux-system]}
+  selector: {matchLabels: {app.kubernetes.io/name: blocked}}
+  podMetricsEndpoints:
+    - port: figures
+      interval: 30s
+      honorLabels: true      # "namespace" and "pod" are those of the program that runs a blocked image

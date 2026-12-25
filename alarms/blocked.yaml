@@ -1,0 +1,30 @@
+# The alarms about blocked images (blocked/). They are worked out like those in rules.yaml, and have the same labels.
+# "to: security" goes to Security alone: the issue that everybody can read says only where to look, never which app runs what.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: alarms-blocked, namespace: openriti-observability-plane}
+spec:
+  groups:
+    - name: alarms-of-blocked-images
+      interval: 30s
+      rules:
+        # What runs goes on. Security decides whether to pause it.
+        - alert: BlockedImageRuns
+          expr: |
+            count by (cluster, part, record) (label_join(
+              label_replace(pave_blocked_image_runs, "program", "$1", "pod", "(.+?)(?:-[a-z0-9]{6,10}-[a-z0-9]{5})?"),
+              "part", "/", "namespace", "program"))
+          labels: {alarm: blocked-image-runs, to: security, cluster: '{{ or $labels.cluster "platform" }}', tier: '{{ if eq $labels.cluster "production" }}critical{{ else }}standard{{ end }}'}
+          annotations: {says: "{{ $labels.part }} still runs an image that Security blocked ({{ $labels.record }}). It does not start again, and nothing stops it."}
+        # A block that somebody believes in, and that this cluster does not have. Broken is worse than silent: GitHub comes back by itself, a broken line does not.
+        - alert: BlockedListNotRead
+          expr: max by (cluster, trouble) (pave_blocked_trouble{trouble=~"not-fetched|not-readable"})
+          for: 5m
+          labels: {alarm: blocked-list-not-read, part: the list of blocked images, cluster: '{{ or $labels.cluster "platform" }}', tier: '{{ if eq $labels.trouble "not-readable" }}critical{{ else }}standard{{ end }}'}
+          annotations: {says: "guardrails/blocked.yaml {{ if eq $labels.trouble \"not-readable\" }}has a line that nobody can read{{ else }}does not arrive{{ end }}. A new block does not count here, the old ones do."}
+        # Two people took a line out of guardrails, and nobody has said so to the cluster yet. Or somebody took it out who should not.
+        - alert: BlockedOnlyHere
+          expr: max by (cluster) (pave_blocked_trouble{trouble="only-here"})
+          for: 1h
+          labels: {alarm: blocked-list-not-read, part: a line that is gone from the list of blocked images, cluster: '{{ or $labels.cluster "platform" }}', tier: low}
+          annotations: {says: "A line is gone from guardrails/blocked.yaml, and the image is still blocked here. Was that right? Then somebody takes it back by hand: blocked/lift."}

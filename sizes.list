@@ -37,6 +37,7 @@ platform            53  CloudNativePG and its helper for copies                 
 platform           225  Pave: API, cell maker, release controller                 measured 199
 platform            46  Flux, two programs                                        measured 25 + 21
 platform            48  Kyverno, one copy                                         measured
+platform            42  the program that brings blocked images                    measured
 platform            80  AI gateway                                                guess
 platform            42  OpenBao, the key service of Pave                          measured
 
@@ -56,6 +57,7 @@ nonprod             43  traces: sender                                          
 nonprod             46  figures: sender                                           measured
 nonprod             37  its operator, pod figures                                 measured 21 + 16
 nonprod             51  Kyverno, one copy                                         measured
+nonprod             42  the program that brings blocked images                    measured
 nonprod             44  Flux, two programs                                        measured 23 + 21
 nonprod             47  CloudNativePG and its helper for copies                   measured 31 + 16
 nonprod            126  two letterboxes, the way to partners                      measured 42 for one
@@ -87,6 +89,7 @@ production-1        41  the door for our own people, one of two copies          
 production-1       400  8 of 18 copies of our components, two of each             50 each. Small ones on Node took 19 to 50
 production-1       330  a second version of two apps, while a release runs        as above, and one database
 production-1       250  two PostgreSQL with their helper for copies               guess, 125 each, "medium"
+production-1        42  the program that brings blocked images                    measured
 
 production-2       60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
 production-2        80  Kubernetes: kubelet and containerd                        measured
