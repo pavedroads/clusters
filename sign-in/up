@@ -22,6 +22,7 @@ prepare() {
   secret platform sign-in sign-in-realm "github-client-id=$id" portal-client-secret=portal/client portal-catalog-secret=portal/catalog
   secret platform sign-in sign-in-vault "pavedroads_github=$word"
   secret platform sign-in people-seed seed=sign-in/seed
+  secret platform sign-in sign-in-db-copies id=files/copies-platform.name secret=files/copies-platform      # the account that can add a copy of the database, and take none away
   before=$(portal_words)
   secret platform openriti-control-plane openriti-portal backend-secret=portal/backend client-secret=portal/client catalog-client-secret=portal/catalog jenkins-api-key=portal/jenkins
   if [ "$before" != "$(portal_words)" ] && k platform -n openriti-control-plane get deploy/backstage >/dev/null 2>&1; then      # the portal reads its secrets only when it starts

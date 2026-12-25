@@ -101,8 +101,10 @@ who=copies-staging; me() { printf 'user = "%s:%s"\n' $who "$(cat "$CLUSTERS_SECR
 at=http://127.0.0.1:8333/copies-staging/check-$RANDOM$RANDOM
 is "a copy can be added" "$(me -X PUT --data-binary "a copy" "$at")" 200
 is "and not deleted" "$(me -X DELETE "$at")" 403
-has "Pave's database: its changes leave for the copies" "$(k platform -n pave get cluster.postgresql.cnpg.io pave-db -o json | jq -c '.status.conditions[] | select(.type == "ContinuousArchiving")')" '"status":"True"'
-is "Pave's database: a whole copy is not older than a day" "$(k platform -n pave get backups.postgresql.cnpg.io -o json | jq '[.items[] | select(.spec.cluster.name == "pave-db" and .status.phase == "completed" and (.status.stoppedAt | sub("\\.[0-9]+"; "") | fromdate) > now - 90000)] | length > 0')" true
+while read -r ns db; do      # Pave's, and that of the sign-in
+  has "$db: its changes leave for the copies" "$(k platform -n "$ns" get cluster.postgresql.cnpg.io "$db" -o json | jq -c '.status.conditions[] | select(.type == "ContinuousArchiving")')" '"status":"True"'
+  is "$db: a whole copy is not older than a day" "$(k platform -n "$ns" get backups.postgresql.cnpg.io -o json | jq --arg db "$db" '[.items[] | select(.spec.cluster.name == $db and .status.phase == "completed" and (.status.stoppedAt | sub("\\.[0-9]+"; "") | fromdate) > now - 90000)] | length > 0')" true
+done <<< $'pave pave-db\nsign-in sign-in-db'
 is "staging does not see the copies of production" "$(me "http://127.0.0.1:8333/copies-production/?list-type=2")" 403
 
 for c in "${CLUSTERS[@]}"; do k "$c" delete namespace check --wait=false >/dev/null; done; k nonprod delete namespace check-staging --wait=false >/dev/null
