@@ -1,6 +1,8 @@
 # A database is lost
 
-Take a breath. The copies lie outside the clusters, and nobody can delete or change them, us neither. The apps that do not need this database go on.
+Take a breath. The copies lie outside the clusters, and for seven days the store lets nobody delete or change one. The apps that do not need this database go on.
+
+**One command takes all copies away: `./down --with-data`. Never type it on such a day.**
 
 **Type this first,** on the machine, in the folder of this repository. It changes nothing:
 
@@ -29,7 +31,9 @@ Is there a new one in its place? Then look at what is in it, because that is los
 
 ## What you lose
 
-What was written in the last minutes: changes leave the database after four minutes at the latest, so it is never more than five. The command names the minute. Nothing older is missing.
+What was written in the last minutes: changes leave the database after four minutes at the latest, so it is five at most. Nothing older is missing. Had the copies stopped before that day, it is everything since then: an alarm says so after a quarter of an hour. The command names the minute in both cases.
+
+**Was it the database of the sign-in?** Then whoever was put out in the lost minutes is in again. Put them out once more.
 
 ## What it does, and how long it takes
 
@@ -68,6 +72,13 @@ A whole copy comes each night by itself. `copies/now CLUSTER NAMESPACE DATABASE`
 |---|---|---|
 | A database in a room like that of an app, 225,647 rows: the object, the program and the disk gone in one moment. Seven seconds later an empty one stood in its place | 50 seconds | 4 seconds |
 | The same, nearly four minutes after the last change had left, and everything around it gone too, as after `./down`. Brought back as `./up` does it | 38 seconds | 3 minutes 51 seconds |
-| `ledger` and `payments` in production, beside the first ones, which went on working | 50 and 51 seconds | nothing |
+| The same database once more: the program and the disk gone, only the object left | 38 seconds | nothing, no row had come since its last copy |
 
-Each time the command had named the second before it began.
+Each time the command had named the moment before it began, right to within two seconds.
+
+The databases that people need were never lost. Their copies were brought back beside them, while they went on working:
+
+| Whose copy | Until it answered | What was in it |
+|---|---|---|
+| `ledger` and `payments` in production | 50 and 51 seconds | 5 entries and 5 payments. The payments of the last three minutes had not left yet |
+| the sign-in | 49 seconds | every table, with as many rows as the first one |
