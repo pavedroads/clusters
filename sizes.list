@@ -3,17 +3,16 @@
 # "measured": what the program held in an idle hour, by ./measure, 25 December 2026. "asks", "guess": it did not run yet.
 # where            MiB  what                                                      how we know
 limit            22528  the virtual machine                                       MEMORY in machine/compose.yaml
-cap platform      6656
-cap nonprod       5632
-cap production-1  4352
-cap production-2  3072
-cap stores         640
-cap system        2176
+cap platform      7040
+cap nonprod       6400
+cap production-1  4096
+cap production-2  2944
+cap stores         512
+cap system        1536
 
-platform           60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
-platform          1450  Kubernetes itself with its containerd                     measured 1636, and 1800 under load. GOGC=50 in k3d/*.yaml takes 400 away
-platform           280  what the kernel keeps for the cluster                     measured 279
-platform           100  45 pods, the helper process of each                       measured
+platform            60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
+platform          1920  Kubernetes itself, containerd, the helper of each pod     measured 979 + 939 with 42 pods. GOGC=50 in k3d/*.yaml takes 400 away
+platform           155  what the kernel keeps for the programs                    measured 152
 platform            40  CoreDNS, local volumes                                    measured 19 + 21
 platform           137  cert-manager, three programs                              measured 76 + 43 + 18
 platform            60  kgateway                                                  measured
@@ -44,10 +43,9 @@ platform            45  the door for the agent of a person                      
 platform           128  a task of an agent, two at most                           guess, only while one works
 platform            42  OpenBao, the key service of Pave                          measured
 
-nonprod            60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
-nonprod           1380  Kubernetes itself with its containerd                     as above
-nonprod            295  what the kernel keeps for the cluster                     measured 293
-nonprod             80  55 pods, the helper process of each                       measured 56 for 30
+nonprod             60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
+nonprod           2030  Kubernetes itself, containerd, the helper of each pod     measured 1032 + 997 with 69 pods
+nonprod            320  what the kernel keeps for the programs                    measured 318
 nonprod             34  CoreDNS, local volumes                                    measured 19 + 15
 nonprod            560  Cilium: agent, Envoy, operator, relay                     measured 278 + 200 with traffic + 64 + 18
 nonprod            134  cert-manager                                              measured 79 + 37 + 18
@@ -66,16 +64,16 @@ nonprod             47  CloudNativePG and its helper for copies                 
 nonprod            126  two letterboxes, the way to partners                      measured 42 for one
 nonprod             42  the door for looks                                        as a letterbox, which is as small
 nonprod             41  the door for our own people                               measured
-nonprod            700  14 components: five apps in staging, three in development  50 each. Small ones on Node took 19 to 50
-nonprod            720  8 PostgreSQL, one for each app                            90 each, with the helper for copies. One took 86
-nonprod             80  4 topics, a small NATS server for each                    20 each. One took 18
-nonprod            110  the files of one app                                      guess
-nonprod            250  workspaces of agents                                      guess, only while one works
+nonprod            810  18 components: five apps in two places                    45 each. Small ones on Node took 38 to 50
+nonprod            650  10 PostgreSQL, one for each app in each place             65 each. They took 55 to 67
+nonprod            120  4 topics, a small NATS server for each                    30 each. They took 23 to 33
+nonprod            160  the files of one app in two places                        80 each. They took 73 and 84
+nonprod            200  one test copy of a change at a time                       two components and a database. ledger took 99
+nonprod            250  three practice apps in two places                         measured. practice-app and practice-caller go away
 
-production-1       60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
-production-1      1400  Kubernetes itself with its containerd                     as above
-production-1       240  what the kernel keeps for the node                        measured 236
-production-1        55  28 pods, the helper process of each                       measured 40 for 20
+production-1        60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
+production-1      1520  Kubernetes itself, containerd, the helper of each pod     measured 943 + 572 with 19 pods
+production-1       175  what the kernel keeps for the programs                    measured 172
 production-1        17  local volumes                                             measured
 production-1       561  Cilium: agent and Envoy                                   measured 351 + 210 with traffic
 production-1        88  Cilium: operator, relay                                   measured 68 + 20
@@ -95,10 +93,9 @@ production-1       330  a second version of two apps, while a release runs      
 production-1       250  two PostgreSQL with their helper for copies               guess, 125 each, "medium"
 production-1        42  the program that brings blocked images                    measured
 
-production-2       60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
-production-2        80  Kubernetes: kubelet and containerd                        measured
-production-2       235  what the kernel keeps for the node                        measured 232
-production-2        60  28 pods, the helper process of each                       measured 30 for 13
+production-2        60  what Kubernetes keeps free: below it, it ends programs     "eviction-hard" in k3d/*.yaml
+production-2       425  Kubernetes: kubelet, containerd, the helper of each pod   measured 57 + 367 with 23 pods
+production-2       170  what the kernel keeps for the programs                    measured 170
 production-2       420  Cilium: agent and Envoy                                   measured 311 + 91 with traffic
 production-2        33  CoreDNS, the third program of cert-manager                measured 17 + 16
 production-2        32  External Secrets                                          measured
@@ -123,5 +120,5 @@ stores              35  our own images (Zot)                                    
 stores              43  the program that brings our images                        measured
 stores             250  files (SeaweedFS)                                         measured 108 without load
 
-system            1130  Linux, SSH, Docker, containerd                            measured: what is in use, without the containers
-system             900  the memory in which Linux keeps files at hand             the rest
+system            1380  Linux, SSH, Docker, containerd                            measured: 513 before anything runs, 608 of the kernel, 260 for the programs
+system             150  the memory in which Linux keeps files at hand             the rest

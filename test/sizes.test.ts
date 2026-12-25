@@ -20,7 +20,7 @@ test('Room for more lines: 1 GB more for the store of lines is refused, and the 
 
 test('a piece that does not fit into its cluster is refused', () => {
   const sizes = read(list + '\nstores 9999 something large\n')
-  assert.match(problems(sizes).join('\n'), /"stores" needs \d+ MiB and may take 640/)
+  assert.match(problems(sizes).join('\n'), /"stores" needs \d+ MiB and may take 512/)
   assert.equal(taken(sizes, 'stores') > 9999, true)
 })
 

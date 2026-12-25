@@ -33,7 +33,7 @@ No computer for that? `npm ci && npm test` looks at every file here, with Node 2
 |---|---|
 | `machine/` | the two virtual machines, their walls and the one port |
 | `up`, `steps/` | what makes the clusters, one file for each step |
-| `check`, `measure`, `power`, `down` | look at it, measure it, switch it off and on, take it away |
+| `check`, `measure`, `power`, `down` | look at it, measure it, switch it off and on (`./power sizes`: give each node the memory of `sizes.list` while it runs), take it away |
 | `settings.env`, `sizes.list` | what somebody may decide, and who may take how much memory |
 | `charts.list`, `tools.list`, `stores/images.list` | what others built, each with the checksum of its maker |
 | `k3d/`, `base/`, `cilium/`, `gateway/`, `dns/`, `door/` | the clusters and their network |
