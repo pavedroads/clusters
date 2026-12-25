@@ -36,9 +36,11 @@ p -n agents-check delete pod no-walls --ignore-not-found >/dev/null
 pod | jq '.metadata.name = "no-walls" | .spec |= {restartPolicy, securityContext, automountServiceAccountToken, enableServiceLinks, containers: .initContainers}' | p -n agents-check create -f - >/dev/null
 p -n agents-check wait pod/no-walls --for=jsonpath='{.status.phase}'=Failed --timeout=90s >/dev/null || true
 open=$(p -n agents-check logs no-walls 2>&1 | grep '^{' | jq -r 'select(.level == "error" and .way) | .way' || true)
-for way in "a page on the internet" "the API of Kubernetes" "Kubernetes on its machine" "the machine below" "the door that leads to every app" "our store of images" "the lines of every program" "the name kubernetes.default.svc.cluster.local, asked at the name server of the cluster"; do
+for way in "a page on the internet" "the API of Kubernetes" "Kubernetes on its machine" "the machine below" "the door that leads to every app" "our store of images" "the name kubernetes.default.svc.cluster.local, asked at the name server of the cluster"; do
   if grep -qxF "$way" <<<"$open"; then ok "open without the walls: $way"; else no "shut also without the walls, so the look above shows nothing about it: $way"; fi
 done
+# Some of our own programs let in only whom they know, so they are shut to a stranger anyway.
+for way in "the database of Pave" "the sign-in" "the key service" "the lines of every program" "the figures"; do if ! grep -qxF "$way" <<<"$open"; then ok "shut twice, by a wall of its own too: $way"; fi; done
 p delete namespace agents-check --wait=false >/dev/null
 
 echo "== what the place can start, and what it can't"
@@ -56,7 +58,8 @@ refused "a pass for Kubernetes" '.spec.automountServiceAccountToken = true'
 refused "a task without an end" 'del(.spec.activeDeadlineSeconds)'
 refused "a task that is no agent" '.spec.serviceAccountName = "default"'
 can() { p auth can-i --as=system:serviceaccount:"$1" "${@:2}" 2>/dev/null || true; }
-for try in "create pods -n agents" "create pods -n pave" "get secrets -n agents" "get secrets -n agent-tasks" "create pods/exec -n agent-tasks" "update podtemplates/task -n agent-tasks" "delete networkpolicies -n agent-tasks" "create serviceaccounts/token -n agent-tasks" "create deployments.apps -n agent-tasks"; do
+for try in "create pods -n agents" "create pods -n pave" "get secrets -n agents" "get secrets -n agent-tasks" "create pods --subresource=exec -n agent-tasks" "get pods --subresource=log -n agent-tasks" "update podtemplates/task -n agent-tasks" \
+  "delete networkpolicies -n agent-tasks" "create serviceaccounts --subresource=token -n agent-tasks" "create deployments.apps -n agent-tasks"; do
   # shellcheck disable=SC2086
   if [ "$(can agents:place $try)" = no ]; then ok "the place can't: $try"; else no "the place can: $try"; fi
 done
