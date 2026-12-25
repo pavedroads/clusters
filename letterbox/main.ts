@@ -7,21 +7,22 @@ const file = (name: string) => readFileSync(env(name), 'utf8')
 const say = (level: string, text: string) => console.log(JSON.stringify({ at: new Date().toISOString(), level, text }))
 
 const environment = env('ENVIRONMENT')
-const settings = {
+// The keys are read before each round, so a new one counts without a restart.
+const settings = () => ({
   environment, say,
   pave: env('PAVE', 'http://api.pavedroads.localhost:7080'),
   shelves: env('SHELVES', 'http://openbao.openbao.svc.cluster.local:8200'),
   passFor: (whom: 'pave' | 'shelves') => readFileSync(`${env('PASSES', '/var/run/secrets/letterbox')}/${whom}`, 'utf8').trim(),
   key: file('KEY_FILE'),
   permitKey: environment === 'production' ? file('PERMIT_KEY_FILE') : undefined,
-}
+})
 process.on('SIGTERM', () => process.exit(0))
 
 const told = new Map<string, object>()
 let trouble = ''
 for (;;) {
   try {
-    await round(settings, told)
+    await round(settings(), told)
     if (trouble) say('info', 'it works again')
     trouble = ''
   } catch (error) {
@@ -29,5 +30,5 @@ for (;;) {
     if (now !== trouble) say('error', now)          // once, not every five seconds
     trouble = now
   }
-  await new Promise(done => setTimeout(done, 5_000))
+  await new Promise(done => setTimeout(done, Number(env('EVERY_MS', '5000'))))
 }
