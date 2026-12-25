@@ -54,6 +54,6 @@ Nothing is remembered here. Two copies know the same, and a restart signs nobody
 | `sign-in.ts` | speaks with the sign-in |
 | `seal.ts` | signs what a browser gets |
 | `words.ts` | what people read |
-| `check/try.sh` | opens a page in the real cluster, with and without a sign-in |
+| `check/try.sh` | opens a practice page in the real cluster with and without a sign-in, or any page as an invented person |
 
 Try it: `npm ci && npm test`, with Node 26. The tests play the gateway, the sign-in and the browsers.
