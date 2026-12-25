@@ -1,0 +1,36 @@
+# clusters: production
+# The link ends programs, never data. Pave closes an app that ends and keeps its data, so nothing that comes over the link has a reason to take a cell, a database, its copies or a volume away.
+# In "nonprod" the link may: a test copy goes with its pull request, with its data.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: link-keeps-data}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - {apiGroups: [""], apiVersions: ["*"], operations: [UPDATE, DELETE], resources: [namespaces, persistentvolumeclaims]}
+      - {apiGroups: [postgresql.cnpg.io], apiVersions: ["*"], operations: [UPDATE, DELETE], resources: [clusters, backups, scheduledbackups]}
+      - {apiGroups: [barmancloud.cnpg.io], apiVersions: ["*"], operations: [UPDATE, DELETE], resources: [objectstores]}
+      - {apiGroups: [apps], apiVersions: ["*"], operations: [CREATE, UPDATE], resources: [statefulsets]}      # files and topics. It may end, its volume stays
+  matchConditions:
+    - name: only-the-link
+      expression: request.userInfo.username == "system:serviceaccount:openriti-data-plane:cluster-agent-dataplane"
+  validations:
+    - expression: request.operation != "DELETE"
+      message: The link from the platform ends programs, never data. Pave closes an app that ends, and its data stays.
+    # Kubernetes itself takes away what belongs to something that is gone. So data gets no new owner over the link.
+    - expression: request.operation != "UPDATE" || object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([])
+      message: Data belongs to nothing that the link could end.
+    - expression: >-
+        request.resource.resource != "statefulsets"
+        || object.spec.?persistentVolumeClaimRetentionPolicy.orValue({}) == {}
+        || (object.spec.persistentVolumeClaimRetentionPolicy.?whenDeleted.orValue("Retain") == "Retain"
+            && object.spec.persistentVolumeClaimRetentionPolicy.?whenScaled.orValue("Retain") == "Retain")
+      message: The volume of files or of a topic stays when its program ends.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: link-keeps-data}
+spec:
+  policyName: link-keeps-data
+  validationActions: [Deny]
