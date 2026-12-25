@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, beforeEach, test } from 'node:test'
 import { Touches, type Touch } from '../touch.ts'
 
+/** A folder of its own. It is gone when the tests end. */
+const made: string[] = [], fresh = (name: string) => { made.push(mkdtempSync(join(tmpdir(), name))); return made.at(-1)! }
+after(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }) })
+
 const ORIGIN = 'http://by-hand.production.pavedroads.localhost:7080', HOST = 'by-hand.production.pavedroads.localhost'
-const folder = mkdtempSync(join(tmpdir(), 'by-hand-')), sha = (data: string | Buffer) => createHash('sha256').update(data).digest()
+const folder = fresh('by-hand-'), sha = (data: string | Buffer) => createHash('sha256').update(data).digest()
 
 /** A key made of code. `more` bends one thing. */
 class Key {

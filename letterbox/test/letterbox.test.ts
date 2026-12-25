@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, type TestContext } from 'node:test'
+import { type TestContext, after, test } from 'node:test'
 import { agreed, type Letter } from '../agreed.ts'
 import { round, type Settings } from '../round.ts'
 import { digestOf, open, seal, type Place } from '../seal.ts'
+
+/** A folder of its own. It is gone when the tests end. */
+const made: string[] = [], fresh = (name: string) => { made.push(mkdtempSync(join(tmpdir(), name))); return made.at(-1)! }
+after(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }) })
 
 const VALUE = 'sk-value-that-nobody-may-see'
 const pem = (key: KeyObject, type: 'spki' | 'pkcs8') => key.export({ type, format: 'pem' }) as string
@@ -145,7 +149,7 @@ test('while something is down the letter waits, and is opened once', async t => 
 })
 
 test('the whole program: a new key for permits counts without a restart', async t => {
-  const l = letter('R-6', 'production'), letters = [{ ...l, permit: permit(l) }], w = await world(t, letters), folder = mkdtempSync(join(tmpdir(), 'letterbox-'))
+  const l = letter('R-6', 'production'), letters = [{ ...l, permit: permit(l) }], w = await world(t, letters), folder = fresh('letterbox-')
   for (const [name, text] of [['pave', 'pass for pave\n'], ['shelves', 'pass for shelves\n'], ['key', box.own], ['permit.pub', pem(approval.publicKey, 'spki')]]) writeFileSync(join(folder, name), text)
   const child = spawn(process.execPath, ['main.ts'], { cwd: join(import.meta.dirname, '..'), stdio: ['ignore', 'pipe', 'inherit'], env: { ENVIRONMENT: 'production', PAVE: w.url, SHELVES: w.url, PASSES: folder, KEY_FILE: join(folder, 'key'), PERMIT_KEY_FILE: join(folder, 'permit.pub'), EVERY_MS: '50' } })
   t.after(() => child.kill())

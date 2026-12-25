@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { connections, endOf, files, health, memory, settings, shown } from '../look.ts'
+
+/** A folder of its own. It is gone when the tests end. */
+const made: string[] = [], fresh = (name: string) => { made.push(mkdtempSync(join(tmpdir(), name))); return made.at(-1)! }
+after(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }) })
 
 const program = join(import.meta.dirname, '../main.ts')
 /** A folder like /proc/1, as an app in a cell has it. */
 function proc(environment: object, tcp: string[] = []) {
-  const at = mkdtempSync(join(tmpdir(), 'look-')); mkdirSync(join(at, 'net')); mkdirSync(join(at, 'root/tmp/reports'), { recursive: true }); mkdirSync(join(at, 'root/sys/fs/cgroup'), { recursive: true })
+  const at = fresh('look-'); mkdirSync(join(at, 'net')); mkdirSync(join(at, 'root/tmp/reports'), { recursive: true }); mkdirSync(join(at, 'root/sys/fs/cgroup'), { recursive: true })
   writeFileSync(join(at, 'environ'), Object.entries(environment).map(([k, v]) => `${k}=${v}\0`).join(''))
   writeFileSync(join(at, 'net/tcp'), ['  sl  local_address rem_address   st', ...tcp.map((line, i) => `   ${i}: ${line} 00000000:00000000`)].join('\n'))
   return at

@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { Keycloak } from './keycloak.ts'
 import { headOf, onCall, onlyANumber, tooMany, untar, whatOrgSays } from './org.ts'
 import { codeAt, standIn } from './stand-in.ts'
 import { bringInStep } from './step.ts'
+
+/** A folder of its own. It is gone when the tests end. */
+const made: string[] = [], fresh = (name: string) => { made.push(mkdtempSync(join(tmpdir(), name))); return made.at(-1)! }
+after(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }) })
 
 // JSON is YAML too, so these tests need no package.
 const read = (text: string) => JSON.parse(text)
@@ -31,7 +35,7 @@ test('the answer of Git and a packed folder', () => {
   const sha = 'a'.repeat(40)
   assert.equal(headOf(`001e# service=git-upload-pack\n00000153${sha} HEAD\0multi_ack\n003d${sha} refs/heads/main\n0000`), sha)
   assert.throws(() => headOf('nothing'))
-  const folder = mkdtempSync(join(tmpdir(), 'org-'))
+  const folder = fresh('org-')
   mkdirSync(join(folder, 'org-abc/teams'), { recursive: true })
   writeFileSync(join(folder, 'org-abc/teams/checkout.yaml'), 'name: checkout\n# é\n')
   writeFileSync(join(folder, 'org-abc/empty.yaml'), '')
@@ -174,7 +178,7 @@ async function fake(t: any) {
     end(500)
   }).listen(0)
   await new Promise(done => server.once('listening', done))
-  const file = join(mkdtempSync(join(tmpdir(), 'pass-')), 'pass')
+  const file = join(fresh('pass-'), 'pass')
   writeFileSync(file, 'the pod pass\n')
   const keycloak = new Keycloak(`http://127.0.0.1:${(server.address() as any).port}/realms/pavedroads`, file, 'seed')
   const user = (name: string) => [...users.values()].find(u => u.username === name)
@@ -261,7 +265,7 @@ test('a broken file changes nobody in that team, and too many are held', async t
 })
 
 test('the second way: everybody goes into files before Keycloak starts', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'files-'))
+  const folder = fresh('files-')
   mkdirSync(join(folder, 'org-x/teams'), { recursive: true }); mkdirSync(join(folder, 'to'))
   for (const [path, text] of org({ 'a-real-account': 4711 }, checkout, security)) writeFileSync(join(folder, 'org-x', path), text)
   execFileSync('tar', ['-czf', join(folder, 'org.tgz'), '-C', folder, 'org-x'])
@@ -276,7 +280,7 @@ test('the second way: everybody goes into files before Keycloak starts', async (
 })
 
 test('the whole program: reads org, brings the sign-in in step, and carries out a signed order once', async t => {
-  const f = await fake(t), folder = mkdtempSync(join(tmpdir(), 'main-')), { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const f = await fake(t), folder = fresh('main-'), { publicKey, privateKey } = generateKeyPairSync('ed25519')
   mkdirSync(join(folder, 'org-x/teams'), { recursive: true })
   for (const [path, text] of org({ 'a-real-account': 4711 }, checkout, security)) writeFileSync(join(folder, 'org-x', path), text)
   execFileSync('tar', ['-czf', join(folder, 'org.tgz'), '-C', folder, 'org-x'])

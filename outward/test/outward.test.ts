@@ -9,7 +9,11 @@ import { after, before, test } from 'node:test'
 import { callersIn, whoIs } from '../callers.ts'
 import { mayCall, partnerPort, read, tooMuch, words, type Caller } from '../partners.ts'
 
-const files = join(import.meta.dirname, 'partners'), folder = mkdtempSync(join(tmpdir(), 'outward-')), partners = join(folder, 'partners'), down = join(folder, 'down')
+/** A folder of its own. It is gone when the tests end. */
+const made: string[] = [], fresh = (name: string) => { made.push(mkdtempSync(join(tmpdir(), name))); return made.at(-1)! }
+after(() => { for (const folder of made) rmSync(folder, { recursive: true, force: true }) })
+
+const files = join(import.meta.dirname, 'partners'), folder = fresh('outward-'), partners = join(folder, 'partners'), down = join(folder, 'down')
 const caller = (app: string, environment = 'production', component = 'sender'): Caller => ({ app, environment, component })
 
 /** What Cilium writes down about one program. */
@@ -40,7 +44,7 @@ test('a word is found however deep it lies', () => {
 })
 
 test('a broken file holds up only its own partner', () => {
-  const here = mkdtempSync(join(tmpdir(), 'partners-')), lines: string[] = []
+  const here = fresh('partners-'), lines: string[] = []
   cpSync(files, here, { recursive: true })
   const good = read(here)
   writeFileSync(join(here, 'bank.yaml'), 'kind: Partner\nname: bank\nopenTo: {refunds: }\n')
