@@ -67,6 +67,15 @@ test('every program of ours has a limit, no right to more, a disk that it can on
   }
 })
 
+test('a way out names its port: a wall that names only a machine opens all of it, also the part of a node that starts its pods', () => {
+  let ways = 0
+  for (const file of yaml.filter(file => file.path !== 'alarms/try.yaml')) for (const one of objects(file)) if (/NetworkPolicy$/.test(one?.kind)) for (const way of one.spec.egress ?? []) {
+    ways++
+    assert.ok((way.toPorts ?? way.ports)?.length, `${file.path}, ${one.metadata.name}: ${JSON.stringify(way)}`)
+  }
+  assert.ok(ways > 20)
+})
+
 test('no value of a secret stands in a file', () => {
   for (const file of yaml) for (const one of objects(file)) if (one.kind === 'Secret') assert.ok(!one.data && !one.stringData, `${file.path}: Secret ${one.metadata?.name} has values`)
 })
