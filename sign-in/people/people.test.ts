@@ -141,12 +141,13 @@ async function freePort(): Promise<number> {
 
 // A small stand-in for Keycloak: just what keycloak.ts asks for.
 async function fake(t: any) {
-  const users = new Map<string, any>(), groups = new Map<string, string>(), log: string[] = [], list = { out: undefined as string | undefined }, away = { now: false }
+  const users = new Map<string, any>(), groups = new Map<string, string>(), log: string[] = [], list = { out: undefined as string | undefined }, away = { now: false, after: 0 }
   let n = 0
   const server = createServer(async (q, a) => {
     let body = ''
     for await (const part of q) body += part
     const url = new URL(q.url!, 'http://x'), end = (code: number, said?: unknown) => a.writeHead(code).end(said === undefined ? '' : JSON.stringify(said))
+    if (away.after) await new Promise(done => setTimeout(done, away.after))
     if (away.now) return end(503)
     if (url.pathname.endsWith('/token')) {
       assert.equal(new URLSearchParams(body).get('client_assertion'), 'the pod pass')
@@ -330,16 +331,24 @@ test('the whole program: reads org, brings the sign-in in step, and carries out 
   const paper = order()
   f.away.now = true
   assert.equal(await send(paper), 503, 'Pave brings it again')
-  f.away.now = false
+  f.away.after = 200
+  assert.deepEqual(await Promise.all([send(paper), new Promise(done => setTimeout(done, 100)).then(() => send(paper))]), [503, 503], 'Pave waits five seconds and brings it again while we still try: that is not done yet')
+  Object.assign(f.away, { now: false, after: 0 })
   assert.equal(f.user('owen-price').enabled, true)
-  assert.equal(await send(paper), 200, `an order is not lost because the sign-in started anew in that minute: ${said}`)
+  assert.deepEqual((await Promise.all([send(paper), send(paper)])).sort(), [200, 409], `an order is not lost because the sign-in started anew in that minute, and it is carried out once: ${said}`)
   assert.equal(f.user('owen-price').enabled, false)
+  assert.equal(said.split('owen-price was put out by').length, 2)
   assert.match(f.list.out!, /^owen-price: "20.* by amara-mensah"\n$/, 'the second way of the sign-in reads it there')
   assert.equal(await send(paper), 409)
   assert.equal(await send(order({ aud: 'pave' })), 403)
   assert.equal(await send(order({}, 'call+jwt')), 403)
   assert.equal(await send(order({ order: 'admin' })), 400)
   assert.equal(await send(order({ name: 'nobody-of-ours' })), 404)
+  assert.equal(await send(order({ iat: now - 200, exp: now - 100 })), 403, 'its time is over')
+  assert.equal(await send(order({ iat: now + 5, exp: now + 600 })), 200, 'how long a paper lives is written in it, and nowhere here')
+  const changes = f.log.length
+  assert.equal(await send(order({ order: 'in', name: 'yuki-tanaka' })), 200)
+  assert.deepEqual([f.user('yuki-tanaka').enabled, f.log.slice(changes)], [true, []], 'whoever is not out stays signed in when somebody lets them in')
   assert.match(said, /owen-price was put out by amara-mensah/)
   assert.equal(said.split('it works again').length, 2)
   const { publicKey: another } = generateKeyPairSync('ed25519')
