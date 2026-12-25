@@ -128,7 +128,7 @@ spec:
         - {key: node.kubernetes.io/memory-pressure, operator: Exists, effect: NoSchedule}      # it has to start in a bad hour, also when memory is short
       containers:
         - name: by-hand
-          image: store.pavedroads.internal/pavedroads/by-hand@sha256:8f08872f2b3b9cc1c6dbb8040b9ddeada231c64eaac1053b10426b4485193311
+          image: store.pavedroads.internal/pavedroads/by-hand@sha256:8f5e313ea9bc2bc0d433e000133f2f54a3dacfab1c1e07c2545f1f303b82544c
           env:
             - {name: ADDRESS, value: "http://by-hand.production.pavedroads.localhost:7080"}
             - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
