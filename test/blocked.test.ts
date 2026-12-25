@@ -62,7 +62,7 @@ describe('an image that Security blocks', { skip }, () => {
     for (const stream of [program.stdout, program.stderr]) stream!.on('data', data => { said += data })
     await until('the program has read the list', () => said.includes('the list is as it stands on main')).catch(error => { throw new Error(`${error.message}. It said: ${said}`) })
   })
-  after(() => { program?.kill(); flux.close(); spawnSync('docker', ['rm', '-f', box]); rmSync(folder, { recursive: true }) })
+  after(() => { program?.kill(); flux.close(); spawnSync('docker', ['rm', '-f', '-v', box]); rmSync(folder, { recursive: true }) })
 
   test('Daniel blocks an image: a few seconds after his line stands on main no cluster starts it, and what runs goes on', async () => {
     must(['create', '-f', '-'], pod('payouts-api-6b9f7c5d8-abcde', A))

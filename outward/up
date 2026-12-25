@@ -13,6 +13,6 @@ signed_program outward "$TMP/outward"
 docker run --rm --network none --read-only --cap-drop ALL -v "$TMP/outward:/app:ro" -v "$(cd "$from" && pwd):/partners:ro" "$RUN_IMAGE" /app/objects.ts /partners > "$TMP/partners.json"
 for c in "${PLANES[@]}"; do
   k "$c" apply --server-side --force-conflicts -f "$TMP/partners.json" > /dev/null
-  for old in $(k "$c" -n outward get service -l pavedroads.dev/from=guardrails -o json | jq -r --slurpfile now "$TMP/partners.json" '.items[].metadata.name | select(IN($now[0].items[] | select(.kind == "Service") | .metadata.name) | not)'); do k "$c" -n outward delete service "$old"; done
+  for old in $(k "$c" -n outward get service -l pavedroads.dev/from=security-guardrails -o json | jq -r --slurpfile now "$TMP/partners.json" '.items[].metadata.name | select(IN($now[0].items[] | select(.kind == "Service") | .metadata.name) | not)'); do k "$c" -n outward delete service "$old"; done
   echo "$c: open to $(jq -r '[.items[] | select(.kind == "Service") | .metadata.name] | join(", ")' "$TMP/partners.json")"
 done
