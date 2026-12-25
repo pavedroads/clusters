@@ -78,7 +78,7 @@ An image that we did not build, such as the database, SHALL start only with our 
 
 ### Requirement: Nothing slips in beside a program
 
-The check SHALL see every container, also one added to a running program. It refuses files laid over a program or taken from another image, a setting that loads other code, a pass that opens the cluster itself (one for a called app is fine), a command beside the program, also as a health check, and a start command that is not the image's own: only the component's name may follow. The tool for a look inside (`platform-pave/secrets-and-short-access`) SHALL need a permit that names person, app and end.
+The check SHALL see every container, also one added to a running program. It refuses files laid over a program or taken from another image, a setting that loads other code, a pass that opens the cluster itself (one for a called app is fine), a command beside the program, also as a health check, and a start command that is not the image's own: only the component's name may follow. The tool for a look (`platform-pave/secrets-and-short-access`) SHALL need a permit that names person, app and end.
 
 #### Scenario: A helper nobody agreed to
 

@@ -26,7 +26,7 @@ A file that can't be read or applied SHALL hold up only its own app and environm
 
 ### Requirement: Rules and cluster parts are one signed package
 
-The rules (`security-guardrails/rules`) and the parts of a cluster SHALL reach it as one signed package that `platform-clusters` builds, with a version (`platform-workflows/tool-release`) and a number: the next one after the newest in our store. No cluster SHALL fetch a lower one. Non-production takes it first. The other two SHALL follow after 30 healthy minutes, each with a permit. While Pave is down, a cluster SHALL take a package without a version, if a permit names its digest (`security-guardrails/approval`).
+The rules (`security-guardrails/rules`) and the parts of a cluster SHALL reach it as one signed package built by `platform-clusters`, with a version (`platform-workflows/tool-release`) and a number, one above the newest in our store. No cluster SHALL fetch a lower one. Non-production takes it first. The others SHALL follow after 30 healthy minutes, each with a permit. While Pave is down, a cluster SHALL take one without a version, if a permit names its digest (`security-guardrails/approval`).
 
 #### Scenario: A bad package
 
