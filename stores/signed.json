@@ -4,6 +4,8 @@
   "http": {
     "address": "0.0.0.0",
     "port": "443",
+    "readTimeout": "10m",
+    "writeTimeout": "10m",
     "realm": "store",
     "compat": ["docker2s2"],
     "tls": { "cert": "/etc/zot/tls.crt", "key": "/etc/zot/tls.key" },
