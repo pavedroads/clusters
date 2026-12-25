@@ -30,7 +30,6 @@ What nobody can do with it yet:
 
 - Go back by hand while Pave is down. The way is there and was tried with a key that a program held, but no person has such a key.
 - Lose the disk and keep the data. The copies of the databases lie outside the clusters, and on the same disk.
-- Hear of an app that knocks on many closed doors. That alarm can't ring before Cilium has started once more.
 - Trust these lines on another computer. Nobody has followed them on a second one.
 
 Something you want different on your computer goes into `~/pavedroads/settings`, see [settings.example](machine/settings.example). `machine/machine` without a word names all it can do.

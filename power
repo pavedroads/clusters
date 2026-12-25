@@ -7,7 +7,10 @@
 # A plain restart of Docker is not enough: the nodes come up, but the names in the pods stay broken until k3d itself starts the cluster.
 cd "$(dirname "$0")"; . ./lib.sh
 off() {
-  local all=() c
+  local all=() own=() c
+  # k3d empties a node that carries Kubernetes itself before it stops it. In a cluster with a second node all of that would move there in the last minute, and stay there after the start.
+  # That node has no room for it: three programs started again and again. So first no node takes anything new, and "on" opens them again. A cluster that is off already says nothing.
+  for c in "${CLUSTERS[@]}"; do mapfile -t own < <(nodes "$c"); if [ ${#own[@]} -gt 1 ]; then k "$c" --request-timeout=5s cordon "${own[@]}" >/dev/null 2>&1 || true; fi; done
   for c in "${CLUSTERS[@]}"; do mapfile -t -O "${#all[@]}" all < <(nodes "$c"); done
   if [ ${#all[@]} -gt 0 ]; then docker stop -t 60 "${all[@]}" >/dev/null; fi       # k3d itself gives a node only 10 seconds
   k3d cluster stop --all >/dev/null 2>&1 || true
@@ -63,12 +66,15 @@ sizes() {
   done < <(awk '$1 == "cap" {print $2, $3}' sizes.list)
 }
 case "${1:-}" in
-  off) off ;;
+  off) off; docker ps -q --filter label=app=pavedroads | xargs -r docker stop -t 15 >/dev/null ;;      # the stores last: a database that ends still sends its last changes there
   sizes) sizes ;;
   files) files ;;
   on) off; docker ps -aq --filter label=app=pavedroads | xargs -r docker start >/dev/null      # door, stores and whatever else "box" made
       for c in "${CLUSTERS[@]}"; do k3d cluster start "$c"; done
-      for c in "${CLUSTERS[@]}"; do k "$c" wait node --all --for=condition=Ready --timeout=300s; k "$c" -n kube-system rollout status deploy/coredns --timeout=300s; done ;;
+      for c in "${CLUSTERS[@]}"; do
+        k "$c" wait node --all --for=condition=Ready --timeout=300s; mapfile -t own < <(nodes "$c"); k "$c" uncordon "${own[@]}"
+        k "$c" -n kube-system rollout status deploy/coredns --timeout=300s
+      done ;;
   install) printf '[Unit]\nDescription=The three clusters of Paved Roads\nRequires=docker.service\nAfter=docker.service network-online.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nUser=%s\nEnvironment=KUBECONFIG=%s\nExecStart=%s/power on\nExecStop=%s/power off\nTimeoutStartSec=900\nTimeoutStopSec=100\n\n[Install]\nWantedBy=multi-user.target\n' \
              "$(id -un)" "${KUBECONFIG:-$HOME/.kube/config}" "$PWD" "$PWD" | sudo tee /etc/systemd/system/clusters.service >/dev/null
            printf '[Unit]\nDescription=Gives files back before Kubernetes takes them for programs\n\n[Service]\nExecStart=%s/power files\nRestart=always\nRestartSec=10\n\n[Install]\nWantedBy=multi-user.target\n' "$PWD" | sudo tee /etc/systemd/system/clusters-files.service >/dev/null

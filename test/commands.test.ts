@@ -188,3 +188,28 @@ test('the sender of figures in each cluster says who it is, shows its pass, and 
     assert.ok(calls().indexOf(`chart ${cluster} observability-metrics-prometheus`) < calls().indexOf(`k3d-${cluster} -n openriti-observability-plane patch prometheusagent`), 'the module writes its own 200 again, so ours comes after it')
   }
 })
+
+test('the machine goes off: nothing moves to the other node in the last seconds, and after the start both nodes take programs again', () => {
+  // As on 25 December 2026: k3d empties the first node of production while it stops, and the second one had to carry 42 programs instead of 31.
+  play('docker', `case "$*" in *"label=k3d.cluster=production"*"role=server"*) echo k3d-production-server-0 ;; *"label=k3d.cluster=production"*"role=agent"*) echo k3d-production-agent-0 ;; *"label=k3d.cluster="*"role=server"*) echo k3d-one-server-0 ;; "ps -q --filter label=app=pavedroads") echo box ;; esac`)
+  play('k3d'); play('kubectl')
+  const both = 'k3d-production-server-0 k3d-production-agent-0'
+  const order = (...lines: string[]) => { let from = 0; const all = calls(); for (const line of lines) { const at = all.indexOf(line, from); assert.ok(at >= 0, `"${line}" is missing, or too early:\n${all}`); from = at + line.length } }
+  let { status, said } = bash('./power off')
+  assert.equal(status, 0, said)
+  order(`cordon ${both}`, 'docker stop -t 60', 'k3d cluster stop --all', 'docker stop -t 15 box')
+  assert.doesNotMatch(calls(), /cordon k3d-one/, 'where one node is alone, everything waits for it anyway')
+
+  rmSync(join(folder, 'calls')); ({ status, said } = bash('./power on'))
+  assert.equal(status, 0, said)
+  order('docker stop -t 60', 'k3d cluster start production', '--context k3d-production wait node --all', `--context k3d-production uncordon ${both}`, '--context k3d-production -n kube-system rollout status deploy/coredns')
+  assert.doesNotMatch(calls(), /stop -t 15/, 'at a start the door and the stores run already')
+})
+
+test('a cluster that does not answer any more is no reason to stay on', () => {
+  play('docker', 'case "$*" in *"label=k3d.cluster=production"*"role=server"*) echo k3d-production-server-0 ;; *"label=k3d.cluster=production"*"role=agent"*) echo k3d-production-agent-0 ;; esac')
+  play('k3d'); play('kubectl', 'exit 1')
+  const { status, said } = bash('./power off')
+  assert.equal(status, 0, said)
+  assert.match(calls(), /docker stop -t 60 k3d-production-server-0 k3d-production-agent-0/)
+})
