@@ -2,6 +2,7 @@
 # Switches the clusters off and on in the right order.
 #   ./power off   ./power on   ./power install      ("install": the machine does both by itself when it stops and starts, and keeps "files" running)
 #   ./power files      never ends. Kubernetes takes files that Linux only keeps at hand for memory in use, and ends programs that have room enough. So Linux gives some files back before that
+#   ./power sizes      gives each node the memory that sizes.list names, while it runs. Nothing starts anew
 # A plain restart of Docker is not enough: the nodes come up, but the names in the pods stay broken until k3d itself starts the cluster.
 cd "$(dirname "$0")"; . ./lib.sh
 off() {
@@ -26,8 +27,30 @@ files() {
     done
   done
 }
+# A node has two numbers: the hard limit of its box, and the size that Kubernetes counts with (k3d gives it a file for that). When more is in use than Kubernetes counts with,
+# it puts programs out at once. So a node that grows gets the number first, and one that shrinks gets the limit first.
+sizes() {
+  local place mib node was box holds
+  fits
+  while read -r place mib; do
+    case $place in
+      platform|nonprod) node=k3d-$place-server-0 ;;
+      production-1) node=k3d-production-server-0 ;;
+      production-2) node=k3d-production-agent-0 ;;
+      *) continue ;;      # the stores and the machine itself have no box of that size
+    esac
+    counts() { printf 'MemTotal: %d kB\nSwapTotal: 0 kB\n' $(( mib * 1024 )) > "$TMP/size"; cat "$TMP/size" > "$HOME/.config/k3d/.$node/meminfo"; }      # into the same file: the node holds on to it
+    limit() { docker update --memory "${mib}m" --memory-swap "$(( mib * 2 ))m" "$node" >/dev/null; }
+    read -r was box < <(docker inspect -f '{{.HostConfig.Memory}} {{.Id}}' "$node"); was=$(( was >> 20 ))
+    holds=$(awk '/^(anon|kernel) /{s += $2} END {print int(s / 1048576)}' "${SLICE:-/sys/fs/cgroup/system.slice}/docker-$box.scope/memory.stat")
+    if (( holds + 300 > mib )); then echo "$node holds $holds MiB of programs. With $mib it would have to end some. Nothing changed there" >&2; return 1; fi
+    if (( mib > was )); then counts; sleep "${EVERY:-5}"; limit; else limit; sleep "${EVERY:-5}"; counts; fi
+    echo "$node: $was MiB before, $mib now, and its programs hold $holds"
+  done < <(awk '$1 == "cap" {print $2, $3}' sizes.list)
+}
 case "${1:-}" in
   off) off ;;
+  sizes) sizes ;;
   files) files ;;
   on) off; docker ps -aq --filter label=app=pavedroads | xargs -r docker start >/dev/null      # door, stores and whatever else "box" made
       for c in "${CLUSTERS[@]}"; do k3d cluster start "$c"; done
@@ -39,5 +62,5 @@ case "${1:-}" in
            once=/run/systemd/system/clusters.service.d; sudo mkdir -p "$once"; printf '[Service]\nExecStart=\nExecStart=/bin/true\n' | sudo tee "$once/once.conf" >/dev/null
            sudo systemctl daemon-reload; sudo systemctl enable --now clusters.service; sudo rm -r "$once"; sudo systemctl daemon-reload
            sudo systemctl enable clusters-files.service; sudo systemctl restart clusters-files.service ;;
-  *) sed -n '2,5p' "$0"; exit 3 ;;
+  *) sed -n '2,6p' "$0"; exit 3 ;;
 esac
