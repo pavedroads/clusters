@@ -64,7 +64,7 @@ for (const [what, given, why] of [
   ['without a yes', () => look({ permit: undefined }), /^Nobody agreed to this look\. Ask once more: pave access request refunds --env production$/],
   ['with a yes of its own', () => look({ permit: permit({ approvedBy: 'yuki-tanaka' }) }), /^Nobody else agreed to this look/],
   ['with a yes that somebody else signed', () => look({ permit: permit({}, stranger.privateKey) }), /^The approval machine did not sign this yes/],
-  ['with an old one', () => look({ permit: permit({ timestamp: new Date(Date.now() - 3_700_000).toISOString(), end: new Date(Date.now() - 100_000).toISOString() }) }), /^The time of this yes is over/],
+  ['with an old one', () => look({ permit: permit({ timestamp: new Date(Date.now() - 3_600_000).toISOString(), end: new Date(Date.now() - 100_000).toISOString() }) }), /^The time of this yes is over/],
   ['with the one for another app', () => look({ permit: permit({ app: 'payouts' }) }), /^This yes was given for another look/],
   ['with the one for staging', () => look({ permit: permit({ environment: 'staging' }) }), /^This yes was given for another look/],
   ['with the one for somebody else', () => look({ permit: permit({ person: 'leila-haddad' }) }), /^This yes was given for another look/],
