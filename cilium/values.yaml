@@ -37,7 +37,7 @@ hubble:
   metrics:
     enabled:
       - dns
-      - drop
+      - "drop:labelsContext=source_namespace,source_workload"      # whose call was refused, for the alarm many-blocked-calls
       - "httpV2:exemplars=true;labelsContext=source_ip,source_namespace,source_workload,destination_ip,destination_namespace,destination_workload,traffic_direction,source_pod,destination_pod"
     serviceMonitor:
       enabled: false             # the step "collect" turns this on, when the kinds of the Prometheus operator exist
