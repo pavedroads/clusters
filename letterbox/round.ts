@@ -5,7 +5,7 @@ import { digestOf, open, type Place } from './seal.ts'
 export type Settings = {
   environment: string
   pave: string                          // http://api.pavedroads.localhost:7080
-  shelves: string                       // http://openbao.openbao.svc:8200
+  shelves: string                       // http://openbao.openbao.svc.cluster.local:8200
   passFor: (whom: 'pave' | 'shelves') => string      // the pod's own short pass. No password anywhere
   key: string                           // the private half, PEM. It never leaves this cluster
   permitKey?: string                    // the public half of the key for permits, PEM. Only production asks for permits
@@ -15,7 +15,7 @@ export type Settings = {
 const WORD = /^[a-z][a-z0-9-]{0,62}$/, NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
 
 async function ask(url: string, init: RequestInit): Promise<Response> {
-  const answer = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) })
+  const answer = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) }).catch(error => { throw new Error(`${new URL(url).host} does not answer: ${error.cause?.code ?? error.message}`) })
   if (!answer.ok && answer.status !== 404) throw new Error(`${new URL(url).host} answered ${answer.status} to ${init.method ?? 'GET'} ${new URL(url).pathname}`)
   return answer
 }
