@@ -1,4 +1,4 @@
-# A practice page for the check: once open to Settlement, once to everybody of ours, once public. try.sh brings it and takes it away.
+# A practice page for the check: once open to Settlement, once to two teams, once to everybody of ours, once public. try.sh brings it and takes it away.
 # It answers with the name that the gateway tells it, and writes down each call that reaches it.
 apiVersion: v1
 kind: Namespace
@@ -37,13 +37,21 @@ kind: Service
 metadata: {name: page, namespace: practice-staff-door}
 spec: {selector: {app: page}, ports: [{port: 8080}]}
 ---
-# These two look like the routes that golden-paths makes (types/staff-1.0.0.yaml).
+# These three look like the routes that golden-paths makes (types/staff-1.0.0.yaml).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata: {name: team, namespace: practice-staff-door, labels: {pavedroads.dev/open-to: team-settlement}}
 spec:
   parentRefs: [{name: gateway-staff, namespace: openriti-data-plane}]
   hostnames: [practice-team.staff.development.pavedroads.localhost]
+  rules: [{backendRefs: [{name: page, port: 8080}]}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: two-teams, namespace: practice-staff-door, labels: {pavedroads.dev/open-to: team-checkout.team-settlement}}
+spec:
+  parentRefs: [{name: gateway-staff, namespace: openriti-data-plane}]
+  hostnames: [practice-two.staff.development.pavedroads.localhost]
   rules: [{backendRefs: [{name: page, port: 8080}]}]
 ---
 apiVersion: gateway.networking.k8s.io/v1
