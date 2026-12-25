@@ -28,7 +28,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: letterbox
-          image: store.pavedroads.internal/pavedroads/letterbox@sha256:a2ef2609842f58e4a55abeb3280b6439acf5529fa8de21a080aef39cf124f3d6
+          image: store.pavedroads.internal/pavedroads/letterbox@sha256:aa01e617e420ef71fcbca5dc1bcd82d8f9f17ea337c470bfd91116f7c0aad2c2
           env:
             - {name: ENVIRONMENT, value: production}
             - {name: KEY_FILE, value: /etc/letterbox/key}
