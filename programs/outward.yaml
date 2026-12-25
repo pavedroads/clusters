@@ -50,6 +50,7 @@ spec:
     spec:
       serviceAccountName: outward
       enableServiceLinks: false
+      tolerations: [{key: node.kubernetes.io/memory-pressure, operator: Exists, effect: NoSchedule}]      # its books lie on one node, so it has to start there also when memory is short
       dnsConfig: {options: [{name: ndots, value: "1"}]}       # a name is asked for once, as it stands
       securityContext:
         runAsNonRoot: true
@@ -59,7 +60,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: outward
-          image: store.pavedroads.internal/pavedroads/outward@sha256:ba995f13e7d9d187f95ad1ff8e3e9d9c9b677bc834fdf864141a25317f61bd06
+          image: store.pavedroads.internal/pavedroads/outward@sha256:f1d94a1bb41ad35f387f53f8230ffe108979b2d00519f2b79198cd2bc41d5e5a
           env:
             - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
           ports:
