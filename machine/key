@@ -1,0 +1,74 @@
+#!/bin/bash
+# The key that opens OpenBao on the approval machine: 64 characters 0-9a-f, no line end.
+#   init    once: makes the key, locks it to the security chip (TPM) of this computer, and keeps a copy that only
+#           the owner's SSH key can open
+#   serve   at every start: opens the key and lays it into memory for the machine
+#   take    reads the key from standard input into memory, for a start by hand
+#   relock  reads the key from standard input and locks it to the chip of today (new mainboard, or a cleared chip)
+#   copy    shows the owner's copy
+set -euo pipefail
+umask 077
+export TPM2TOOLS_TCTI=device:/dev/tpmrm0
+out=/run/key/openbao.seal
+cd /tmp
+
+# The same words give the same parent key in the chip, every time.
+parent() {
+  tpm2_createprimary -Q -C o -g sha256 -G ecc -c parent.ctx \
+    -a 'restricted|decrypt|fixedtpm|fixedparent|sensitivedataorigin|userwithauth|noda'
+}
+
+lock() {   # the key comes on standard input
+  parent
+  tpm2_create -Q -C parent.ctx -g sha256 -i - -a 'fixedtpm|fixedparent|userwithauth|noda' -u seal.pub -r seal.priv
+  cp seal.pub seal.priv /store/
+}
+
+unlock() {   # the key goes into the file $1
+  parent
+  tpm2_load -Q -C parent.ctx -u /store/seal.pub -r /store/seal.priv -c seal.ctx
+  rm -f "$1"
+  tpm2_unseal -Q -c seal.ctx -o "$1"
+}
+
+read_key() {
+  IFS= read -r key || [[ -n $key ]]
+  [[ $key =~ ^[0-9a-f]{64}$ ]] || { echo "That is not a key: 64 characters 0-9a-f." >&2; exit 1; }
+}
+
+case "${1:-serve}" in
+  init)
+    [[ ! -e /store/openbao-seal.age ]] || { echo "There is a key already. Nothing done." >&2; exit 1; }
+    [[ -s /keys/owner.pub ]] || { echo "No keys/owner.pub: without it there would be no copy." >&2; exit 1; }
+    key=$(od -An -v -tx1 -N32 /dev/urandom | tr -d ' \n')
+    if [[ $KEY_MODE == tpm ]]; then
+      printf '%s' "$key" | lock
+      unlock again
+      [[ $(cat again) == "$key" ]] || { echo "The chip gave back something else." >&2; exit 1; }
+      rm -f again
+      echo "Locked to the chip of this computer, and it gives the key back." >&2
+    fi
+    printf '%s\n' "$key" | age -a -R /keys/owner.pub -o /store/new.age
+    mv /store/new.age /store/openbao-seal.age
+    printf '%s' "$key" > "$out.new"; mv "$out.new" "$out"    # so the first start needs nobody
+    cat /store/openbao-seal.age
+    ;;
+  serve)
+    trap 'exit 0' TERM INT
+    if [[ $KEY_MODE == tpm ]]; then
+      until unlock "$out.new"; do
+        echo "The chip does not open the key. Next try in 30 seconds."
+        sleep 30 & wait $! || true
+      done
+      mv "$out.new" "$out"
+      echo "The key is in memory."
+    else
+      echo "Waiting for a person who brings the key."
+    fi
+    while :; do sleep 3600 & wait $! || true; done
+    ;;
+  take) read_key; printf '%s' "$key" > "$out.new"; mv "$out.new" "$out"; echo "The key is in memory." ;;
+  relock) read_key; printf '%s' "$key" | lock; echo "Locked to the chip of today." ;;
+  copy) cat /store/openbao-seal.age ;;
+  *) echo "init, serve, take, relock or copy" >&2; exit 2 ;;
+esac

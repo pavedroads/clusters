@@ -1,0 +1,96 @@
+#!/bin/bash
+# Runs one virtual machine and nothing else. It is process 1 of its container, so `docker stop` reaches this
+# script, and the script asks the machine to switch itself off. What it gets: NAME, MEMORY (MB), CPUS,
+# DISK (such as 200G), IMAGE (the system to start from), FORWARD (ways in), OFF_AFTER (seconds it may take to
+# switch itself off, a little less than stop_grace_period), and perhaps SECRET.
+set -uo pipefail
+: "${NAME:?}" "${MEMORY:?}" "${CPUS:?}" "${DISK:?}" "${IMAGE:?}" "${FORWARD:?}" "${OFF_AFTER:?}"
+stop=
+trap 'stop=1' TERM INT
+
+say() { echo "$(date -u +%T) $NAME: $*"; }
+nap() { sleep "$1" & wait $! 2>/dev/null || true; }   # a signal ends it at once
+fail() { say "$*"; nap 20; exit 1; }                  # Docker starts us again
+running() { kill -0 "$qemu" 2>/dev/null; }
+tell() {
+  printf '%s\n' '{"execute":"qmp_capabilities"}' "{\"execute\":\"$1\"}" \
+    | timeout 5 socat -t 2 - UNIX-CONNECT:/run/vm/qmp >/dev/null 2>&1
+}
+
+# Press the power button. Again every ten seconds, because a machine that is still starting does not hear it.
+# Ends with 1 when the plug had to be pulled.
+switch_off() {
+  say "asking the machine to switch itself off"
+  for ((s = 0; s < OFF_AFTER; s++)); do
+    running || { say "it is off"; return 0; }
+    ((s % 10)) || tell system_powerdown
+    sleep 1
+  done
+  say "it is still on after $OFF_AFTER seconds, pulling the plug"
+  tell quit
+  sleep 2
+  kill -KILL "$qemu" 2>/dev/null
+  return 1
+}
+
+wait-for-walls 60 || fail "the walls do not stand, so I do not start"
+
+if [[ ! -f /disk/disk.qcow2 ]]; then
+  say "first start: a disk of $DISK from $IMAGE"
+  { rm -f /disk/new && qemu-img convert -O qcow2 "/images/$IMAGE" /disk/new && qemu-img resize -q /disk/new "$DISK" \
+      && mv /disk/new /disk/disk.qcow2; } || fail "could not make the disk"
+fi
+[[ -f /disk/vars.fd ]] || cp /usr/share/OVMF/OVMF_VARS_4M.fd /disk/vars.fd || fail "could not make the memory of the UEFI"
+
+# The first settings, on a small disk in memory, made new at every start.
+mkdir -p /run/vm/seed
+printf 'instance-id: %s\nlocal-hostname: %s\n' "$NAME" "$NAME" > /run/vm/seed/meta-data
+cp "/config/$NAME.yaml" /run/vm/seed/user-data || fail "no config/$NAME.yaml, run: machine up"
+genisoimage -quiet -output /run/vm/seed.iso -volid cidata -joliet -rock /run/vm/seed/user-data /run/vm/seed/meta-data \
+  || fail "could not make the disk with the first settings"
+
+# A secret for the machine, handed over in memory. Only the approval machine has one.
+secret=()
+if [[ -n ${SECRET:-} ]]; then
+  [[ -s /run/key/$SECRET ]] || say "waiting for the key $SECRET"
+  until [[ -s /run/key/$SECRET ]]; do
+    [[ -z $stop ]] || exit 0
+    nap 2
+  done
+  secret=(-fw_cfg "name=opt/io.systemd.credentials/$SECRET,file=/run/key/$SECRET")
+fi
+[[ -z $stop ]] || exit 0
+
+net="user,id=n0,ipv6=off"
+for way in $FORWARD; do net+=",hostfwd=$way"; done
+
+qemu-system-x86_64 -name "$NAME" -no-user-config -nodefaults -display none -msg timestamp=on \
+  -machine q35,accel=kvm,memory-backend=ram,vmport=off,hpet=off,sata=off,smbus=off \
+  -cpu host,svm=off,vmx=off -smp "$CPUS" -m "$MEMORY" \
+  -object "memory-backend-ram,id=ram,size=${MEMORY}M,prealloc=on,prealloc-threads=4" \
+  -drive if=pflash,format=raw,unit=0,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+  -drive if=pflash,format=raw,unit=1,file=/disk/vars.fd \
+  -object iothread,id=io0 \
+  -drive if=none,id=disk0,file=/disk/disk.qcow2,format=qcow2,cache=none,discard=unmap,detect-zeroes=unmap \
+  -device virtio-blk-pci,drive=disk0,iothread=io0,bootindex=0 \
+  -drive if=none,id=seed0,file=/run/vm/seed.iso,format=raw,readonly=on \
+  -device virtio-blk-pci,drive=seed0 \
+  -netdev "$net" -device virtio-net-pci,netdev=n0 \
+  -device virtio-rng-pci \
+  -qmp unix:/run/vm/qmp,server=on,wait=off \
+  -chardev stdio,id=console,signal=off -serial chardev:console \
+  -sandbox on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny \
+  ${secret[@]+"${secret[@]}"} </dev/null &
+qemu=$!
+say "started with $MEMORY MB and $CPUS threads"
+
+while running; do
+  if [[ -n $stop ]]; then switch_off; exit; fi
+  # The container of the walls ended, so this network is dead. Off, and start again behind the new one.
+  if ! wait-for-walls 3; then say "the walls are gone"; switch_off; nap 10; exit 1; fi
+  nap 10
+done
+wait "$qemu"
+code=$?
+say "it switched itself off ($code)"
+exit "$code"

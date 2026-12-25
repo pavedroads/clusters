@@ -8,23 +8,28 @@ It is made for Platform. Nobody who writes an app needs it: they use the portal,
 
 ## Try it
 
-You need a Linux machine of its own, such as a virtual one with Debian 13: 12 processors, 20 GB of memory, 60 GB of free disk, Docker, `jq`, and an hour. Do not take a computer that you also use for something else: `./up` loads kernel modules and changes limits.
+You need a Linux computer with Docker, `/dev/kvm`, 24 GB of free memory, 60 GB of free disk, and an hour. Nothing is installed on it, and what runs there goes on.
 
 ```
-./up        # everything, in order. The images of the makers take the longest
-./check     # "ok" or "BAD" in front of each line
+machine/machine up                       # two virtual machines behind walls, about 3 minutes
+machine/machine bring                    # this repository into the machine of the clusters
+machine/machine ssh clusters /srv/clusters/up      # everything else. The images of the makers take the longest
+machine/machine ssh clusters /srv/clusters/check   # "ok" or "BAD" in front of each line
 ```
 
-Then open <http://pavedroads.localhost:7080>. From another computer, first: `ssh -N -L 7080:127.0.0.1:7080 that-machine`.
+Then open <http://pavedroads.localhost:7080> on that computer. From another one, first: `ssh -N -L 7080:127.0.0.1:7080 that-computer`.
+
+Something you want different on your computer goes into `~/pavedroads/settings`, see [settings.example](machine/settings.example). `machine/machine` without a word names all it can do.
 
 `./up` can run as often as you like: what is as it should be stays as it is. `./up steps` names the steps, and `./up signals link` runs only two of them. `./down` takes everything away again.
 
-No machine for that? `npm ci && npm test` looks at every file here, with Node 26, in ten seconds.
+No computer for that? `npm ci && npm test` looks at every file here, with Node 26, in ten seconds.
 
 ## What is where
 
 | Folder | What it is |
 |---|---|
+| `machine/` | the two virtual machines, their walls and the one port |
 | `up`, `steps/` | what makes the clusters, one file for each step |
 | `check`, `measure`, `power`, `down` | look at it, measure it, switch it off and on, take it away |
 | `settings.env`, `sizes.list` | what somebody may decide, and who may take how much memory |

@@ -1,0 +1,13 @@
+# What belongs to one computer. Copy it to ~/pavedroads/settings and fill in what you need: every line may stay away.
+
+# More networks that nothing in the machines may reach, with a space between them. The usual private networks are closed anyway.
+# Your router's own address on the internet belongs here.
+# BLOCK_ALSO="203.0.113.7/32"
+
+# Who opens the key service after a start. "tpm": the security chip of this computer. "person": you, with "machine key take".
+# Without this line it is the chip when there is one.
+# KEY_MODE=person
+
+# The system inside each machine: debian-13 or ubuntu-26.04. It counts only when a disk is made.
+# CLUSTERS_GUEST=debian-13
+# APPROVAL_GUEST=debian-13

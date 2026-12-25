@@ -1,0 +1,13 @@
+#!/bin/bash
+# Ends with 0 once the walls stand: wait-for-walls [seconds]
+# Nobody has the address 192.0.2.1 (it is kept for examples, RFC 5737). With our rules a call to it is
+# refused at once. Without them it leaves, and nothing ever answers. eth1 is there only while the
+# container of the walls lives.
+for ((i = 0; i < ${1:-60}; i++)); do
+  if [[ -e /sys/class/net/eth1 ]]; then
+    answer=$(timeout 2 bash -c 'exec 3<>/dev/tcp/192.0.2.1/1' 2>&1)
+    [[ $answer == *"Connection refused"* ]] && exit 0
+  fi
+  sleep 1
+done
+exit 1

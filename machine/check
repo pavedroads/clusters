@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Tries the walls: from this computer, then as the QEMU process would (that is a guest that has broken out),
+# then from inside both machines. Every line says "ok" or "BAD". It ends with 1 if one is BAD.
+set -uo pipefail
+export LC_ALL=C
+here="$(cd "$(dirname "$0")" && pwd)"
+bad=0
+ok() { echo "ok   $*"; }
+no() { echo "BAD  $*"; bad=1; }
+is() { if [[ $2 == "$3" ]]; then ok "$1"; else no "$1: found '$2', expected '$3'"; fi; }
+try() { timeout 4 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
+from() { docker exec "$1" timeout 4 bash -c "exec 3<>/dev/tcp/$2/$3" >/dev/null 2>&1; }
+open() { if from "$1" "$2" "$3"; then ok "$1 reaches $4"; else no "$1 does not reach $4"; fi; }
+shut() { if from "$1" "$2" "$3"; then no "$1 reaches $4"; else ok "$1 does not reach $4"; fi; }
+asks() { curl -s -o /dev/null -m 8 -w '%{http_code}' -H "Host: $1.pavedroads.localhost" "http://$2:7080/"; }
+refused() { docker exec "$1" nft list chain inet walls refuse | awk '{for (i = 1; i < NF; i++) if ($i == "packets") s += $(i + 1)} END {print s + 0}'; }
+
+router=$(ip -4 route show default | awk '{print $3; exit}')
+mapfile -t own < <(hostname -I | tr ' ' '\n' | grep -F .)
+door_open=
+for p in 80 443 53; do if try "$router" "$p"; then door_open=$p; break; fi; done
+
+is "our ports listen on 127.0.0.1 and ::1 only" \
+  "$(ss -Hltn '( sport = :2222 or sport = :7080 )' | awk '{print $4}' | sort | tr '\n' ' ')" \
+  "127.0.0.1:2222 127.0.0.1:7080 [::1]:2222 [::1]:7080 "
+for a in 127.0.0.1 '[::1]'; do
+  code=$(asks approve "$a")
+  if [[ $code =~ ^(000|421)$ ]]; then no "the entrance on $a does not lead to the approvals ($code)"; else ok "the entrance on $a leads to the approvals ($code)"; fi
+done
+address=$(docker inspect -f '{{(index .NetworkSettings.Networks "pavedroads_approval-out").IPAddress}}' pavedroads-approval-walls-1)
+for p in 22 80 443 2222 7080 7081 7443 8200; do
+  if try "$address" "$p"; then no "the approval machine answers this computer without the door, port $p"; else ok "the approval machine does not answer this computer without the door, port $p"; fi
+done
+
+for n in clusters approval; do
+  c=pavedroads-$n-1 w=pavedroads-$n-walls-1
+  is "$c has no extra right" \
+    "$(docker inspect -f '{{len .HostConfig.CapAdd}} {{.HostConfig.Privileged}} {{.HostConfig.ReadonlyRootfs}} {{range .HostConfig.Devices}}{{.PathOnHost}}{{end}}' "$c")" "0 false true /dev/kvm"
+  is "$c can't get one, and runs behind a filter of system calls" \
+    "$(docker exec "$c" awk '/^Cap(Prm|Eff|Bnd|Amb):|^NoNewPrivs:|^Seccomp:/ {printf "%s ", $2}' /proc/1/status)" \
+    "0000000000000000 0000000000000000 0000000000000000 0000000000000000 1 2 "
+  before=$(refused "$w")
+  open "$c" 1.1.1.1 443 "the internet"
+  open "$c" 10.213.7.2 7080 "the door"
+  if [[ -n $door_open ]]; then shut "$c" "$router" "$door_open" "the home router, which does answer this computer"
+  else no "$c: no proof for the home router, because it does not answer this computer either"; fi
+  for a in "${own[@]}"; do if try "$a" 22; then shut "$c" "$a" 22 "this computer's own SSH"; fi; done
+  if [[ $n == clusters ]]; then other=10.213.7.4; else other=10.213.7.3; fi
+  for p in 2222 7080; do shut "$c" "$other" "$p" "the other machine without the door, port $p"; done
+  shut "$c" 169.254.169.254 80 "link-local addresses"
+  shut "$c" 8.8.8.8 53 "a name server that is not ours"
+  after=$(refused "$w")
+  if ((after > before)); then ok "$w counted the refusals ($before, now $after)"; else no "$w counted nothing"; fi
+done
+
+shut pavedroads-door-1 1.1.1.1 443 "the internet"
+for a in "${own[@]}"; do if try "$a" 22; then shut pavedroads-door-1 "$a" 22 "this computer's own SSH"; fi; done
+
+for n in clusters approval; do
+  "$here/machine" ssh "$n" bash -s -- "$n" "$router" "${own[@]}" < "$here/check-inside" || bad=1
+done
+((bad)) && echo "Something is BAD." || echo "All is well."
+exit "$bad"

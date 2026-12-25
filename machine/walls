@@ -1,0 +1,10 @@
+#!/bin/bash
+# Sets the rules, then only sleeps. The network belongs to this container, and QEMU or the door joins it.
+# BLOCK_ALSO: more networks that nobody in here may reach, such as the home router's address on the internet.
+set -euo pipefail
+{ cat "/etc/walls/${RULES:?guest or door}.nft"
+  for net in ${BLOCK_ALSO:-}; do echo "add element inet walls private { $net }"; done
+} | nft -f -
+echo "the walls stand: $RULES"
+trap 'exit 0' TERM INT
+while :; do sleep 3600 & wait $! || true; done

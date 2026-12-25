@@ -1,0 +1,142 @@
+# Two virtual machines, the walls around them, and the one entrance. Every port is on the computer itself only.
+# The script `machine` fills in what stands in ${...}.
+name: pavedroads
+
+x-small: &small
+  pull_policy: never
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 64m
+  memswap_limit: 64m
+  pids_limit: 64
+  logging: &logging {driver: local, options: {max-size: 20m, max-file: "3"}}
+
+# Walls own a network, and are the only ones that may set rules, only there.
+x-walls: &walls
+  <<: *small
+  image: pavedroads-walls
+  build: {context: ., target: walls}
+  user: "0:0"
+  cap_add: [NET_ADMIN]
+  dns: [9.9.9.9, 1.1.1.1]
+  healthcheck: {test: [CMD, wait-for-walls, "1"], interval: 30s, timeout: 5s, retries: 3, start_period: 15s, start_interval: 1s}
+
+# A machine joins the network of its walls. Its memory never goes to disk (memswap_limit = mem_limit).
+x-machine: &machine
+  pull_policy: never
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  devices: ["/dev/kvm:/dev/kvm"]
+  group_add: ["${KVM_GROUP:?use the script machine}"]
+  pids_limit: 512
+  ulimits: {core: 0, nofile: 65536}
+  logging: *logging
+
+services:
+  clusters-walls:
+    <<: *walls
+    environment: {RULES: guest, BLOCK_ALSO: "${BLOCK_ALSO:-}"}
+    networks: {clusters-out: {}, between: {ipv4_address: 10.213.7.3}}
+    ports: ["127.0.0.1:2222:2222", "[::1]:2222:2222"]
+
+  clusters:
+    <<: *machine
+    image: pavedroads-clusters
+    build: {context: ., target: vm, args: {VM_USER: "10001"}}
+    user: "10001:10001"
+    network_mode: service:clusters-walls
+    stop_grace_period: 125s   # the three clusters switch off in an order of their own, which may take 100 seconds
+    depends_on: {clusters-walls: {condition: service_healthy, restart: true}}
+    environment:
+      NAME: clusters
+      MEMORY: "20480"
+      CPUS: "12"
+      DISK: 200G
+      IMAGE: "${CLUSTERS_GUEST:?use the script machine}.qcow2"
+      FORWARD: "unix:/run/vm/ssh-:22 tcp:0.0.0.0:2222-:22 tcp:0.0.0.0:7080-:7080"
+      OFF_AFTER: "115"
+    mem_limit: 21504m
+    memswap_limit: 21504m
+    tmpfs: ["/run/vm:size=8m,mode=0700,uid=10001,gid=10001"]
+    volumes: ["clusters-disk:/disk", "./config:/config:ro", "${IMAGES:?use the script machine}:/images:ro"]
+
+  approval-walls:
+    <<: *walls
+    environment: {RULES: guest, BLOCK_ALSO: "${BLOCK_ALSO:-}"}
+    networks: {approval-out: {}, between: {ipv4_address: 10.213.7.4}}
+
+  approval-key:
+    <<: *small
+    image: pavedroads-key
+    build: {context: ., target: key}
+    user: "10002:10002"
+    network_mode: none
+    devices: ["${TPM_DEVICE:?use the script machine}:/dev/tpmrm0"]
+    group_add: ["${TPM_GROUP:?use the script machine}"]
+    environment: {KEY_MODE: "${KEY_MODE:?use the script machine}"}
+    tmpfs: ["/tmp:size=1m,mode=0700,uid=10002,gid=10002"]
+    volumes: ["approval-key-store:/store", "approval-key:/run/key", "${KEYS:?use the script machine}:/keys:ro"]
+
+  approval:
+    <<: *machine
+    image: pavedroads-approval
+    build: {context: ., target: vm, args: {VM_USER: "10002"}}
+    user: "10002:10002"
+    network_mode: service:approval-walls
+    stop_grace_period: 70s
+    depends_on:
+      approval-walls: {condition: service_healthy, restart: true}
+      approval-key: {condition: service_started}
+    environment:
+      NAME: approval
+      MEMORY: "2048"
+      CPUS: "2"
+      DISK: 20G
+      IMAGE: "${APPROVAL_GUEST:?use the script machine}.qcow2"
+      FORWARD: "unix:/run/vm/ssh-:22 tcp:0.0.0.0:7080-:7081"
+      OFF_AFTER: "60"
+      SECRET: openbao.seal
+    mem_limit: 2560m
+    memswap_limit: 2560m
+    tmpfs: ["/run/vm:size=8m,mode=0700,uid=10002,gid=10002"]
+    volumes: ["approval-disk:/disk", "approval-key:/run/key:ro", "./config:/config:ro", "${IMAGES:?use the script machine}:/images:ro"]
+
+  door-walls:
+    <<: *walls
+    environment: {RULES: door}
+    networks: {door-out: {}, between: {ipv4_address: 10.213.7.2}}
+    ports: ["127.0.0.1:7080:7080", "[::1]:7080:7080"]
+
+  door:
+    <<: *small
+    image: pavedroads-door
+    build: {context: ., target: door}
+    user: "10003:10003"
+    network_mode: service:door-walls
+    depends_on: {door-walls: {condition: service_healthy, restart: true}}
+    mem_limit: 128m
+    memswap_limit: 128m
+
+networks:
+  # The ways out, one for each, so that nobody meets a neighbour there.
+  clusters-out: {enable_ipv6: false, ipam: {config: [{subnet: 10.213.7.16/28}]}}
+  approval-out: {enable_ipv6: false, ipam: {config: [{subnet: 10.213.7.32/28}]}}
+  door-out: {enable_ipv6: false, ipam: {config: [{subnet: 10.213.7.48/28}]}}
+  # The way between them. It leads nowhere else, and this computer has no address in it.
+  between:
+    internal: true
+    enable_ipv6: false
+    driver_opts: {com.docker.network.bridge.gateway_mode_ipv4: isolated}
+    ipam: {config: [{subnet: 10.213.7.0/28}]}
+
+volumes:
+  clusters-disk:
+  approval-disk:
+  approval-key-store:
+  approval-key:   # in memory only, gone when the computer is off
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,mode=0700,uid=10002,gid=10002"}

@@ -1,0 +1,31 @@
+# The walls around the door. It takes a request and hands it to one of the two machines.
+# By itself it can open nothing else, neither the internet nor this computer.
+table inet walls
+delete table inet walls
+table inet walls {
+  chain refuse {
+    meta l4proto tcp counter reject with tcp reset
+    counter drop
+  }
+
+  chain coming_in {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    iifname "lo" accept
+    ip saddr { 10.213.7.3, 10.213.7.4, 10.213.7.48/28 } tcp dport 7080 accept comment "the two machines, and the computer itself"
+    ip saddr 10.213.7.4 tcp dport 7443 accept comment "the approvals, to our store of images"
+    goto refuse
+  }
+
+  chain going_out {
+    type filter hook output priority filter; policy drop;
+    ct state established,related accept
+    oifname "lo" ip daddr != 127.0.0.0/8 accept comment "a refusal on its way back to us"
+    ip daddr { 10.213.7.3, 10.213.7.4 } tcp dport 7080 accept comment "clusters and approval"
+    goto refuse
+  }
+
+  chain passing_through {
+    type filter hook forward priority filter; policy drop;
+  }
+}
