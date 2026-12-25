@@ -10,6 +10,10 @@ Security writes one line into `guardrails/blocked.yaml`, or Pave does it after "
 
 **It closes a partner too.** Where the way out to partners stands (`outward`), it brings `guardrails/partners` the same way, so an app or a partner that Security takes out of a file is out within five minutes. There a file may also go, because fewer files open less. When `main` has no partner file at all, it changes nothing.
 
+## Ask whether it holds
+
+Somebody from Platform, on the machine of the clusters: `blocked/ask sha256:<64 letters>`. It asks each cluster whether it would start this image, and says who runs it now. It starts nothing and changes nothing.
+
 ## Take a line back
 
 1. Two people take the line out of `guardrails/blocked.yaml`, one of them from Security.
@@ -23,6 +27,7 @@ Security writes one line into `guardrails/blocked.yaml`, or Pave does it after "
 | `round.ts` | one round, every twenty seconds: what is new, what is gone, what still runs, and which partner files changed |
 | `archive.ts` | takes the files out of what Flux fetched |
 | `main.ts` | the calls to Kubernetes and Flux, and the figures for the alarms |
+| `ask` | does each cluster refuse it, and who runs it now? |
 | `lift` | the step by hand |
 | `../programs/blocked.yaml` | the two rules, the list, and the four rights of this program |
 | `../alarms/blocked.yaml` | when somebody is called |

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# blocked/ask sha256:...    does each of the three clusters refuse this image, and who runs it now? On the machine of the clusters. It only asks, and starts nothing.
+# Ends with 0 when all three refuse it, and with 1 when one of them does not.
+cd "$(dirname "$0")/.." || exit 1; . ./lib.sh
+[[ "${1:-}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Say which image: blocked/ask sha256:<64 letters>"; exit 2; }
+letters=${1#sha256:} open=0
+# The rule of the block answers before the one about our signature. So any other no means that this image is not blocked there.
+pod=$(jq -nc --arg image "store.pavedroads.internal/pavedroads/anything@$1" '{apiVersion: "v1", kind: "Pod", metadata: {name: "would-it-start", namespace: "default"}, spec: {automountServiceAccountToken: false,
+  securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: "RuntimeDefault"}},
+  containers: [{name: "main", image: $image, securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}, resources: {requests: {cpu: "10m", memory: "16Mi"}, limits: {memory: "16Mi"}}}]}}')
+
+for c in "${CLUSTERS[@]}"; do
+  said=$(k "$c" create --dry-run=server -f - <<< "$pod" 2>&1) || true
+  if grep -q 'SEC-01: Security blocked this image' <<< "$said"; then echo "$c: refuses it.$(grep -o ' Ask why with: pave why [A-Z]*-[0-9]*' <<< "$said" || true)"
+  elif grep -qi 'connection refused\|connection to the server\|i/o timeout\|no such host\|unable to connect' <<< "$said"; then echo "$c: does not answer, so nobody knows"; open=1
+  else echo "$c: it is not blocked here"; open=1; fi
+  k "$c" get pods --all-namespaces -o json | jq -r --arg l "$letters" '.items[] | select([.spec.containers[]?.image, .spec.initContainers[]?.image, .status.containerStatuses[]?.imageID] | any(. != null and contains($l))) | "  runs: " + .metadata.namespace + "/" + .metadata.name' || { echo "  who runs it can't be seen"; open=1; }
+done
+exit $open
