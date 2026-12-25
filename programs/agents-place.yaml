@@ -1,0 +1,32 @@
+# clusters: platform
+# Starts a workspace for each open task of an agent (agents/). Its account, its one right and the form of a task stand in agents.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: agents-place, namespace: agents, labels: {app.kubernetes.io/name: agents-place}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}       # never two that start tasks
+  selector: {matchLabels: {app.kubernetes.io/name: agents-place}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: agents-place}}
+    spec:
+      serviceAccountName: place
+      enableServiceLinks: false
+      dnsConfig: {options: [{name: ndots, value: "1"}]}       # a name is asked for once, as it stands
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: place
+          image: store.pavedroads.internal/pavedroads/agents-place@sha256:0dc42d6874c54f76ad6a494e84532b2f4a2ea01f8fec77539d3a717e1f34242e
+          env:
+            - {name: PAVE, value: "http://pave-api.pave.svc.cluster.local:8080"}
+            - {name: PAVE_PASS_FILE, value: /run/passes/pave}
+            - {name: MODEL, value: "http://model-door.agents.svc.cluster.local:8080"}
+            - {name: SHUT, valueFrom: {configMapKeyRef: {name: ways, key: shut}}}
+            - {name: NODE_OPTIONS, value: --max-old-space-size=48}
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+          resources: {requests: {cpu: 10m, memory: 48Mi}, limits: {memory: 128Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: passes, mountPath: /run/passes, readOnly: true}]
+      volumes:
+        - name: passes
+          projected: {sources: [{serviceAccountToken: {path: pave, audience: "http://api.pavedroads.localhost:7080", expirationSeconds: 600}}]}

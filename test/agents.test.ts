@@ -29,6 +29,12 @@ test('The place starts pods of one form in one namespace, and may do nothing els
   assert.deepEqual([spec.validationActions, spec.paramRef, spec.matchResources.namespaceSelector.matchLabels], [['Deny'], { name: 'task', namespace: 'agent-tasks', parameterNotFoundAction: 'Deny' }, { 'kubernetes.io/metadata.name': 'agent-tasks' }])
 })
 
+test('The place runs once, from an image that our shared build signed, and holds no key', () => {
+  const [{ metadata, spec }] = objects(files.find(file => file.path === 'programs/agents-place.yaml')!).filter(one => one.kind === 'Deployment')
+  assert.deepEqual([metadata.namespace, spec.replicas, spec.strategy.type, spec.template.spec.serviceAccountName], ['agents', 1, 'Recreate', 'place'], 'two of them would start four tasks')
+  assert.equal(every(spec, 'secret').length + every(spec, 'secretKeyRef').length, 0)
+})
+
 test('Two tasks at once, and a hard end after 35 minutes', () => {
   assert.equal(of('ResourceQuota')[0].spec.hard.pods, '2')
   const form = of('PodTemplate')[0].template.spec
