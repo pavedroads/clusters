@@ -78,6 +78,9 @@ spec:
               valueFrom: {secretKeyRef: {name: records-copy, key: id}}
             - name: OUTSIDE_SECRET
               valueFrom: {secretKeyRef: {name: records-copy, key: secret}}
+            # The store of figures, and OpenRiti's Observer with the lines of the apps. At the Observer Pave signs in with the token `sign-in-pass`, so it needs no password.
+            - {name: FIGURES, value: "http://openriti-observability-prometheus.openriti-observability-plane.svc.cluster.local:9091"}
+            - {name: OBSERVER, value: "http://observer.openriti-observability-plane.svc.cluster.local:8080"}
             - {name: GH_CONFIG_DIR, value: /tmp/gh}
             - {name: NODE_OPTIONS, value: --max-old-space-size=160}
             - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
@@ -99,6 +102,7 @@ spec:
           volumeMounts:
             - {name: settings, mountPath: /etc/pave, readOnly: true}
             - {name: news, mountPath: /etc/pave-news, readOnly: true}
+            - {name: sign-in-pass, mountPath: /var/run/secrets/sign-in, readOnly: true}
             - {name: tmp, mountPath: /tmp}
       volumes:
         # Who counts: the public keys of the three clusters and of the approval machine. ./up programs writes them.
@@ -111,6 +115,10 @@ spec:
         # Opens what `org` locked for Pave. ./up programs makes it. Without it, news wait where they are.
         - name: news
           secret: {secretName: news-key, optional: true}
+        - name: sign-in-pass
+          projected:
+            sources:
+              - serviceAccountToken: {path: token, audience: "http://login.pavedroads.localhost:7080/realms/pavedroads", expirationSeconds: 600}
         - name: tmp
           emptyDir: {sizeLimit: 128Mi}
 ---
@@ -150,4 +158,29 @@ spec:
           podSelector: {matchLabels: {app.kubernetes.io/name: gateway-default}}
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: openriti-control-plane}}
           podSelector: {matchLabels: {app.kubernetes.io/component: backstage}}
+      ports: [{port: 8080, protocol: TCP}]
+---
+# OpenRiti's wall around figures and lines lets in nobody from another namespace. These two open one way each: Pave's API may ask Prometheus, and it may ask the Observer.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: pave-api-figures, namespace: openriti-observability-plane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: pave}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: pave-api}}
+      ports: [{port: 9090, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: pave-api-lines, namespace: openriti-observability-plane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/component: observer}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: pave}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: pave-api}}
       ports: [{port: 8080, protocol: TCP}]
