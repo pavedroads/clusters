@@ -33,8 +33,7 @@ spec:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
-              # The signatures of before say images. That goes as soon as every copy has a new one. One line for both, because Kyverno takes no second identity.
-              subjectRegExp: '^https://github\.com/{{ORG}}/(platform-)?images/\.github/workflows/copy\.yml@refs/heads/main$'
+              subject: https://github.com/{{ORG}}/platform-images/.github/workflows/copy.yml@refs/heads/main
           additionalExtensions:
             sourceRepositoryOwnerIdentifier: '{{OWNER}}'
             sourceRepositoryRef: refs/heads/main

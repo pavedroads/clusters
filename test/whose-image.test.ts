@@ -156,8 +156,8 @@ describe('whose image is it', { skip }, () => {
   test('Our copy of what somebody else built', async () => {
     const copy = { rule: 'sec-01-copies', repo: 'pavedroads/images/nats', said: { type: 'https://pavedroads.dev/evidence/copy/v1', predicate: { name: 'nats', use: 'as-is' } } }
     const by = (home: string, ref = 'refs/heads/main', file = 'copy'): [Run, string] => [from(home, { ref, signer: `https://github.com/pavedroads/${home}/.github/workflows/${file}.yml@${ref}` }), cell('payments', 'staging')]
-    assert.deepEqual(await judge('nonprod', [by('platform-images'), by('images')], copy), ['', ''])
-    for (const why of await judge('nonprod', [by('platform-images', 'refs/heads/other'), by('platform-images', undefined, 'ci'), by('platform-clusters')], copy)) assert.match(why, /this is not our copy/)
+    assert.deepEqual(await judge('nonprod', [by('platform-images')], copy), [''])
+    for (const why of await judge('nonprod', [by('images'), by('platform-images', 'refs/heads/other'), by('platform-images', undefined, 'ci'), by('platform-clusters')], copy)) assert.match(why, /this is not our copy/)
     for (const why of await judge('nonprod', [by('platform-images')], { ...copy, said: { ...copy.said, predicate: { name: 'nats', use: 'base' } } })) assert.match(why, /does not run by itself/)
   })
 

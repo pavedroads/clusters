@@ -77,7 +77,7 @@ export const appRepository = (type, app) => `product-${type}-${app}`
 /** What stands before the app in the name of its repository. Up to 25 December 2026 it was app-<type>-, and before that nothing. What was built then still runs. */
 const front = new RegExp(`^(?:product|app)-(${componentTypes.join('|')})-(?=.)`)
 /**
- * The app that lives in a repository: payments for product-api-payments, and for the names of before too, app-api-payments and payments.
+ * The app that lives in a repository: payments for product-api-payments, and for each name that the repository had before.
  * Nothing for a repository of ours, and nothing for a name that no app can have: product-api-pave is not the app pave. @param {string} repository @returns {string | undefined}
  */
 export function appOf(repository) {
@@ -88,7 +88,7 @@ export function appOf(repository) {
 export function withoutFront(repository) { return repository.replace(front, '') }
 
 /**
- * Every name that the repository of an app has had, the newest first: product-api-payments, app-api-payments, payments. An image, a signature or
+ * Every name that the repository of an app has had, the newest first, such as product-api-payments. An image, a signature or
  * a record from before carries an older one, and nobody else ever gets it. Only for what is there already: whatever is made now has the first name.
  * @param {string} repository @returns {string[]}
  */
