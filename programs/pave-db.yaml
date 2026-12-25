@@ -1,0 +1,45 @@
+# clusters: platform
+# What Pave remembers: every ask, every step and every run record. Each record also leaves at once for the bucket "records", so this has no copies of its own.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pave
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata: {name: pave-db, namespace: pave}
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-202612210809-minimal-trixie@sha256:c3b67d5f7961ff9970c85aec970a6a48c89d6fe6922588e1159af41f092deb8e
+  enableSuperuserAccess: true      # for the small program that makes the tables before the API starts. The API itself comes in as "app", which owns no table
+  enablePDB: false             # one copy, so a restart has to be allowed
+  bootstrap:
+    initdb: {database: app, owner: app, encoding: UTF8}
+  storage: {size: 2Gi}
+  resources:
+    requests: {cpu: 20m, memory: 128Mi}
+    limits: {memory: 256Mi}
+  postgresql:
+    parameters:
+      max_connections: "50"
+      shared_buffers: 48MB
+      idle_in_transaction_session_timeout: 60s
+      lock_timeout: 10s
+  managed:
+    services:
+      disabledDefaultServices: [ro, r]
+---
+# Only Pave's API may ask it, and the program that looks after it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: pave-db, namespace: pave}
+spec:
+  podSelector: {matchLabels: {cnpg.io/cluster: pave-db}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: pave-api}}}]
+      ports: [{port: 5432, protocol: TCP}]
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: cnpg-system}}}]
+      ports: [{port: 8000, protocol: TCP}]
