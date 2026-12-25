@@ -46,6 +46,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 COPY --chmod=0755 door /usr/local/bin/
 COPY door.cfg /etc/haproxy/haproxy.cfg
+COPY away.html /etc/haproxy/
 USER 10003:10003
 ENTRYPOINT ["/usr/local/bin/door"]
 
