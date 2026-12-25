@@ -28,7 +28,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: letterbox
-          image: store.pavedroads.internal/pavedroads/letterbox@sha256:51c73822889379574f4d344b2c835bf8433771c8d51767fd01ede22509ace9e4
+          image: store.pavedroads.internal/pavedroads/letterbox@sha256:a2ef2609842f58e4a55abeb3280b6439acf5529fa8de21a080aef39cf124f3d6
           env:
             - {name: ENVIRONMENT, value: development}
             - {name: KEY_FILE, value: /etc/letterbox/key}
@@ -80,7 +80,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: letterbox
-          image: store.pavedroads.internal/pavedroads/letterbox@sha256:51c73822889379574f4d344b2c835bf8433771c8d51767fd01ede22509ace9e4
+          image: store.pavedroads.internal/pavedroads/letterbox@sha256:a2ef2609842f58e4a55abeb3280b6439acf5529fa8de21a080aef39cf124f3d6
           env:
             - {name: ENVIRONMENT, value: staging}
             - {name: KEY_FILE, value: /etc/letterbox/key}

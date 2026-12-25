@@ -74,7 +74,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: outward
-          image: store.pavedroads.internal/pavedroads/outward@sha256:f1d94a1bb41ad35f387f53f8230ffe108979b2d00519f2b79198cd2bc41d5e5a
+          image: store.pavedroads.internal/pavedroads/outward@sha256:fee7b803b0c50b1da09a073c77dccb3de095e9071751550bcfefb92404c46e09
           env:
             - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
           ports:
