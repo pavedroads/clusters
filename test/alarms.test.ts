@@ -61,6 +61,15 @@ test('Four in a hundred: refunds promises 99.9%, four in 100 calls fail since 02
   { at: '2h58m', alarm: 'CallsFail', rings: [rung(refunds, 'api')] }
 ]))
 
+test('an app that takes calls and never answers calls somebody: the gateway counts what it gave up on', { skip }, () => play('it hangs', [
+  space(refunds), ...copies(refunds, 'api', '2x2000', '2x2000'),
+  calls(refunds, 'api', '200', '0+50x100 5000x300'),
+  put('envoy_cluster_upstream_rq_timeout', { cluster: refunds.cluster, namespace: refunds.namespace, component: 'refunds-api', pod: 'gateway-default-0' }, '_x100 1+20x300')
+], [
+  { at: '50m', alarm: 'CallsFail', rings: [] },
+  { at: '1h', alarm: 'CallsFail', rings: [rung(refunds, 'api')] }
+]))
+
 test('two bad calls call nobody, however few calls there are', { skip }, () => play('two bad calls', [
   space(refunds), ...copies(refunds, 'api', '2x2000', '2x2000'), calls(refunds, 'api', '200', '0+1x20 20x600'), calls(refunds, 'api', '500', '0x10 1 2x600')
 ], [{ at: '10m', alarm: 'CallsFail', rings: [] }, { at: '1h', alarm: 'CallsFail', rings: [] }]))

@@ -47,17 +47,18 @@ spec:
           expr: pave:goal_seconds or pave:component * 3600
 
     # Calls, counted by the network and not by the app. Each one counts once (cilium/values.yaml says how), and the old and the new version count together.
+    # A call that the gateway gave up on after 15 seconds has no answer that the network could count. The gateway counts it, and it is a bad one.
     - name: calls
       interval: 30s
       rules:
-        - {record: "pave:calls:5m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[5m]), "namespace", "$1", "destination_namespace", "(.+)"))'}
-        - {record: "pave:calls:30m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[30m]), "namespace", "$1", "destination_namespace", "(.+)"))'}
-        - {record: "pave:calls:1h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[1h]), "namespace", "$1", "destination_namespace", "(.+)"))'}
-        - {record: "pave:calls:6h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[6h]), "namespace", "$1", "destination_namespace", "(.+)"))'}
-        - {record: "pave:bad_calls:5m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[5m]), "namespace", "$1", "destination_namespace", "(.+)"))'}
-        - {record: "pave:bad_calls:30m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[30m]), "namespace", "$1", "destination_namespace", "(.+)"))'}
-        - {record: "pave:bad_calls:1h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[1h]), "namespace", "$1", "destination_namespace", "(.+)"))'}
-        - {record: "pave:bad_calls:6h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[6h]), "namespace", "$1", "destination_namespace", "(.+)"))'}
+        - {record: "pave:calls:5m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[5m]), "namespace", "$1", "destination_namespace", "(.+)") or increase(envoy_cluster_upstream_rq_timeout[5m]))'}
+        - {record: "pave:calls:30m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[30m]), "namespace", "$1", "destination_namespace", "(.+)") or increase(envoy_cluster_upstream_rq_timeout[30m]))'}
+        - {record: "pave:calls:1h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[1h]), "namespace", "$1", "destination_namespace", "(.+)") or increase(envoy_cluster_upstream_rq_timeout[1h]))'}
+        - {record: "pave:calls:6h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once"}[6h]), "namespace", "$1", "destination_namespace", "(.+)") or increase(envoy_cluster_upstream_rq_timeout[6h]))'}
+        - {record: "pave:bad_calls:5m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[5m]), "namespace", "$1", "destination_namespace", "(.+)") or increase(envoy_cluster_upstream_rq_timeout[5m]))'}
+        - {record: "pave:bad_calls:30m", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[30m]), "namespace", "$1", "destination_namespace", "(.+)") or increase(envoy_cluster_upstream_rq_timeout[30m]))'}
+        - {record: "pave:bad_calls:1h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[1h]), "namespace", "$1", "destination_namespace", "(.+)") or increase(envoy_cluster_upstream_rq_timeout[1h]))'}
+        - {record: "pave:bad_calls:6h", expr: 'sum by (cluster, namespace, component) (label_replace(increase(hubble_http_requests_total{counted="once", status=~"5.."}[6h]), "namespace", "$1", "destination_namespace", "(.+)") or increase(envoy_cluster_upstream_rq_timeout[6h]))'}
         # How many times faster than allowed calls go wrong. 1 would use up exactly what the goal allows for a month.
         - {record: "pave:speed:5m", expr: "pave:bad_calls:5m / pave:calls:5m / on (cluster, namespace, component) group_right () pave:may_fail"}
         - {record: "pave:speed:30m", expr: "pave:bad_calls:30m / pave:calls:30m / on (cluster, namespace, component) group_right () pave:may_fail"}
