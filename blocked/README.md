@@ -1,0 +1,33 @@
+# blocked
+
+An image that Security blocks starts in no cluster any more, five minutes later at the most.
+
+Security writes one line into `guardrails/blocked.yaml`, or Pave does it after "that was not me". Each cluster hears of it by itself: Flux fetches the file each minute, and this small program brings the new line into the list of its own cluster. A rule of Kubernetes itself compares every image with that list before it starts, in every namespace. So a block holds also while Pave, GitHub, Kyverno or this program is down.
+
+**It only ever adds.** A list on `main` that is empty, broken, shorter or can't be fetched takes nothing away. It rings an alarm instead. A second rule makes sure of that: no program can take a line back, not even this one.
+
+**It stops nothing.** An image that runs already goes on, and Security hears which program it is. They decide whether to pause it.
+
+## Take a line back
+
+1. Two people take the line out of `guardrails/blocked.yaml`, one of them from Security.
+2. Somebody from Platform, on the machine of the clusters: `blocked/lift sha256:<64 letters>`. While the line still stands on `main`, the command refuses.
+
+## What is where
+
+| File | What |
+|---|---|
+| `list.ts` | reads the list. One line that nobody can read, and the whole list counts as unread |
+| `round.ts` | one round, every twenty seconds: what is new, what is gone, what still runs |
+| `archive.ts` | takes the file out of what Flux fetched |
+| `main.ts` | the calls to Kubernetes and Flux, and the figures for the alarms |
+| `lift` | the step by hand |
+| `../programs/blocked.yaml` | the two rules, the list, and the four rights of this program |
+| `../alarms/blocked.yaml` | when somebody is called |
+
+Try it: `npm ci && npm test`. `node --test test/blocked.test.ts` in the folder above tries both rules with a real Kubernetes in a container, and needs Docker.
+
+## What it does not see
+
+- An image that is named by its version only, without a digest. In a cell of an app that is refused anyway. Among the parts of the platform it is not compared at the start, but Security hears it when it runs.
+- A program that falls over in a pod that stands. Kubernetes starts it again without asking. It counts as "runs already", and Security has its name.
