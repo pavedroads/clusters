@@ -1,6 +1,7 @@
 // What the commands do to a machine, seen without one: kubectl, helm, docker, k3d and sudo are played by small scripts that write down how they were called.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -120,6 +121,25 @@ test('a chart is brought again when a file that goes into it has changed', () =>
   assert.match(bash(install).said, /is as it should be/)
   writeFileSync(join(folder, 'secrets/store/ca.crt'), 'another CA')
   assert.match(bash(install).said, /x 1 is in/, 'Kyverno has to learn the new CA of our store')
+})
+
+test('an image that our store has by name only is fetched again, and one that did not arrive is never called there', () => {
+  // As on 25 December 2026: the line needed 84 seconds for one large piece, the store waits 60, and then the maker's name lay there with nothing behind it.
+  const machines = '{"mediaType":"application/vnd.oci.image.index.v1+json"}', digest = `sha256:${createHash('sha256').update(machines).digest('hex')}`, fill = `stores/fill "${folder}/one.list"`
+  writeFileSync(join(folder, 'machines'), machines); writeFileSync(join(folder, 'one.list'), `docker.io/a/b:1 ${digest}\n`)
+  play('docker'); play('curl')
+  const line = (push: string) => play('crane', `case "$*" in digest*) echo ${digest} ;; "manifest --insecure --platform"*) [ -e "${folder}/arrived" ] ;; manifest*) cat "${folder}/machines" ;; push*) ${push} ;; esac`)
+  line('echo "connection reset by peer" >&2; exit 1')
+  const first = bash(fill)
+  assert.notEqual(first.status, 0, first.said)
+  assert.match(first.said, /connection reset by peer\ndocker\.io\/a\/b:1 could not be brought/)
+  assert.doesNotMatch(first.said, /is in our store|has every image/)
+  line(`touch "${folder}/arrived"`)
+  const second = bash(fill)
+  assert.equal(second.status, 0, second.said)
+  assert.match(second.said, /docker\.io\/a\/b:1 is in our store/)
+  assert.match(calls(), /crane pull --platform linux\/amd64 .*\ncrane push /, 'onto the disk first')
+  assert.match(bash(fill).said, /our store has every image/)
 })
 
 const machine = () => { play('docker', 'case "$*" in *"entrypoint test"*) [ -e "$PAVEDROADS_HOME/has-key" ] ;; *"ps -q"*) exit 1 ;; esac'); play('curl', 'exit 1'); play('stat', 'echo 1'); play('ssh', 'cat > /dev/null') }

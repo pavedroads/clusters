@@ -6,24 +6,31 @@ cd "$(dirname "$0")/.." || exit; . ./lib.sh
 list=${1:-stores/images.list}
 export FROM TMP TO=127.0.0.1:5001
 
+whole() { # STORE NAME:TAG DIGEST    not only the name is there, but also what our machines start
+  [ "$(crane digest --insecure "$1/$2" 2>/dev/null)" = "$3" ] && crane manifest --insecure --platform linux/amd64 "$1/$2" >/dev/null 2>&1
+}
 missing() { # NAME:TAG DIGEST
-  [ "$(crane digest --insecure "$FROM/$1" 2>/dev/null)" = "$2" ] || echo "$1 $2"
+  whole "$FROM" "$1" "$2" || echo "$1 $2"
 }
 one() {
-  local name=${1%:*} tag=${1##*:} kind file; file=$(mktemp -p "$TMP")
+  local name=${1%:*} tag=${1##*:} kind file image; file=$(mktemp -p "$TMP"); image=$DISK/${file##*/}
   crane manifest "$name@$2" > "$file"
   echo "$2  $file" | sed 's/^sha256://' | sha256sum -c --quiet || { echo "$1: the maker's registry sent something else"; return 1; }
-  crane copy --insecure --platform linux/amd64 "$name@$2" "$TO/$name:$tag" 2>/dev/null
+  # First onto the disk, then into the store: the store waits a minute for one piece, and a slow line needs longer for a large one.
+  crane pull --platform linux/amd64 --format oci "$name@$2" "$image" 2> "$file.said" && crane push --insecure "$image" "$TO/$name:$tag" > /dev/null 2> "$file.said" || { tail -1 "$file.said"; return 1; }
+  rm -rf "${image:?}"
   # The list of all machines comes too, although only ours is behind it: whoever asks by the maker's digest finds the image.
   kind=$(jq -r .mediaType "$file")
   case $kind in *index*|*list*) curl -fsS -X PUT -H "Content-Type: $kind" --data-binary "@$file" -o /dev/null "http://$TO/v2/$name/manifests/$tag" ;; esac
+  whole "$TO" "$1" "$2" || return 1
   echo "$1 is in our store"
 }
-export -f missing one
+export -f whole missing one
 grep -v '^#' "$list" | xargs -P 6 -L 1 bash -c 'missing "$0" "$1"' > "$TMP/missing"
 if [ ! -s "$TMP/missing" ]; then echo "our store has every image of $list"; exit; fi
 
-trap 'docker rm -f images-writer >/dev/null 2>&1; rm -rf "${TMP:?}"' EXIT
+export DISK; DISK=$(mktemp -d -p /var/tmp)      # on this machine /tmp lies in the memory
+trap 'docker rm -f images-writer >/dev/null 2>&1; rm -rf "${TMP:?}" "${DISK:?}"' EXIT
 docker rm -f images-writer >/dev/null 2>&1 || true
 docker run -d --name images-writer --label app=pavedroads --user "$(id -u):$(id -g)" --memory 256m --security-opt no-new-privileges --cap-drop ALL -p 127.0.0.1:5001:5001 \
   -v "$STORE:/data" -v "$PWD/stores/images-writer.json:/writer.json:ro" "$STORE_IMAGE" serve /writer.json >/dev/null
