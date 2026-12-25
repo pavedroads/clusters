@@ -119,7 +119,7 @@ createServer(async (request, response) => {
   let said: { [name: string]: unknown }
   try {
     const signers = createLocalJWKSet(JSON.parse(readFileSync(signersFile, 'utf8')))
-    // How long a paper counts is written in it by whoever signs it (`guardrails/approval/calls.ts`), and nowhere here.
+    // How long a paper counts is written in it by whoever signs it (`security-guardrails/approval/calls.ts`), and nowhere here.
     said = (await jwtVerify(paper, signers, { issuer: 'pave-approval', audience: 'people', typ: 'order+jwt', algorithms: ['EdDSA'], requiredClaims: ['jti', 'exp'] })).payload
   } catch (error) { say('error', String(error)); return end(403, { error: 'refused' }) }
   if (said.order !== 'out' && said.order !== 'in') return end(400, { error: 'an order is out or in' })

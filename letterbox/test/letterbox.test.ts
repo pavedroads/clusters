@@ -112,7 +112,7 @@ test('production takes a value only with a yes for exactly this value', async t 
   }
 })
 
-test('the permit that guardrails makes is the one we read', () => {
+test('the permit that security-guardrails makes is the one we read', () => {
   const { publicKey, sealed, permit } = JSON.parse(readFileSync(join(import.meta.dirname, 'permit.example.json'), 'utf8'))
   const { environment: _, ...where } = place('production'), l = { record: 'R-1077', ...where, sealed, permit }
   agreed(l, place('production'), publicKey, new Date('2026-12-25T10:09:59Z'))

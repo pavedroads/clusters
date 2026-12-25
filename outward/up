@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Brings the partner files of `guardrails` into the clusters that hold apps. Safe to run again: a file that is gone closes its partner.
-#   outward/up            takes main of guardrails
+# Brings the partner files of `security-guardrails` into the clusters that hold apps. Safe to run again: a file that is gone closes its partner.
+#   outward/up            takes main of security-guardrails
 #   outward/up FOLDER     takes the partner files in this folder
 cd "$(dirname "$0")/.." || exit; . ./lib.sh
 from=${1:-}
 if [ -z "$from" ]; then
   from=$TMP/partners; mkdir -p "$from"
-  curl -fsSL --retry 3 https://codeload.github.com/pavedroads/guardrails/tar.gz/refs/heads/main | tar -xz -C "$from" --strip-components=2 --wildcards 'guardrails-main/partners/*.yaml'
+  curl -fsSL --retry 3 https://codeload.github.com/pavedroads/security-guardrails/tar.gz/refs/heads/main | tar -xz -C "$from" --strip-components=2 --wildcards 'security-guardrails-main/partners/*.yaml'
 fi
 [ -n "$(ls "$from"/*.yaml 2>/dev/null)" ] || { echo "There is no partner file in $from. Nothing was changed"; exit 1; }
 signed_program outward "$TMP/outward"

@@ -1,5 +1,5 @@
 # clusters: platform
-# The release controller, a part of Pave (code: pave/releases). It reads how the apps do and writes one state for each app and place. The cell maker follows that state.
+# The release controller, a part of Pave (code: platform-pave/releases). It reads how the apps do and writes one state for each app and place. The cell maker follows that state.
 apiVersion: v1
 kind: Namespace
 metadata:

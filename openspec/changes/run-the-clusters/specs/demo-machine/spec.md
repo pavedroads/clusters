@@ -44,7 +44,7 @@ From another computer people come through SSH, with a key that SHALL open this o
 
 ### Requirement: One command up, one command down
 
-One command SHALL make everything from the files of `clusters`. A second run changes only what differs. Another command SHALL switch everything off, and keep the data unless somebody wants it gone. The address SHALL be one setting. A check compares every file with it.
+One command SHALL make everything from the files of `platform-clusters`. A second run changes only what differs. Another command SHALL switch everything off, and keep the data unless somebody wants it gone. The address SHALL be one setting. A check compares every file with it.
 
 #### Scenario: Taken away for good
 

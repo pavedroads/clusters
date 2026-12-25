@@ -1,5 +1,5 @@
-// Brings each new line of guardrails/blocked.yaml into the list of this cluster, and names a blocked image that still runs. It stops nothing and takes no line away.
-// Where the way out to partners stands, it also brings guardrails/partners, so a partner that Security closes is closed there minutes later.
+// Brings each new line of security-guardrails/blocked.yaml into the list of this cluster, and names a blocked image that still runs. It stops nothing and takes no line away.
+// Where the way out to partners stands, it also brings security-guardrails/partners, so a partner that Security closes is closed there minutes later.
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'

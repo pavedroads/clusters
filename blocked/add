@@ -8,6 +8,6 @@ for c in "${CLUSTERS[@]}"; do      # one that does not answer holds up none of t
   if k "$c" -n flux-system patch configmap blocked --type merge -p "$line" > /dev/null; then echo "$c: starts it no more"; else echo "$c: NOT blocked here. Run this again when it answers"; bad=1; fi
 done
 echo "What runs already goes on. Who runs it: blocked/ask $1"
-echo "Now bring the same line onto main of guardrails, into blocked.yaml, or an alarm asks after an hour why it stands only here:"
+echo "Now bring the same line onto main of security-guardrails, into blocked.yaml, or an alarm asks after an hour why it stands only here:"
 echo "- $1${2:+ # $2}"
 exit $bad

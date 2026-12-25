@@ -18,5 +18,5 @@ map() { k platform -n agents create configmap "$1" "${@:2}" --dry-run=client -o 
 k platform get --raw /openid/v1/jwks | jq '{issuer: "https://kubernetes.default.svc.cluster.local", keys}' > "$TMP/pass-keys.json"      # whose passes count at the door to the model
 map agents-settings --from-file=pass-keys.json="$TMP/pass-keys.json"
 mkdir -p "$TMP/partners"
-curl -fsSL --retry 3 https://codeload.github.com/pavedroads/guardrails/tar.gz/refs/heads/main | tar -xz -C "$TMP/partners" --strip-components=2 --wildcards 'guardrails-main/partners/*.yaml'
+curl -fsSL --retry 3 https://codeload.github.com/pavedroads/security-guardrails/tar.gz/refs/heads/main | tar -xz -C "$TMP/partners" --strip-components=2 --wildcards 'security-guardrails-main/partners/*.yaml'
 map partners --from-file="$TMP/partners"

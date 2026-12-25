@@ -8,7 +8,7 @@ The lock in front of every start, inside the cluster. It asks whether we built t
 
 ### Requirement: Only what we built starts
 
-In every cluster, whenever a program starts or its image changes, the image SHALL carry our build record: made from main of the app's own repository, by a version of the shared build that stands in `guardrails/build-versions.yaml`. Anything else is refused, with rule SEC-01 and the reason. An image from a pull request starts only in its preview (`workflows/previews`), one in `guardrails/blocked.yaml` nowhere, and a copy as said below.
+In every cluster, whenever a program starts or its image changes, the image SHALL carry our build record: made from main of the app's own repository, by a version of the shared build that stands in `security-guardrails/build-versions.yaml`. Anything else is refused, with rule SEC-01 and the reason. An image from a pull request starts only in its preview (`platform-workflows/previews`), one in `security-guardrails/blocked.yaml` nowhere, and a copy as said below.
 
 #### Scenario: Pushed by hand, or a neighbour's
 
@@ -64,12 +64,12 @@ In production the permit SHALL name this app, this environment and this image, w
 
 #### Scenario: Around the gate
 
-- **WHEN** somebody got a new image of refunds into main of `deployments` without a yes
+- **WHEN** somebody got a new image of refunds into main of `platform-deployments` without a yes
 - **THEN** it does not start, the old version goes on, and Security is called
 
 ### Requirement: What others built starts as our copy
 
-An image that we did not build, such as the database, SHALL start only with our statement that it is our copy and may run as it is (`as-is` in `specs/image-file`). A bare base starts nowhere. The signed package of `clusters/delivery` says which copies production takes, how each may start, and where our own tools may.
+An image that we did not build, such as the database, SHALL start only with our statement that it is our copy and may run as it is (`as-is` in `specs/image-file`). A bare base starts nowhere. The signed package of `platform-clusters/delivery` says which copies production takes, how each may start, and where our own tools may.
 
 #### Scenario: Straight from the maker
 
@@ -78,7 +78,7 @@ An image that we did not build, such as the database, SHALL start only with our 
 
 ### Requirement: Nothing slips in beside a program
 
-The check SHALL see every container, also one added to a running program. It refuses files laid over a program or taken from another image, a setting that loads other code, a pass that opens the cluster itself (one for a called app is fine), a command beside the program, also as a health check, and a start command that is not the image's own: only the component's name may follow. The tool for a look inside (`pave/secrets-and-short-access`) SHALL need a permit that names person, app and end.
+The check SHALL see every container, also one added to a running program. It refuses files laid over a program or taken from another image, a setting that loads other code, a pass that opens the cluster itself (one for a called app is fine), a command beside the program, also as a health check, and a start command that is not the image's own: only the component's name may follow. The tool for a look (`platform-pave/secrets-and-short-access`) SHALL need a permit that names person, app and end.
 
 #### Scenario: A helper nobody agreed to
 

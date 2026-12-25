@@ -18,7 +18,7 @@ Every five seconds a small program here, the place, asks Pave which tasks are op
 
 What a task can't do, and who holds it to that:
 
-- **Reach anything but Pave and our door to the model.** Walls of the cluster. Before a task begins, the program `walls` of [agents](https://github.com/pavedroads/agents) tries every other way from inside the same pod. One way is open? Then the task does not begin.
+- **Reach anything but Pave and our door to the model.** Walls of the cluster. Before a task begins, the program `walls` of [platform-agents](https://github.com/pavedroads/platform-agents) tries every other way from inside the same pod. One way is open? Then the task does not begin.
 - **Look up a name.** It has no name server. It gets two numbers and no more.
 - **Do anything in Kubernetes.** Its account has no right, and it holds no pass for Kubernetes. Its two passes are good for ten minutes, one for Pave and one for our door to the model, and both name this task.
 - **Stay.** After 35 minutes Kubernetes ends it, whatever it does. Its own limit is 30.

@@ -47,11 +47,11 @@ export const noSecondPerson = 'no second person'
 // ---------------------------------------------------------------- repositories
 
 /** Others install what these seven make, so they have versions. Shared file: tool.yml. */
-export const tools = /** @type {const} */ (['platform-agents', 'platform-clusters', 'platform-golden-paths', 'platform-pave', 'platform-workflows', 'security-guardrails', 'security-porthos'])
+export const tools = /** @type {const} */ (['platform-agents', 'platform-clusters', 'platform-golden-paths', 'platform-pave', 'platform-workflows', 'security-guardrails', 'security-scanning'])
 /** No versions here, main is the truth. Shared file: repository.yml. Every repository team-NAME belongs to them too. */
-export const plain = /** @type {const} */ (['.github', 'handbook', 'org', 'platform-deployments', 'platform-images', 'security-porthos-results', 'specs'])
-/** What our repositories hold, in one word: `pave` lives in platform-pave. No app is called so. Some of these names are images in our own store, and nobody should take one thing for the other. */
-export const ourThings = /** @type {readonly string[]} */ ([...tools, ...plain].map(name => name.replace(/^(platform|security)-/, '')))
+export const plain = /** @type {const} */ (['.github', 'handbook', 'org', 'platform-deployments', 'platform-images', 'security-scanning-results', 'specs'])
+/** What our repositories hold, in one word: `pave` lives in platform-pave, and `porthos`, our scanner, in security-scanning. No app is called so. Some of these names are images in our own store, and nobody should take one thing for the other. */
+export const ourThings = /** @type {readonly string[]} */ ([...[...tools, ...plain].map(name => name.replace(/^(platform|security)-/, '')), 'porthos'])
 
 /** Which shared file a repository has to call follows from its name alone. @param {string} repository @returns {'tool.yml' | 'repository.yml' | 'app.yml'} */
 export function sharedFileOf(repository) {
@@ -59,7 +59,7 @@ export function sharedFileOf(repository) {
   return /** @type {readonly string[]} */ (plain).includes(repository) || repository.startsWith('team-') ? 'repository.yml' : 'app.yml'
 }
 
-/** Programs of ours whose image is called like none of `ourThings`: `images:` in the tool.yaml of platform-pave and platform-clusters, and those of security-guardrails and security-porthos. Our own store keeps the image of an app under the app's name, so an app called `people` would lie in the place of our sign-in. */
+/** Programs of ours whose image is called like none of `ourThings`: `images:` in the tool.yaml of platform-pave and platform-clusters, and those of security-guardrails and security-scanning. Our own store keeps the image of an app under the app's name, so an app called `people` would lie in the place of our sign-in. */
 export const programs = /** @type {const} */ (['agents-place', 'blocked', 'by-hand', 'last-check-test', 'letterbox', 'look', 'look-door', 'outward', 'pave-approval', 'people', 'portal', 'porthos-test', 'staff-door'])
 
 /** No app, component or resource can be called like one of these words. `constructor`: JavaScript finds it in every map, although nobody wrote it there. `k3s`: the clusters take a pass with this name for their own. */
@@ -199,7 +199,7 @@ export const labels = /** @type {const} */ ({ size: ['patch', 'minor', 'major'],
 /** GitHub's own words for a release, and what they say here. */
 export const releaseWords = /** @type {const} */ (['Draft', 'Pre-release', 'Latest'])
 /** Pave starts a workflow of ours with one of these events, and nothing else does. */
-export const events = /** @type {const} */ ({ people: 'org', settings: 'org', look: 'security-porthos', release: 'a tool', site: 'handbook', tests: 'platform-agents' })
+export const events = /** @type {const} */ ({ people: 'org', settings: 'org', look: 'security-scanning', release: 'a tool', site: 'handbook', tests: 'platform-agents' })
 /** The branch of a pull request that Pave opened. @param {string} record */
 export const branchOf = record => `pave/${record}`
 /** Last lines of a text that Pave or a build writes on GitHub, read back by the others. */

@@ -33,7 +33,7 @@ export function render(template: string, v: Values, trustedRoot: string, permitK
 /** A text list: one entry a line. What stands behind a # is for people. */
 export const lines = (text: string): string[] => text.split("\n").map(l => l.replace(/(^|\s)#.*$/, "").trim()).filter(l => l !== "");
 
-/** Security's two lists, from `guardrails`: which versions of the shared build count, and which images start nowhere. */
+/** Security's two lists, from `security-guardrails`: which versions of the shared build count, and which images start nowhere. */
 export function security(versions: string, blocked: string): Pick<Values, "appVersions" | "toolVersions" | "blocked"> {
   const line = (name: string): string[] => {
     const found = versions.match(new RegExp(`^${name}: *\\[([^\\]]*)\\] *(#.*)?$`, "m"));

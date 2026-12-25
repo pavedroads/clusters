@@ -21,10 +21,10 @@ spec:
           expr: max by (cluster, trouble) (pave_blocked_trouble{trouble=~"not-fetched|not-readable"})
           for: 5m
           labels: {alarm: blocked-list-not-read, part: the list of blocked images, cluster: '{{ or $labels.cluster "platform" }}', tier: '{{ if eq $labels.trouble "not-readable" }}critical{{ else }}standard{{ end }}'}
-          annotations: {says: "guardrails/blocked.yaml {{ if eq $labels.trouble \"not-readable\" }}has a line that nobody can read{{ else }}does not arrive{{ end }}. A new block does not count here, the old ones do."}
-        # Two people took a line out of guardrails, and nobody has said so to the cluster yet. Or somebody took it out who should not.
+          annotations: {says: "security-guardrails/blocked.yaml {{ if eq $labels.trouble \"not-readable\" }}has a line that nobody can read{{ else }}does not arrive{{ end }}. A new block does not count here, the old ones do."}
+        # Two people took a line out of security-guardrails, and nobody has said so to the cluster yet. Or somebody took it out who should not.
         - alert: BlockedOnlyHere
           expr: max by (cluster) (pave_blocked_trouble{trouble="only-here"})
           for: 1h
           labels: {alarm: blocked-list-not-read, part: a line that is gone from the list of blocked images, cluster: '{{ or $labels.cluster "platform" }}', tier: low}
-          annotations: {says: "A line is gone from guardrails/blocked.yaml, and the image is still blocked here. Was that right? Then somebody takes it back by hand: blocked/lift."}
+          annotations: {says: "A line is gone from security-guardrails/blocked.yaml, and the image is still blocked here. Was that right? Then somebody takes it back by hand: blocked/lift."}

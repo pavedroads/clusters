@@ -1,5 +1,5 @@
 # clusters: platform
-# The cell maker, a part of Pave (code: pave/cells). It reads what Flux fetched and writes OpenRiti's objects. It gives nobody a right and reads no secret.
+# The cell maker, a part of Pave (code: platform-pave/cells). It reads what Flux fetched and writes OpenRiti's objects. It gives nobody a right and reads no secret.
 apiVersion: v1
 kind: ServiceAccount
 metadata: {name: pave-cells, namespace: flux-system}

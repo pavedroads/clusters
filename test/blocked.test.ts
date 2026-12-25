@@ -112,7 +112,7 @@ describe('an image that Security blocks', { skip }, () => {
   })
 
   test('nobody takes a line back but the administrator of the cluster, who names it', () => {
-    const goes = { data: { [A]: null } }, program = ['--as=system:serviceaccount:flux-system:blocked'], word = /Two people take it out of guardrails first, then: blocked\/lift/
+    const goes = { data: { [A]: null } }, program = ['--as=system:serviceaccount:flux-system:blocked'], word = /Two people take it out of security-guardrails first, then: blocked\/lift/
     refused(patch(goes), word)
     refused(patch(goes, ...program), word)
     refused(patch({ ...goes, metadata: { annotations: { 'pavedroads.dev/lifts': A } } }, ...program), word)
@@ -131,7 +131,7 @@ describe('an image that Security blocks', { skip }, () => {
     for (const wrong of [[], ['latest'], [`sha256:${letters}`, 'because']]) assert.equal(add('', ...wrong).status, 2)
     const { status, said } = add('k3d-nonprod', `sha256:${letters}`, 'R-1120')
     assert.deepEqual(said.slice(0, 3), ['platform: starts it no more', 'nonprod: NOT blocked here. Run this again when it answers', 'production: starts it no more'])
-    assert.deepEqual([status, said.at(-1)], [1, `- sha256:${letters} # R-1120`], 'somebody runs it again for the silent one, and brings this line to guardrails')
+    assert.deepEqual([status, said.at(-1)], [1, `- sha256:${letters} # R-1120`], 'somebody runs it again for the silent one, and brings this line to security-guardrails')
     await until('the image is refused', () => !start('by-hand', letters).ok, 3)
     refused(start('by-hand', letters), /Ask why with: pave why R-1120/)
     assert.equal(add('', `sha256:${letters}`, 'R-1120').status, 0, 'the same line once more harms nothing')
@@ -187,7 +187,7 @@ test('it runs in every cluster, its figures are collected in every one, and each
   const file = files.find(file => file.path === 'programs/blocked.yaml')!, source = objects(file).find(one => one.kind === 'GitRepository'), monitor = objects(file).find(one => one.kind === 'PodMonitor')
   assert.equal(monitor.metadata.labels.release, 'observability-metrics-prometheus')
   assert.match(file.text, /^# clusters: platform nonprod production\n/)
-  assert.deepEqual([source.spec.url, source.spec.interval, source.spec.ref], ['https://github.com/pavedroads/guardrails', '1m', { branch: 'main' }])
+  assert.deepEqual([source.spec.url, source.spec.interval, source.spec.ref], ['https://github.com/pavedroads/security-guardrails', '1m', { branch: 'main' }])
 })
 
 test('Security hears of a blocked image that still runs, and somebody of a list that does not arrive', { skip }, () => {

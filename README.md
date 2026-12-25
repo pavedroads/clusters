@@ -1,4 +1,4 @@
-# clusters
+# platform-clusters
 
 Three clusters and an approval machine, built from Git. What it promises, and how far it is: [the spec](openspec/changes/run-the-clusters/proposal.md), and [what is done and what is not](openspec/changes/run-the-clusters/tasks.md).
 
@@ -23,7 +23,7 @@ Then open <http://pavedroads.localhost:7080> on that computer. From another one,
 
 Two things are not there yet, because they are yours to bring:
 
-- **The program of the approval page** lives in [guardrails](https://github.com/pavedroads/guardrails), folder `approval/`. `approval/up` there brings it into the approval machine. Until then its link on the entrance page answers nothing.
+- **The program of the approval page** lives in [security-guardrails](https://github.com/pavedroads/security-guardrails), folder `approval/`. `approval/up` there brings it into the approval machine. Until then its link on the entrance page answers nothing.
 - **Your own key for permits.** `rules/trust/permit.pub` and `approval.jwks.json` are the public halves of our approval machine. The key service of yours prints its own two at its first start: put them there, then `./up programs`, and the last check believes your yes and not ours.
 
 What nobody can do with it yet:

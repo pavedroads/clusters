@@ -5,7 +5,7 @@ The one way out to a partner. No other program of ours reaches another company.
 An app that names a partner under `calls` finds its address in a setting, such as `BANK_URL`. Behind it stands this program. For each call it asks three things:
 
 1. **Who is calling?** The cluster answers that. What the caller says about itself does not count.
-2. **Is the partner open to this app, here?** That stands in `partners/<name>.yaml` of [guardrails](https://github.com/pavedroads/guardrails).
+2. **Is the partner open to this app, here?** That stands in `partners/<name>.yaml` of [security-guardrails](https://github.com/pavedroads/security-guardrails).
 3. **May this data leave us?** Only the words under `sends` in the same file.
 
 A no is one sentence that says how to ask: "bank is not open to refunds. Ask Security: pave partner request bank --app refunds". When Security takes an app or a partner out of the file, the way closes by itself, within five minutes: each cluster fetches the files each minute (`blocked`), and here they are read anew. A partner that is new needs one step on the machine of the clusters, `./up partners`, because it gets an address of its own.

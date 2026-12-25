@@ -9,7 +9,7 @@ Teams need a place for their apps where a mistake or a break-in in one spot stay
 - Two sealed virtual machines on one computer, made with one command, no open port
 - Three clusters in the first, split by how much we trust them
 - The key for permits in the second, which also watches us from outside
-- Clusters that follow `deployments` by themselves, and take rules and their own parts only as one signed package
+- Clusters that follow `platform-deployments` by themselves, and take rules and their own parts only as one signed package
 - A last check at every start: did we build it, did somebody say yes here
 - Walls that start closed, and open one way when both app files agree
 - Lines, figures and traces from the first start, without personal data
@@ -34,7 +34,7 @@ None. This is the first change.
 
 ## Impact
 
-- It leans on `workflows/app-build` for signatures, `guardrails/rules` and `guardrails/approval` for rules and permits, `specs/cell-file` and `golden-paths/component-types` for what a cell is.
-- `deployments`, `pave/releases`, `porthos/look` and every app lean on it.
+- It leans on `platform-workflows/app-build` for signatures, `security-guardrails/rules` and `security-guardrails/approval` for rules and permits, `specs/cell-file` and `platform-golden-paths/component-types` for what a cell is.
+- `platform-deployments`, `platform-pave/releases`, `security-scanning/look` and every app lean on it.
 - The demo needs one computer with Linux, Docker and KVM, and besides GitHub no outside service.
 - Two of four proofs have passed. The other two come first (`tasks.md`).
