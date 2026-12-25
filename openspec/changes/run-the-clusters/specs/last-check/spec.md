@@ -27,7 +27,7 @@ In every cluster, whenever a program starts or its image changes, the image SHAL
 
 ### Requirement: An app is known by its repository
 
-The app of an image SHALL be the one whose repository made it: payments for `app-api-payments` (`specs/app-file`, "An app has one name, and its repository is called after it"). A name that no app can have SHALL count for nobody.
+The app of an image SHALL be the one whose repository made it: payments for `app-api-payments` (`specs/app-file`, "An app has one name, and its repository is called after it"). A name that no app can have SHALL count for nobody. Three programs read such a name here: the shared words, this rule, which has the form written down a second time, and the filler. `test/names.ts` holds sixty names with the right answer, and all three SHALL give it.
 
 #### Scenario: The repository has the longer name
 
@@ -38,6 +38,11 @@ The app of an image SHALL be the one whose repository made it: payments for `app
 
 - **WHEN** an image was made in `app-foo-payments`, in `App-api-payments` or in `app-api-app-web-payments`
 - **THEN** it does not start as payments, nor as any other app
+
+#### Scenario: One list of names, and three answers
+
+- **WHEN** somebody changes the form of such a name in one of the three, and `app-api-` with 21 letters behind it is an app there
+- **THEN** the test for the list is red, and names it
 
 ### Requirement: The six apps from before keep their place
 
