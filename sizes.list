@@ -52,7 +52,7 @@ nonprod            134  cert-manager                                            
 nonprod             31  External Secrets, one program                             measured
 nonprod             26  OpenBao                                                   measured
 nonprod            103  kgateway and two gateways                                 measured 46 + 29 + 28
-nonprod             50  the link: agent, and later its filter                     measured 9 for the agent
+nonprod             50  the link: agent and its filter                            measured 16 + 30
 nonprod             13  Fluent Bit                                                measured
 nonprod             43  traces: sender                                            measured
 nonprod             46  figures: sender                                           measured
@@ -80,7 +80,7 @@ production-1        88  Cilium: operator, relay                                 
 production-1       106  cert-manager, two of its three programs                   measured 74 + 32
 production-1        36  OpenBao                                                   measured
 production-1        58  kgateway                                                  measured
-production-1        16  the link                                                  measured
+production-1        50  the link: agent and its filter                            measured 16 + 32
 production-1         8  Fluent Bit                                                measured
 production-1        64  traces: sender                                            measured
 production-1        49  the operator of the figures, pod figures                  measured 25 + 24
