@@ -1,6 +1,6 @@
 // One comparison: what org says against what the sign-in has. Returns what was done, in plain lines.
-import type { Keycloak } from './keycloak.ts'
-import { tooMany, type Said } from './org.ts'
+import { WAS_GUEST, type Keycloak } from './keycloak.ts'
+import { onlyANumber, tooMany, type Said } from './org.ts'
 
 export async function bringInStep(said: Said, keycloak: Keycloak, agreed: string): Promise<string[]> {
   const now = await keycloak.everybody()
@@ -17,9 +17,9 @@ export async function bringInStep(said: Said, keycloak: Keycloak, agreed: string
 
   for (const u of now.values()) {
     if (stays(u.groups) || (hold && held.includes(u.name))) continue
-    const p = said.people.get(u.name)
-    if (!p) {
-      if (u.enabled || u.number) { await keycloak.out(u); done.push(`${u.name} is out: no line any more`) }
+    const p = said.people.get(u.name), guest = u.groups.includes('guests')
+    if (!p || (guest && onlyANumber(p))) {
+      if (u.enabled || u.number) { await keycloak.out(u, guest ? WAS_GUEST : undefined); done.push(`${u.name} is out: ${guest ? 'their time as a guest is over' : 'no line any more'}`) }
     } else if (await keycloak.mend(p, u)) done.push(`${u.name} is put right`)
   }
   for (const p of said.people.values()) if (!now.has(p.name)) { await keycloak.add(p); done.push(`${p.name} is new`) }

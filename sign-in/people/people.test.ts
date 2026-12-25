@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { Keycloak } from './keycloak.ts'
-import { headOf, onCall, tooMany, untar, whatOrgSays } from './org.ts'
+import { headOf, onCall, onlyANumber, tooMany, untar, whatOrgSays } from './org.ts'
 import { codeAt, standIn } from './stand-in.ts'
 import { bringInStep } from './step.ts'
 
@@ -60,9 +60,39 @@ test('a real account without a number does not get in', () => {
 test('nobody gets in with playedBy in a real team, a strange role or the number of somebody else', () => {
   const real = team('real', { 'b-real-account': { role: 'engineer', playedBy: 'a-real-account' }, 'c-real-account': 'admin' }, { invented: false })
   const said = whatOrgSays(org({ 'a-real-account': 1, 'b-real-account': 2, 'c-real-account': 3 }, real), read)
-  assert.deepEqual([...said.people.keys()], ['b-real-account'])
+  const groups = (name: string) => said.people.get(name)!.groups
+  assert.deepEqual([...said.people.keys()].map(groups), [['everyone', 'me-b-real-account', 'real', 'real-engineer'], ['everyone', 'me-a-real-account'], ['everyone', 'me-c-real-account']], 'a number alone opens no team')
   assert.throws(() => whatOrgSays(org({ x1: 5, x2: 5 }, real), read), /one number/)
   assert.throws(() => whatOrgSays(new Map([checkout]), read), /accounts.yaml/)
+})
+
+test('Owen joins Checkout: a number without a team comes in, to ask for one', () => {
+  const said = whatOrgSays(org({ 'a-real-account': 4711, 'a-second-account': { number: 87654321, person: 'A-Real-Account' } }, team('checkout', { 'owen-price': 'engineer' })), read)
+  assert.deepEqual(said.people.get('a-real-account'), { name: 'a-real-account', invented: false, number: '4711', person: 'a-real-account', plays: [], groups: ['everyone', 'me-a-real-account'], away: false })
+  assert.equal(said.people.get('a-second-account')!.person, 'a-real-account', 'two accounts, one person')
+  assert.deepEqual([...said.people.values()].filter(onlyANumber).map(p => p.name), ['a-real-account', 'a-second-account'])
+})
+
+test('an owner is a real person of Platform and Security while these teams are invented', () => {
+  const strong = ['strong-accounts.yaml', JSON.stringify({ github: { platform: 'a-real-account', security: 'no second person' }, 'clusters-machine': { platform: 'b-real-account', security: 'c-real-account' } })] as const
+  const teams = (invented: boolean) => [team('platform', { 'chloe-dubois': 'platform' }, { invented }), team('security', { 'amara-mensah': 'security', 'daniel-cho': 'security' })]
+  const accounts = { 'a-real-account': 1, 'b-real-account': 2, 'chloe-dubois': 3 }
+  const said = whatOrgSays(org(accounts, ...teams(true), strong), read)
+  assert.deepEqual(said.people.get('a-real-account')!.groups, ['everyone', 'me-a-real-account', 'platform', 'platform-platform', 'security', 'security-security'])
+  assert.deepEqual(said.people.get('b-real-account')!.groups, ['everyone', 'me-b-real-account'], 'another strong door makes nobody one of Security')
+  assert.deepEqual(said.problems.filter(p => p.startsWith('strong')), ['strong-accounts.yaml: c-real-account has the door clusters-machine, but no number in accounts.yaml'])
+  assert.deepEqual(whatOrgSays(org(accounts, ...teams(false), strong), read).people.get('a-real-account')!.groups, ['everyone', 'me-a-real-account', 'security', 'security-security'], 'Platform has real people now')
+})
+
+test('A guest has a last day: reads until then, belongs to no team, and 45 days are too long', () => {
+  const at = (day: string, until: unknown, more = {}) => whatOrgSays(org({ 'an-auditor': 4712, ...more }, checkout, ['guests.yaml', JSON.stringify({ 'An-Auditor': { reason: 'yearly audit', until } })]), read, new Date(`${day}T12:00:00Z`))
+  const guest = at('2026-12-25', '2027-01-20').people.get('an-auditor')!
+  assert.deepEqual([guest.groups, guest.guest], [['guests', 'me-an-auditor'], '2027-01-20'])
+  assert.ok(at('2027-01-20', '2027-01-20').people.has('an-auditor'), 'the last day counts')
+  assert.equal(at('2027-01-21', '2027-01-20').people.has('an-auditor'), false)
+  for (const wrong of ['2027-02-08', undefined, 'soon']) assert.match(at('2026-12-25', wrong).problems.join(), /an-auditor needs a last day, at most 30 days away/)
+  assert.equal(at('2026-12-25', '2027-02-08').people.has('an-auditor'), false)
+  assert.match(at('2026-12-25', '2027-01-20', { 'an-auditor': undefined }).problems.join(), /an-auditor has no number/)
 })
 
 test('away closes the door until the day', () => {
@@ -87,6 +117,9 @@ test('three at once, half of a team or an empty list is held', () => {
   assert.deepEqual(tooMany(five, without('a', 'b', 'c')), ['a', 'b', 'c'])
   assert.deepEqual(tooMany(new Map([['a', g('two')], ['b', g('two')]]), new Map()), ['a', 'b'])
   assert.deepEqual(tooMany(new Map([['a', g('platform')]]), new Map([['a', g('platform')]])), [])
+  const alone = new Map(['a', 'b', 'c'].map(n => [n, ['everyone', `me-${n}`]]))
+  assert.deepEqual(tooMany(alone, new Map([['a', alone.get('a')!]])), ['b', 'c'], 'also those without a team')
+  assert.deepEqual(tooMany(alone, new Map(['a', 'b', 'c'].map(n => [n, g('checkout')]))), [], 'whoever gets a team does not go')
 })
 
 async function freePort(): Promise<number> {
@@ -157,16 +190,18 @@ test('a line opens the door, and without it the door is shut', async t => {
   assert.equal(f.user('leila-haddad').credentials.length, 2)
   f.log.length = 0
   assert.deepEqual(await bringInStep(first, f.keycloak, ''), [])
-  assert.deepEqual(f.log, [], 'the second time nothing changes')
+  assert.deepEqual([...f.log], [], 'the second time nothing changes')
 
   f.user('a-real-account').credentials.push({ id: 'k1', type: 'webauthn' })
   const played = team('checkout', { ...JSON.parse(checkout[1]).members, 'leila-haddad': 'engineer' })
-  assert.deepEqual(await bringInStep(whatOrgSays(org({ 'a-real-account': 4711 }, played, security), read), f.keycloak, ''), ['a-real-account is out: no line any more'])
+  assert.deepEqual(await bringInStep(whatOrgSays(org({ 'a-real-account': 4711 }, played, security), read), f.keycloak, ''), ['a-real-account is put right'])
+  assert.deepEqual(f.user('a-real-account').groups, ['everyone', 'me-a-real-account'], 'the number is still there, the team is not')
+  assert.deepEqual(await bringInStep(whatOrgSays(org({ 'b-real-account': 4712 }, played, security), read), f.keycloak, ''), ['a-real-account is out: no line any more', 'b-real-account is new'])
   const gone = f.user('a-real-account')
   assert.deepEqual([gone.enabled, gone.federatedIdentities, gone.groups, gone.credentials], [false, [], [], []])
   assert.ok(f.log.includes('POST /users/a-real-account/logout'))
 
-  assert.deepEqual(await bringInStep(first, f.keycloak, ''), ['a-real-account is put right'])
+  assert.deepEqual(await bringInStep(first, f.keycloak, ''), ['a-real-account is put right', 'b-real-account is out: no line any more'])
   assert.deepEqual([gone.enabled, gone.federatedIdentities[0].userId, gone.groups.length], [true, '4711', 4])
 })
 
@@ -181,6 +216,25 @@ test('put out by Security stays out, whatever the line says', async t => {
   await f.keycloak.letBackIn((await f.keycloak.everybody()).get('owen-price')!)
   await bringInStep(said, f.keycloak, '')
   assert.equal(f.user('owen-price').enabled, true)
+})
+
+test('a guest whose time is over does not become one of us', async t => {
+  const f = await fake(t), line = ['guests.yaml', JSON.stringify({ 'an-auditor': { reason: 'yearly audit', until: '2027-01-20' } })] as const
+  const step = async (day: string, ...more: (readonly [string, string])[]) => (await bringInStep(whatOrgSays(org({ 'an-auditor': 4712 }, checkout, security, ...more), read, new Date(`${day}T12:00:00Z`)), f.keycloak, '')).filter(l => l.startsWith('an-auditor'))
+  const state = () => [f.user('an-auditor').enabled, f.user('an-auditor').groups.toSorted()]
+  await step('2026-12-25', line)
+  assert.deepEqual(state(), [true, ['guests', 'me-an-auditor']])
+  assert.deepEqual(await step('2026-12-26'), ['an-auditor is out: their time as a guest is over'], 'somebody took the line away and forgot the number')
+  await step('2026-12-27'); await step('2026-12-28')
+  assert.equal(state()[0], false, 'and it stays so')
+  await step('2026-12-29', line)
+  assert.deepEqual(state(), [true, ['guests', 'me-an-auditor']], 'a new line as a guest counts')
+  assert.deepEqual(await step('2027-01-21', line), ['an-auditor is out: their time as a guest is over'])
+  await step('2027-01-22')
+  assert.equal(state()[0], false)
+  await f.keycloak.letBackIn((await f.keycloak.everybody()).get('an-auditor')!)
+  await step('2027-01-23')
+  assert.deepEqual(state(), [true, ['everyone', 'me-an-auditor']], 'Security let them in')
 })
 
 test('a name that changes hands gives the new owner nothing', async t => {
