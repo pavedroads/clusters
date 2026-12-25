@@ -1,4 +1,5 @@
 # The last check is never scaled to nothing. Kyverno reads "no copies" as "I am being taken away" and removes its own hooks. From then on Kubernetes asks nobody, and everything starts without a word.
+# Whoever takes its whole room away takes the copies too, so the room is kept like the program in it.
 # When its copies fail it is different: the hooks stay, what runs goes on, and new starts wait. To open a cluster on purpose: rules/up off CLUSTER. It takes this rule away too.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -10,9 +11,10 @@ spec:
     namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kyverno}}
     resourceRules:
       - {apiGroups: [apps], apiVersions: [v1], operations: [UPDATE, DELETE], resources: [deployments, deployments/scale], resourceNames: [kyverno-admission-controller]}
+      - {apiGroups: [''], apiVersions: [v1], operations: [DELETE], resources: [namespaces]}      # the selector above names the one room
   validations:
     # "kubectl scale" leaves the number out when it is zero.
-    - expression: request.operation != 'DELETE' && object.?spec.?replicas.orValue(0) > 0
+    - expression: request.operation != 'DELETE' && dyn(object).?spec.?replicas.orValue(0) > 0
       message: "SEC-01: the last check always keeps a copy, because without one it opens and everything starts. To open this cluster on purpose: rules/up off, with its name."
 ---
 apiVersion: admissionregistration.k8s.io/v1

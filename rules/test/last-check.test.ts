@@ -67,6 +67,7 @@ const cases: [string, () => { ok: boolean; said: string }, RegExp | "starts", Na
   ["with a container that was added later", () => add(app("ours")), /nothing may be added/],
   ["the last check itself, scaled to nothing", () => kubectl(["--namespace", "kyverno", "scale", "deployment/kyverno-admission-controller", "--replicas=0", "--dry-run=server"]), /the last check always keeps a copy/],
   ["the last check itself, deleted", () => kubectl(["--namespace", "kyverno", "delete", "deployment/kyverno-admission-controller", "--dry-run=server"]), /the last check always keeps a copy/],
+  ["the last check itself, with the whole room it lives in", () => kubectl(["delete", "namespace", "kyverno", "--dry-run=server"]), /the last check always keeps a copy/],
   ["with a wait before it stops", () => start(app("ours"), { lifecycle: { preStop: { sleep: { seconds: 10 } } } }), "starts"],
   ["with a command before it stops", () => start(app("ours"), { lifecycle: { preStop: { exec: { command: ["/nodejs/bin/node"] } } } }), /no command beside the program/],
   ["with a pass for another app", () => start(app("ours"), passAt, passFor("payments")), "starts"],
