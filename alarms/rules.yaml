@@ -74,18 +74,19 @@ spec:
         - {record: "pave:took:30m", expr: 'histogram_quantile(0.95, sum by (cluster, namespace, component, le) (label_replace(increase(hubble_http_request_duration_seconds_bucket{counted="once"}[30m]), "namespace", "$1", "destination_namespace", "(.+)")))'}
 
     # Messages. How long the oldest one waits at least, in steps: one minute, five, fifteen, an hour, six hours.
+    # A topic calls its reader by the whole name of the component, with the app in front, such as payments-recorder.
     - name: messages
       interval: 30s
       rules:
         - record: pave:message_waits
           expr: |
-            max by (cluster, namespace, component) (label_join((
+            max by (cluster, namespace, component) (label_replace((
               (jetstream_consumer_ack_floor_stream_seq < on (cluster, namespace, stream_name) group_left () jetstream_stream_last_seq offset 6h) * 0 + 21600
               or (jetstream_consumer_ack_floor_stream_seq < on (cluster, namespace, stream_name) group_left () jetstream_stream_last_seq offset 1h) * 0 + 3600
               or (jetstream_consumer_ack_floor_stream_seq < on (cluster, namespace, stream_name) group_left () jetstream_stream_last_seq offset 15m) * 0 + 900
               or (jetstream_consumer_ack_floor_stream_seq < on (cluster, namespace, stream_name) group_left () jetstream_stream_last_seq offset 5m) * 0 + 300
               or (jetstream_consumer_ack_floor_stream_seq < on (cluster, namespace, stream_name) group_left () jetstream_stream_last_seq offset 1m) * 0 + 60
-            ) and jetstream_consumer_num_pending + jetstream_consumer_num_ack_pending > 0, "component", "-", "app", "consumer_name"))
+            ) and jetstream_consumer_num_pending + jetstream_consumer_num_ack_pending > 0, "component", "$1", "consumer_name", "(.+)"))
 
     - name: alarms-of-apps
       interval: 30s
