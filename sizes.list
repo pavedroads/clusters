@@ -61,7 +61,7 @@ nonprod            103  kgateway and two gateways                               
 nonprod             50  the link: agent and its filter                            measured 16 + 30
 nonprod             13  Fluent Bit                                                measured
 nonprod             43  traces: sender                                            measured
-nonprod             46  figures: sender                                           measured
+nonprod            180  figures: sender                                           measured, with ten minutes that waited
 nonprod             37  its operator, pod figures                                 measured 21 + 16
 nonprod             51  Kyverno, one copy                                         measured
 nonprod             42  the program that brings blocked images                    measured
@@ -108,7 +108,7 @@ production-2        17  CoreDNS                                                 
 production-2       122  cert-manager, three programs                              measured 74 + 32 + 16
 production-2        32  External Secrets                                          measured
 production-2        61  two gateways                                              measured 32 + 29
-production-2        45  figures: sender                                           measured
+production-2       190  figures: sender                                           measured, with ten minutes that waited
 production-2        20  Fluent Bit                                                measured
 production-2        43  Kyverno, the third copy                                   measured
 production-2        17  the part that writes copies of databases                  measured
