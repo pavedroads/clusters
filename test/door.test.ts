@@ -81,3 +81,14 @@ test('only a cluster with its password hands in figures and traces, and everybod
   }
   assert.equal(await ask('metrics', 'api/v1/alerts'), 503, 'reading needs no pass')
 })
+
+test('what stands behind the first word of an address is a secret: the door writes down that somebody came, and not the key in their link', { skip }, async () => {
+  const name = `${box}-lines`, key = randomBytes(20).toString('hex'), code = randomBytes(20).toString('hex')
+  await start(name, '1m')
+  for (const path of [`key/${key}`, `realms/pavedroads/callback?code=${code}`, `key%2F${key}`, `?code=${code}`]) await new Promise<void>((done, failed) => http.get(address + path, { headers: { host: 'merchant-app.production.pavedroads.localhost:7080' } }, answer => { answer.resume(); done() }).on('error', failed))
+  await new Promise(done => setTimeout(done, 300))
+  const { stdout, stderr } = docker('logs', name), lines = stdout + stderr
+  assert.match(lines, /merchant-app\.production\.pavedroads\.localhost production\/\S+ \S+ 503 .* GET \/key\n/, lines)
+  assert.match(lines, /GET \/realms\n/)
+  assert.ok(!lines.includes(key) && !lines.includes(code), lines)
+})
