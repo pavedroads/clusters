@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Is a task of an agent shut in? "ok" or "BAD" in front of every line, as in ./check, which calls this. Changes nothing that stays.
+# It starts one more pod of the one form, and reads what the program "walls" found from inside. Then the same program outside the walls, where it has to get through: else the first look would show nothing.
+cd "$(dirname "$0")/.." || exit; . ./lib.sh
+bad=0
+ok() { echo "ok   $*"; }
+no() { echo "BAD  $*"; bad=1; }
+p() { k platform "$@"; }
+
+numbered() { # the names of services, as numbers: a task can look up none
+  local text=$1 name
+  while [[ $text =~ ([a-z0-9-]+)\.([a-z0-9-]+)\.svc\.cluster\.local ]]; do
+    name=${BASH_REMATCH[0]}; text=${text//$name/$(p -n "${BASH_REMATCH[2]}" get service "${BASH_REMATCH[1]}" -o jsonpath='{.spec.clusterIP}')}
+  done
+  echo "$text"
+}
+notes=$(jq -n --arg shut "$(numbered "$(p -n agents get configmap ways -o jsonpath='{.data.shut}')")" --arg names "$(p -n kube-system get service kube-dns -o jsonpath='{.spec.clusterIP}')" \
+  --arg pave "$(numbered http://pave-api.pave.svc.cluster.local:8080)" --arg model "$(numbered http://model-door.agents.svc.cluster.local:8080)" \
+  '{"pavedroads.dev/shut": $shut, "pavedroads.dev/pave": $pave, "pavedroads.dev/model": $model, "pavedroads.dev/name-server": $names}')
+pod() { p -n agent-tasks get podtemplate task -o json | jq --argjson notes "$notes" '{apiVersion: "v1", kind: "Pod", metadata: {name: "r-0", labels: .template.metadata.labels, annotations: $notes}, spec: (.template.spec + {serviceAccountName: "upkeep"})}'; }
+
+echo "== a task of an agent, from inside"
+p -n agent-tasks delete pod r-0 --ignore-not-found >/dev/null
+if said=$(pod | p -n agent-tasks create -f - 2>&1); then
+  for _ in $(seq 90); do [ -z "$(p -n agent-tasks get pod r-0 -o jsonpath='{.status.initContainerStatuses[0].state.terminated.finishedAt}')" ] || break; sleep 1; done
+  lines=$(p -n agent-tasks logs r-0 -c walls 2>&1 | grep '^{' || true)
+  while IFS=$'\t' read -r found way after; do if [ "$found" = shut ]; then ok "shut: $way (after $after ms)"; else no "$way: $found"; fi; done < <(jq -r 'select(.way and .after) | [.found, .way, .after] | @tsv' <<<"$lines")
+  while IFS=$'\t' read -r way found; do no "$way: $found"; done < <(jq -r 'select(.level == "error" and .way) | [.way, .found] | @tsv' <<<"$lines")
+  if last=$(jq -r 'select(.message) | .message' <<<"$lines" | tail -1); [[ $last == Shut:* ]]; then ok "$last"; else no "${last:-the program that looks at the walls said nothing}"; fi
+  p -n agent-tasks delete pod r-0 --wait=false >/dev/null
+elif grep -q 'exceeded quota' <<<"$said"; then ok "two tasks run just now, so a third one is refused. Look again later"; else no "$said"; fi
+
+echo "== the same look from outside the walls"
+p create namespace agents-check --dry-run=client -o yaml | p label --local -f - pod-security.kubernetes.io/enforce=restricted -o yaml | p apply -f - >/dev/null
+p -n agents-check delete pod no-walls --ignore-not-found >/dev/null
+pod | jq '.metadata.name = "no-walls" | .spec |= {restartPolicy, securityContext, automountServiceAccountToken, enableServiceLinks, containers: .initContainers}' | p -n agents-check create -f - >/dev/null
+p -n agents-check wait pod/no-walls --for=jsonpath='{.status.phase}'=Failed --timeout=90s >/dev/null || true
+open=$(p -n agents-check logs no-walls 2>&1 | grep '^{' | jq -r 'select(.level == "error" and .way) | .way' || true)
+for way in "a page on the internet" "the API of Kubernetes" "Kubernetes on its machine" "the machine below" "the door that leads to every app" "our store of images" "the lines of every program" "the name kubernetes.default.svc.cluster.local, asked at the name server of the cluster"; do
+  if grep -qxF "$way" <<<"$open"; then ok "open without the walls: $way"; else no "shut also without the walls, so the look above shows nothing about it: $way"; fi
+done
+p delete namespace agents-check --wait=false >/dev/null
+
+echo "== what the place can start, and what it can't"
+refused() { # refused WHAT JQ-CHANGE
+  local said; if said=$(pod | jq "$2" | p -n agent-tasks create --dry-run=server -f - 2>&1); then no "$1 would start"; elif grep -q 'A task ' <<<"$said"; then ok "refused: $1"; else no "$1: $said"; fi
+}
+if pod | jq '.metadata.name = "r-1"' | p -n agent-tasks create --dry-run=server --as=system:serviceaccount:agents:place -f - >/dev/null; then ok "the place can start a task"; else no "the place can't start a task"; fi
+refused "another image" '.spec.containers[0].image = "busybox"'
+refused "another command" '.spec.containers[0].command = ["/nodejs/bin/node", "-e", "1"]'
+refused "one more setting" '.spec.containers[0].env += [{name: "NODE_OPTIONS", value: "--import=data:,"}]'
+refused "a secret beside it" '.spec.volumes += [{name: "x", secret: {secretName: "x"}}]'
+refused "a task that does not look at its walls" 'del(.spec.initContainers)'
+refused "a task with a name server" '.spec.dnsPolicy = "ClusterFirst" | del(.spec.dnsConfig)'
+refused "a pass for Kubernetes" '.spec.automountServiceAccountToken = true'
+refused "a task without an end" 'del(.spec.activeDeadlineSeconds)'
+refused "a task that is no agent" '.spec.serviceAccountName = "default"'
+can() { p auth can-i --as=system:serviceaccount:"$1" "${@:2}" 2>/dev/null || true; }
+for try in "create pods -n agents" "create pods -n pave" "get secrets -n agents" "get secrets -n agent-tasks" "create pods/exec -n agent-tasks" "update podtemplates/task -n agent-tasks" "delete networkpolicies -n agent-tasks" "create serviceaccounts/token -n agent-tasks" "create deployments.apps -n agent-tasks"; do
+  # shellcheck disable=SC2086
+  if [ "$(can agents:place $try)" = no ]; then ok "the place can't: $try"; else no "the place can: $try"; fi
+done
+rights=$(p auth can-i --list --as=system:serviceaccount:agent-tasks:upkeep -n agent-tasks --no-headers 2>/dev/null | grep -vE 'selfsubject|^ +\[/' || true)
+if [ -z "$rights" ]; then ok "the account of an agent has no right in Kubernetes"; else no "the account of an agent may: $rights"; fi
+exit $bad

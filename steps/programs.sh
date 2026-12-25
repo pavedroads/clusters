@@ -49,5 +49,6 @@ programs() {
   for f in programs/*.yaml; do [ "$f" = programs/portal.yaml ] || all+=("$f"); done      # the portal belongs to OpenRiti's chart: the step "engine" adds that file
   for f in "${all[@]}"; do for c in $(places "$f"); do k "$c" apply --server-side --force-conflicts -f "$f"; done; done
   outward/up      # without the files of its partners the way out is not ready
+  agents/up       # nor the door to the model without its settings
   for f in "${all[@]}"; do for c in $(places "$f"); do ready "$c" "$f"; done; done      # only now, because one waits for the other
 }

@@ -1,0 +1,12 @@
+# Not in use. On the day there is a key this goes to the end of programs/agents.yaml: then our door to the model, and only it, gets out to the maker.
+# This cluster can't name a stranger by name, only by number. So write in the numbers that the maker publishes for its own door, and never the whole internet.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: model-door-to-the-maker, namespace: agents}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: model-door}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ipBlock: {cidr: 203.0.113.0/24}}]      # an example that leads nowhere
+      ports: [{port: 443, protocol: TCP}]

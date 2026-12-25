@@ -1,0 +1,75 @@
+# clusters: platform
+# The door for the agent of a person: /mcp and /mcp/logs (code: agents/door). It asks pave-api with the pass of that person, and holds no right of its own.
+apiVersion: v1
+kind: Service
+metadata: {name: agents-door, namespace: pave}
+spec:
+  selector: {app.kubernetes.io/name: agents-door}
+  ports: [{name: http, port: 8080}]
+---
+# In from the gateway, out to pave-api, and to nobody else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: agents-door, namespace: pave}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: agents-door}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: openriti-control-plane}}}]
+      ports: [{port: 8080}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app.kubernetes.io/name: pave-api}}}]
+      ports: [{port: 8080}]
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {k8s-app: kube-dns}}}]
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+---
+# pave-api lets in the gateway and the portal. Walls add up, so this one lets in the door too, and nobody else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: agents-door-to-pave-api, namespace: pave}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: pave-api}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {app.kubernetes.io/name: agents-door}}}]
+      ports: [{port: 8080, protocol: TCP}]
+---
+# The same name as pave-api. These paths are longer than its own, so the gateway sends them here.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: agents-door, namespace: pave}
+spec:
+  parentRefs: [{name: gateway-default, namespace: openriti-control-plane}]
+  hostnames: [api.pavedroads.localhost]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /mcp}
+        - path: {type: PathPrefix, value: /.well-known/oauth-protected-resource}
+      backendRefs: [{name: agents-door, port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: agents-door, namespace: pave}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: agents-door}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: agents-door}}
+    spec:
+      automountServiceAccountToken: false      # it has no pass of its own, and needs none
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: door
+          image: store.pavedroads.internal/pavedroads/agents@sha256:38d1b37e00c799446e87497057da11bd687876ed38b85d3892e303c3a549e2ca
+          args: [door]
+          env:
+            - {name: PAVE_ADDRESS, value: "http://pave-api.pave.svc.cluster.local:8080"}
+            - name: ADDRESS
+              valueFrom: {configMapKeyRef: {name: pave-settings, key: address}}
+            - name: SIGN_IN
+              valueFrom: {configMapKeyRef: {name: pave-settings, key: issuer}}
+            - {name: NODE_OPTIONS, value: --max-old-space-size=64}
+          ports: [{containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /health, port: 8080}}
+          resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 128Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}

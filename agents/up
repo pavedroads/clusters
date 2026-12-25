@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# What the place of our agents needs and no file here can hold. `./up programs` calls it. Safe to run again.
+#   agents/up            the public keys of this cluster, who opened which model to whom, and the place for the key of the model
+#   agents/up key        puts in what the maker of a model wants with each call, its key among it: one header on each line, from standard input
+cd "$(dirname "$0")/.." || exit; . ./lib.sh
+headers=$CLUSTERS_SECRETS/agents/model-headers
+mkdir -p "$(dirname "$headers")"
+if [ "${1:-}" = key ]; then
+  ( umask 077; cat > "$headers.new" )
+  if grep -vE '^(#.*|[A-Za-z0-9-]+: *[^ ].*)?$' "$headers.new" | grep -q .; then rm -f "$headers.new"; echo 'Each line is one header: a name, a colon, a value. Nothing was changed'; exit 1; fi
+  mv "$headers.new" "$headers"
+fi
+[ -s "$headers" ] || ( umask 077; echo '# There is no key yet. One header on each line: a name, a colon, a value.' > "$headers" )
+secret platform agents model-headers headers=agents/model-headers      # the door reads it anew for each call, so a new key counts within a minute
+echo "headers for the model: $(grep -cE '^[A-Za-z0-9-]+:' "$headers" || true)"
+
+map() { k platform -n agents create configmap "$1" "${@:2}" --dry-run=client -o yaml | k platform apply --server-side --force-conflicts -f -; }
+k platform get --raw /openid/v1/jwks | jq '{issuer: "https://kubernetes.default.svc.cluster.local", keys}' > "$TMP/pass-keys.json"      # whose passes count at the door to the model
+map agents-settings --from-file=pass-keys.json="$TMP/pass-keys.json"
+mkdir -p "$TMP/partners"
+curl -fsSL --retry 3 https://codeload.github.com/pavedroads/guardrails/tar.gz/refs/heads/main | tar -xz -C "$TMP/partners" --strip-components=2 --wildcards 'guardrails-main/partners/*.yaml'
+map partners --from-file="$TMP/partners"

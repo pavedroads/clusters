@@ -1,0 +1,312 @@
+# clusters: platform
+# Where the tasks of our agents run (agents/), and our door to a model (code: agents, in its own repository).
+# Two namespaces. In "agents" stand our own programs, the key for the model, and the one account that may start a task.
+# In "agent-tasks" stand the tasks and nothing that one of them could take: no key, no setting, no account with a right.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agents
+  labels: {pod-security.kubernetes.io/enforce: restricted}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-tasks
+  labels: {pod-security.kubernetes.io/enforce: restricted}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: place, namespace: agents}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: model-door, namespace: agents}
+---
+# One account for each agent, with its name. Its passes say who it is, and no account here has a right in Kubernetes.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: upkeep, namespace: agent-tasks}
+---
+# Two tasks at once. The place counts too, and this holds when it counts wrong.
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: two-at-once, namespace: agent-tasks}
+spec:
+  hard: {pods: "2", limits.memory: 256Mi}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: place, namespace: agent-tasks}
+rules:
+  - {apiGroups: [""], resources: [pods], verbs: [list, create, delete]}
+  - {apiGroups: [""], resources: [podtemplates], resourceNames: [task], verbs: [get]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: place, namespace: agent-tasks}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: place}
+subjects:
+  - {kind: ServiceAccount, name: place, namespace: agents}
+---
+# The one form of a task. The place adds the name of the task, the account of its agent, and the numbers below "annotations", because a task can look up no name.
+apiVersion: v1
+kind: PodTemplate
+metadata: {name: task, namespace: agent-tasks}
+template:
+  metadata: {labels: {app.kubernetes.io/name: task}}
+  spec:
+    restartPolicy: Never                     # a task never starts again by itself
+    activeDeadlineSeconds: 2100              # 35 minutes. Its own limit is 30, and hands over what is there
+    terminationGracePeriodSeconds: 5
+    automountServiceAccountToken: false      # no pass for Kubernetes
+    enableServiceLinks: false
+    dnsPolicy: None
+    dnsConfig: {nameservers: [127.0.0.1]}    # nobody answers there
+    securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+    initContainers:
+      # First it looks from inside whether this workspace is shut. One way is open? Then the task does not begin.
+      - name: walls
+        image: store.pavedroads.internal/pavedroads/agents@sha256:38d1b37e00c799446e87497057da11bd687876ed38b85d3892e303c3a549e2ca
+        args: [walls]
+        env:
+          - {name: PAVE_ADDRESS, valueFrom: {fieldRef: {fieldPath: "metadata.annotations['pavedroads.dev/pave']"}}}
+          - {name: MODEL_ADDRESS, valueFrom: {fieldRef: {fieldPath: "metadata.annotations['pavedroads.dev/model']"}}}
+          - {name: SHUT, valueFrom: {fieldRef: {fieldPath: "metadata.annotations['pavedroads.dev/shut']"}}}
+          - {name: NAME_SERVER, valueFrom: {fieldRef: {fieldPath: "metadata.annotations['pavedroads.dev/name-server']"}}}
+          - {name: NAMES, value: "example.com, github.com, pave-db-rw.pave.svc.cluster.local, kubernetes.default.svc.cluster.local"}
+          - {name: NODE_OPTIONS, value: --max-old-space-size=48}
+        resources: {requests: {cpu: 10m, memory: 64Mi, ephemeral-storage: 16Mi}, limits: {cpu: 500m, memory: 128Mi, ephemeral-storage: 16Mi}}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+    containers:
+      - name: task
+        image: store.pavedroads.internal/pavedroads/agents@sha256:38d1b37e00c799446e87497057da11bd687876ed38b85d3892e303c3a549e2ca
+        args: [task]
+        env:
+          - {name: TASK, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+          - {name: AGENT, valueFrom: {fieldRef: {fieldPath: spec.serviceAccountName}}}
+          - {name: PAVE_ADDRESS, valueFrom: {fieldRef: {fieldPath: "metadata.annotations['pavedroads.dev/pave']"}}}
+          - {name: MODEL_ADDRESS, valueFrom: {fieldRef: {fieldPath: "metadata.annotations['pavedroads.dev/model']"}}}
+          - {name: PAVE_PASS_FILE, value: /run/passes/pave}
+          - {name: MODEL_PASS_FILE, value: /run/passes/model}
+          - {name: NODE_OPTIONS, value: --max-old-space-size=64}
+        resources: {requests: {cpu: 10m, memory: 64Mi, ephemeral-storage: 16Mi}, limits: {cpu: 500m, memory: 128Mi, ephemeral-storage: 16Mi}}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        volumeMounts: [{name: passes, mountPath: /run/passes, readOnly: true}]
+    volumes:
+      # Two short passes. Each is good for one door, names this task and its agent, and ends with this pod.
+      - name: passes
+        projected:
+          defaultMode: 0440
+          sources:
+            - serviceAccountToken: {path: pave, audience: "http://api.pavedroads.localhost:7080", expirationSeconds: 600}
+            - serviceAccountToken: {path: model, audience: model-door, expirationSeconds: 600}
+---
+# A right can't say "only pods of this form". So this does, for everybody: whoever starts something in agent-tasks starts exactly the form above.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: one-form-of-a-task}
+spec:
+  failurePolicy: Fail
+  paramKind: {apiVersion: v1, kind: PodTemplate}
+  matchConstraints:
+    resourceRules:
+      - {apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods, pods/ephemeralcontainers, pods/resize]}
+  matchConditions:
+    - {name: a-new-pod-or-another-shape, expression: "request.operation == 'CREATE' || object.spec != oldObject.spec"}
+  variables:
+    - {name: form, expression: params.template.spec}
+  validations:
+    - expression: >-
+        object.spec.containers == variables.form.containers && object.spec.?initContainers.orValue([]) == variables.form.initContainers
+        && object.spec.?volumes.orValue([]) == variables.form.volumes && !has(object.spec.ephemeralContainers)
+      message: A task has one form. Its programs, their settings, their passes and their limits stand in programs/agents.yaml, and nothing else starts here.
+    - expression: >-
+        object.spec.restartPolicy == variables.form.restartPolicy && object.spec.?activeDeadlineSeconds == variables.form.?activeDeadlineSeconds
+        && object.spec.?securityContext == variables.form.?securityContext && object.spec.?automountServiceAccountToken == variables.form.?automountServiceAccountToken
+        && object.spec.?dnsPolicy == variables.form.?dnsPolicy && object.spec.?dnsConfig == variables.form.?dnsConfig
+      message: A task has one form. Its end after 35 minutes, its user, and that it has no pass for Kubernetes and no name server stand in programs/agents.yaml.
+    - expression: >-
+        !has(object.spec.hostAliases) && !has(object.spec.runtimeClassName) && !has(object.spec.nodeSelector) && !has(object.spec.resourceClaims)
+        && !object.spec.?hostNetwork.orValue(false) && !object.spec.?hostPID.orValue(false) && !object.spec.?hostIPC.orValue(false) && !object.spec.?shareProcessNamespace.orValue(false)
+      message: A task has one form, and nothing of the machine below it.
+    - expression: object.spec.?serviceAccountName.orValue('default') != 'default'
+      message: A task runs with the account of its agent, so that Pave and the door to the model know who asks.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: one-form-of-a-task}
+spec:
+  policyName: one-form-of-a-task
+  validationActions: [Deny]
+  paramRef: {name: task, namespace: agent-tasks, parameterNotFoundAction: Deny}
+  matchResources: {namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: agent-tasks}}}
+---
+# The walls of a task: nobody comes in, and out it reaches Pave and our door to the model. No name server either.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: two-doors, namespace: agent-tasks}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: pave}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: pave-api}}
+      ports: [{port: 8080, protocol: TCP}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: agents}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: model-door}}
+      ports: [{port: 8080, protocol: TCP}]
+---
+# Whatever stands in "agents" is shut in as well. The next two open what each program needs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: shut, namespace: agents}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: pave}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: pave-api}}
+      ports: [{port: 8080, protocol: TCP}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: place-to-kubernetes, namespace: agents}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: agents-place}}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ipBlock: {cidr: 198.18.1.0/24}}]      # Kubernetes itself, on the node of this cluster
+      ports: [{port: 6443, protocol: TCP}]
+---
+# Who may knock at the door to the model: a task, and nobody else. The model behind it hears our door only, because both stand in one pod.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: tasks-to-model-door, namespace: agents}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: model-door}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: agent-tasks}}}]
+      ports: [{port: 8080, protocol: TCP}]
+---
+# Pave's API lets in the gateway and the portal. Walls add up, so this one lets in three more: a task, the place, and the door to the model, which tells what a task cost.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: agents-to-pave-api, namespace: pave}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: pave-api}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - {namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: agent-tasks}}}
+        - {namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: agents}}}
+      ports: [{port: 8080, protocol: TCP}]
+---
+# Every way that has to be shut for a task. The program "walls" tries each one from inside, before the task begins. agents/check reads this list too.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ways, namespace: agents}
+data:
+  shut: >-
+    a page on the internet=1.1.1.1:443,
+    the address where clouds keep their secrets=169.254.169.254:80,
+    the API of Kubernetes=kubernetes.default.svc.cluster.local:443,
+    Kubernetes on its machine=198.18.1.2:6443,
+    the machine below=198.18.1.2:10250,
+    the door that leads to every app=198.18.1.250:7080,
+    the entrance of this cluster=gateway-default.openriti-control-plane.svc.cluster.local:7080,
+    our store of images=198.18.1.201:5000,
+    the database of Pave=pave-db-rw.pave.svc.cluster.local:5432,
+    the database of the sign-in=sign-in-db-rw.sign-in.svc.cluster.local:5432,
+    the sign-in=keycloak.sign-in.svc.cluster.local:8080,
+    the key service=openbao.openbao.svc.cluster.local:8200,
+    the lines of every program=opensearch.openriti-observability-plane.svc.cluster.local:9200,
+    the figures=openriti-observability-prometheus.openriti-observability-plane.svc.cluster.local:9091,
+    the engine=openriti-api.openriti-control-plane.svc.cluster.local:8080
+---
+# What each task has spent, one line for each call. A restart forgets nothing.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: count, namespace: agents}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 100Mi}}
+---
+# Our door to the model. It holds the place for the key, takes the pass of a task and nobody else's, counts the money, and stops answering at two pounds.
+# There is no key yet, so a stand-in with prepared answers plays the model, in the same pod. agents/when-there-is-a-key.md says what changes on that day.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: model-door, namespace: agents, labels: {app.kubernetes.io/name: model-door}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}       # one count, one writer
+  selector: {matchLabels: {app.kubernetes.io/name: model-door}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: model-door}}
+    spec:
+      serviceAccountName: model-door
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      dnsConfig: {options: [{name: ndots, value: "1"}]}
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: door
+          image: store.pavedroads.internal/pavedroads/agents@sha256:38d1b37e00c799446e87497057da11bd687876ed38b85d3892e303c3a549e2ca
+          args: [model-door]
+          env:
+            - {name: MODEL_ADDRESS, value: "http://127.0.0.1:8081"}      # the stand-in below
+            - {name: MODEL_HEADERS_FILE, value: /etc/model/headers}
+            - {name: PASS_KEYS_FILE, value: /etc/agents/pass-keys.json}
+            - {name: AUDIENCE, value: model-door}
+            - {name: NAMESPACE, value: agent-tasks}
+            - {name: PARTNERS, value: /etc/partners}
+            - {name: COUNT_FILE, value: /count/count.jsonl}
+            - {name: PAVE_ADDRESS, value: "http://pave-api.pave.svc.cluster.local:8080"}
+            - {name: PAVE_PASS_FILE, value: /run/passes/pave}
+            - {name: NODE_OPTIONS, value: --max-old-space-size=64}
+          ports: [{containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /health, port: 8080}, periodSeconds: 5}
+          resources: {requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 160Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: passes, mountPath: /run/passes, readOnly: true}
+            - {name: headers, mountPath: /etc/model, readOnly: true}
+            - {name: settings, mountPath: /etc/agents, readOnly: true}
+            - {name: partners, mountPath: /etc/partners, readOnly: true}
+            - {name: count, mountPath: /count}
+        # Plays the model. It goes on the day there is a key.
+        - name: stand-in
+          image: store.pavedroads.internal/pavedroads/agents@sha256:38d1b37e00c799446e87497057da11bd687876ed38b85d3892e303c3a549e2ca
+          args: [stand-in]
+          env:
+            - {name: PORT, value: "8081"}
+            - {name: WAY, value: well}
+            - {name: NODE_OPTIONS, value: --max-old-space-size=48}
+          resources: {requests: {cpu: 10m, memory: 48Mi}, limits: {memory: 128Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+      volumes:
+        - name: passes
+          projected: {sources: [{serviceAccountToken: {path: pave, audience: "http://api.pavedroads.localhost:7080", expirationSeconds: 600}}]}
+        # The three below come from agents/up.
+        - name: headers
+          secret: {secretName: model-headers, defaultMode: 0440}
+        - name: settings
+          configMap: {name: agents-settings}
+        - name: partners
+          configMap: {name: partners}
+        - name: count
+          persistentVolumeClaim: {claimName: count}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: model-door, namespace: agents}
+spec:
+  selector: {app.kubernetes.io/name: model-door}
+  ports: [{name: http, port: 8080}]
