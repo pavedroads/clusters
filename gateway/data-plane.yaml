@@ -1,0 +1,44 @@
+# The two entrances of a data plane: "fixed-ports" for callers from outside, "fixed-ports-staff" for our own staff.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: GatewayParameters
+metadata:
+  name: fixed-ports
+  namespace: openriti-data-plane
+spec:
+  kube:
+    envoyContainer:
+      resources:
+        requests: {cpu: 50m, memory: 64Mi}
+        limits: {memory: 256Mi}
+      extraVolumeMounts:
+        - {name: tmp, mountPath: /tmp}
+    podTemplate:
+      extraVolumes:
+        - name: tmp
+          emptyDir: {}
+    service:
+      type: NodePort
+      ports:
+        - {port: 8080, nodePort: 30080}
+---
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: GatewayParameters
+metadata:
+  name: fixed-ports-staff
+  namespace: openriti-data-plane
+spec:
+  kube:
+    envoyContainer:
+      resources:
+        requests: {cpu: 50m, memory: 64Mi}
+        limits: {memory: 256Mi}
+      extraVolumeMounts:
+        - {name: tmp, mountPath: /tmp}
+    podTemplate:
+      extraVolumes:
+        - name: tmp
+          emptyDir: {}
+    service:
+      type: NodePort
+      ports:
+        - {port: 8080, nodePort: 30081}

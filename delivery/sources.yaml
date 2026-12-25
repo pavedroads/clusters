@@ -1,0 +1,38 @@
+# clusters: platform
+# What Flux fetches for us. Only its source-controller does something here: the cell maker reads what it fetched.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: {name: deployments, namespace: flux-system}
+spec:
+  interval: 30s
+  timeout: 60s
+  url: https://github.com/pavedroads/deployments
+  ref: {branch: main}
+  # Only the cell files.
+  ignore: |
+    /*
+    !/apps/
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: {name: guardrails, namespace: flux-system}
+spec:
+  interval: 1m
+  timeout: 60s
+  url: https://github.com/pavedroads/guardrails
+  ref: {branch: main}
+  ignore: |
+    /*
+    !/partners/
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata: {name: golden-paths, namespace: flux-system}
+spec:
+  interval: 1m
+  timeout: 60s
+  url: https://github.com/pavedroads/golden-paths
+  ref: {branch: main}
+  ignore: |
+    /*
+    !/types/

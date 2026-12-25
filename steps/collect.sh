@@ -1,0 +1,25 @@
+# What sends lines, figures and traces of "nonprod" and "production" to the platform. It waits on disk while the platform is away.
+one_collector() {
+  local c=$1
+  sed "s/CLUSTER/$c/" openriti/fluent-bit-data-plane.yaml | k "$c" apply -f -
+  chart "$c" $SIGNALS observability-metrics-prometheus observability-metrics-prometheus -f openriti/values-metrics-data-plane.yaml --set-json 'kube-prometheus-stack.kubelet.serviceMonitor.authorization=null' --timeout 15m
+  chart "$c" $SIGNALS observability-logs-opensearch observability-logs-opensearch -f openriti/values-logs-data-plane.yaml --set "fluentBitCustomizations.clusterInstance=$c" --timeout 15m
+  chart "$c" $SIGNALS observability-tracing-opensearch observability-tracing-opensearch -f openriti/values-traces-data-plane.yaml --set-json 'opentelemetry-collector.extraEnvs=[]' --timeout 15m
+  k "$c" -n $SIGNALS patch prometheusagent openriti-prometheus-agent --type merge -p "{\"spec\":{\"externalLabels\":{\"cluster\":\"$c\"}}}"      # without it nobody can tell the clusters apart
+  k "$c" -n $SIGNALS wait deployment --all --for=condition=Available --timeout=900s
+  k "$c" -n $SIGNALS rollout status ds/fluent-bit --timeout=600s
+  one_network "$c"      # once more: now the network's figures can be collected
+}
+
+collect() {
+  local c
+  . steps/network.sh
+  lines_api PUT /_plugins/_security/api/roles/lines_writer '{"cluster_permissions":["cluster_monitor","cluster_composite_ops","indices:admin/index_template/get"],"index_permissions":[{"index_patterns":["container-logs-*"],"allowed_actions":["index","create_index"]}]}'; echo
+  for c in "${PLANES[@]}"; do      # one after the other: OpenSearch refuses two new users at the same moment
+    k "$c" -n $SIGNALS get secret opensearch-admin-credentials >/dev/null 2>&1 && continue
+    key "lines-$c"; printf %s "lines-$c" > "$CLUSTERS_SECRETS/lines-$c.name"
+    lines_api PUT "/_plugins/_security/api/internalusers/lines-$c" "$(jq -nc --rawfile p "$CLUSTERS_SECRETS/lines-$c" '{password: $p, opendistro_security_roles: ["lines_writer"]}')"; echo
+    secret "$c" $SIGNALS opensearch-admin-credentials "username=lines-$c.name" "password=lines-$c"
+  done
+  each one_collector "${PLANES[@]}"
+}

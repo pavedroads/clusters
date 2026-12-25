@@ -1,0 +1,16 @@
+# name                               from                                                                                     version    sha256 of the archive
+openriti-control-plane               oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-control-plane               1.4.0-m.4  de727baac28247333470738ed3b1d5c592b794d37ebd796e7a07e10c92dcf08f
+openriti-data-plane                  oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-data-plane                  1.4.0-m.4  943d7002b06bfb4e443b5a23c03579377d537e6e2771825a757b4ecb952c29e6
+openriti-observability-plane         oci://cr.openriti.dev/openriti-platform/helm-charts/openriti-observability-plane         1.4.0-m.4  1e6551fa7b43b843e1036fc6011e5d8e692b367ab34e8457b9773600518e1bf5
+observability-logs-opensearch        oci://cr.openriti.dev/openriti-platform/helm-charts/observability-logs-opensearch        0.10.0     a988c7ec859e558b768cd82df8d74c676ca234693090345a9d68396a5db109e2
+observability-tracing-opensearch     oci://cr.openriti.dev/openriti-platform/helm-charts/observability-tracing-opensearch     0.11.0     fe3afb57380f82f6c53bc7b930bf5340bfc6d69124d7b19e4a74439ab480351e
+observability-metrics-prometheus     oci://cr.openriti.dev/openriti-platform/helm-charts/observability-metrics-prometheus     0.10.0     22ed0aec1abc2d4c7fb8bfac8e05000f22181f5dffaaa8ef86cf53ff5005c181
+cert-manager                         oci://quay.io/jetstack/charts/cert-manager                                               v1.19.4    d0c202f57b8653eb957fb5b2f9472c1b11cf6b51acc5c777e4b824f7b5a9ea87
+external-secrets                     oci://ghcr.io/external-secrets/charts/external-secrets                                   2.0.1      74fb945ad87037a2f48dd00a469903b4379d1b20d4c54949af092f50dc0bb2b5
+kgateway-crds                        oci://cr.kgateway.dev/kgateway-dev/charts/kgateway-crds                                  v2.3.11    9124bfaffc8f03f78ce06e28675fb2be63b8d765e0e2934911ebeabcf36937f3
+kgateway                             oci://cr.kgateway.dev/kgateway-dev/charts/kgateway                                       v2.3.11    7d8b08b09ff018e8edf93cb0c3c4a44fe7627d751d5d9d2e85dbffa48556b51a
+cilium                               oci://quay.io/cilium/charts/cilium                                                       1.19.12    f4abec6d3f21587cac849fba2c74f055306fd2c936ec7b5639778a3d862cacc2
+openbao                              oci://ghcr.io/openbao/charts/openbao                                                     0.30.9     02663a5937d32ed7ac30d1979c7c33104a0d4802d6148cda9c7bdb8b187b6bf1
+cloudnative-pg                       https://cloudnative-pg.github.io/charts                                                  0.30.0     993da831f6ef8dd38b8d22da88a4c21fc4d5a520c02a1ceee4cde4f593e77c3c
+plugin-barman-cloud                  https://cloudnative-pg.github.io/charts                                                  0.9.0      7fb78e89f25c18737e5649ae3c5e840065052f89757d541eaf310a1706ebd7dd
+kyverno                              https://kyverno.github.io/kyverno                                                        3.10.1-rc.2 9b2a72580c43c38b7ec42f04b68f3c8bf187d603eb1c3aaafb4a5a2ad8ef94d0

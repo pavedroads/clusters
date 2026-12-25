@@ -1,0 +1,26 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: sign-in-db
+  namespace: sign-in
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-202612210809-minimal-trixie@sha256:c3b67d5f7961ff9970c85aec970a6a48c89d6fe6922588e1159af41f092deb8e
+  enableSuperuserAccess: false
+  bootstrap:
+    initdb:
+      database: keycloak
+      owner: keycloak
+      encoding: UTF8
+  storage:
+    size: 1Gi
+  resources:
+    requests: {cpu: 20m, memory: 128Mi}
+    limits: {memory: 256Mi}
+  postgresql:
+    parameters:
+      max_connections: "50"
+      shared_buffers: 48MB
+  managed:
+    services:
+      disabledDefaultServices: [ro, r]

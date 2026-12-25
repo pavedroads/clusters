@@ -1,0 +1,24 @@
+# Lines, module observability-logs-opensearch 0.10.0, cluster "platform": the store and its reader.
+openSearchSetup:
+  openSearchSecretName: opensearch-admin-credentials
+  dataRetentionTime: {containerLogs: 3d, k8sEvents: 3d, auditLogs: 30d}
+adapter:
+  openSearchSecretName: opensearch-admin-credentials
+auditLogs: {enabled: true}
+fluentBitCustomizations: {clusterInstance: platform}
+fluent-bit:
+  existingConfigMap: pavedroads-fluent-bit       # ours: it keeps lines on disk while the store is away
+openSearch:
+  opensearchJavaOpts: "-Xms512m -Xmx512m"
+  resources:
+    requests: {cpu: 200m, memory: 1100Mi}
+    limits: {memory: 1536Mi}
+  persistence:
+    size: 15Gi
+    enableInitChown: false                       # the volumes of k3s can be written by everybody already
+  securityConfig:
+    internalUsersSecret: opensearch-internal-users     # only our admin; without it six demo users with known passwords exist
+  extraEnvs:                                     # a list replaces the chart's list
+    - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
+      valueFrom: {secretKeyRef: {name: opensearch-admin-credentials, key: password}}
+    - {name: DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI, value: "true"}      # saves a second Java program

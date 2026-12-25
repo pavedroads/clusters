@@ -1,0 +1,41 @@
+# Only the sign-in part. Goes together with openriti/values-observability-plane.yaml.
+security:
+  enabled: true
+  oidc:
+    issuer: http://login.pavedroads.localhost:7080/realms/pavedroads
+    authServerBaseUrl: http://login.pavedroads.localhost:7080/realms/pavedroads
+    jwksUrl: http://keycloak.sign-in.svc.cluster.local:8080/realms/pavedroads/protocol/openid-connect/certs
+    tokenUrl: http://keycloak.sign-in.svc.cluster.local:8080/realms/pavedroads/protocol/openid-connect/token
+  jwt:
+    audience: openriti
+observer:
+  controlPlaneApiUrl: http://openriti-api.openriti-control-plane.svc.cluster.local:8080
+  oauthClientId: observer
+  oauthClientAssertionFile: /var/run/secrets/sign-in/token
+  secretName: ""
+  cors:
+    allowedOrigins: [http://portal.pavedroads.localhost:7080]
+  http:
+    hostnames: [observer.pavedroads.localhost]
+  extraEnvs:
+    - {name: OBSERVER_BASE_URL, value: "http://observer.pavedroads.localhost:7080"}
+    - {name: AUTHZ_TIMEOUT, value: 30s}
+  security:
+    subjectTypes:
+      - type: user
+        display_name: User
+        priority: 1
+        auth_mechanisms:
+          - type: jwt
+            readable_id_claim: preferred_username
+            entitlement: {claim: groups, display_name: User Group}
+      - type: service_account
+        display_name: Service Account
+        priority: 2
+        auth_mechanisms:
+          - type: jwt
+            readable_id_claim: client_id
+            entitlement: {claim: client_id, display_name: Client ID}
+  audit:
+    actor:
+      idClaim: preferred_username

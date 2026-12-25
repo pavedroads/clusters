@@ -1,0 +1,7 @@
+# "./fetch" brings these, each checked against its maker's checksum.
+/charts/
+/crds/
+/flux/controllers.yaml
+# "./up rules" makes these from what runs. They come into Git after somebody has read them.
+/rules/start-images/*.new
+node_modules

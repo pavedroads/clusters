@@ -1,0 +1,82 @@
+# Fluent Bit in "nonprod" and "production". Derived from the config of OpenRiti's module (Apache-2.0).
+# Changed: lines wait on disk, and are sent until the store takes them. The module itself gives up after two tries.
+# CLUSTER is filled in by the script "up".
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pavedroads-fluent-bit
+  namespace: openriti-observability-plane
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush                 1
+        Daemon                Off
+        Log_Level             info
+        Parsers_File          parsers.conf
+        Plugins_File          plugins.conf
+        HTTP_Server           On
+        HTTP_Listen           0.0.0.0
+        HTTP_Port             2020
+        storage.path          /var/lib/fluent-bit/db/buffer
+        storage.sync          normal
+        storage.max_chunks_up 24
+        scheduler.base        5
+        scheduler.cap         60
+
+    [INPUT]
+        Name                  tail
+        Buffer_Chunk_Size     32KB
+        Buffer_Max_Size       2MB
+        DB                    /var/lib/fluent-bit/db/tail-container-logs.db
+        Exclude_Path          /var/log/containers/fluent-bit-*.log,/var/log/containers/*_kube-system_*.log
+        Inotify_Watcher       false
+        Path                  /var/log/containers/*.log
+        multiline.parser      docker, cri
+        Read_from_Head        On
+        Refresh_Interval      5
+        Skip_Long_Lines       On
+        storage.type          filesystem
+        Tag                   kube.*
+
+    [FILTER]
+        Name                  kubernetes
+        Buffer_Size           15MB
+        K8S-Logging.Parser    On
+        K8S-Logging.Exclude   On
+        Keep_Log              On
+        Match                 kube.*
+        Merge_Log             Off
+        tls.verify            Off
+        Use_Kubelet           true
+
+    [FILTER]
+        Name                  modify
+        Match                 kube.*
+        Set                   openriti_cluster_instance CLUSTER
+
+    [OUTPUT]
+        Name                  opensearch
+        Match                 kube.*
+        Host                  door.pavedroads.internal
+        Port                  7080
+        tls                   On
+        tls.verify            Off
+        tls.vhost             logs.pavedroads.localhost
+        HTTP_User             ${OPENSEARCH_USERNAME}
+        HTTP_Passwd           ${OPENSEARCH_PASSWORD}
+        Generate_ID           On
+        Logstash_Format       On
+        Logstash_DateFormat   %Y-%m-%d
+        Logstash_Prefix       container-logs
+        Replace_Dots          On
+        Suppress_Type_Name    On
+        Retry_Limit           no_limits
+        storage.total_limit_size 500M
+
+  parsers.conf: |
+    [PARSER]
+        Name        docker_no_time
+        Format      json
+        Time_Keep   Off
+        Time_Key    time
+        Time_Format %Y-%m-%dT%H:%M:%S.%L

@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Looks at what "up" made. "ok" or "BAD" in front of every line, and 1 at the end when one is BAD. Changes nothing that stays.
+cd "$(dirname "$0")"; . ./lib.sh
+bad=0
+ok() { echo "ok   $*"; }
+no() { echo "BAD  $*"; bad=1; }
+is() { if [ "$2" = "$3" ]; then ok "$1"; else no "$1: found '$2', expected '$3'"; fi; }
+has() { if grep -q -- "$3" <<<"$2"; then ok "$1"; else no "$1: $(head -c 300 <<<"$2")"; fi; }
+code() { curl -s -m 20 -o /dev/null -w '%{http_code}' -H "Host: $1.pavedroads.localhost:7080" "http://127.0.0.1:7080${2:-/}" || true; }
+ask() { k "$1" -n check exec pod/ask -- "${@:2}" 2>&1 || true; }          # one command inside a pod of that cluster
+
+echo "== the clusters"
+for c in "${CLUSTERS[@]}"; do
+  is "$c: every node is ready" "$(k "$c" get nodes -o json | jq '[.items[].status.conditions[] | select(.type == "Ready" and .status != "True")] | length')" 0
+  is "$c: every pod runs or is done" "$(k "$c" get pods -A -o json | jq -r '[.items[] | select(.status.phase != "Succeeded") | select(([.status.containerStatuses[]?.ready] | all | not) or .status.phase != "Running") | .metadata.name] | join(" ")')" ""
+  k "$c" create namespace check --dry-run=client -o yaml | k "$c" apply -f - >/dev/null
+  k "$c" -n check get pod ask >/dev/null 2>&1 || k "$c" -n check run ask --image=docker.io/curlimages/curl:8.23.0 --restart=Never --command -- sleep 3600 >/dev/null
+  k "$c" -n check wait pod/ask --for=condition=Ready --timeout=120s >/dev/null || no "$c: the pod for the questions does not start"
+done
+
+echo "== the names and the door"
+is "the door answers on this machine" "$(code door)" 200
+is "the entrance page answers" "$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H 'Host: pavedroads.localhost:7080' http://127.0.0.1:7080/ || true)" 200
+is "a name nobody has" "$(code nobody)" 404
+is "the approval page is not here" "$(code approve)" 421
+has "the portal answers" "$(code portal)" '^\(200\|30[1278]\)$'
+for c in "${CLUSTERS[@]}"; do
+  has "$c: a pod reaches the door" "$(ask "$c" curl -s -m 10 -H 'Host: door.pavedroads.localhost' http://door.pavedroads.internal:7080/)" "the door is open"
+  has "$c: a pod does not get the name of the approval page" "$(ask "$c" nslookup approve.pavedroads.localhost)" "NXDOMAIN\|can't resolve\|can't find"
+  has "$c: every other name leads to the door" "$(ask "$c" nslookup portal.pavedroads.localhost)" "198.18.$(number "$c").250"
+done
+
+echo "== the links"
+for p in development staging production; do is "the link to $p stands" "$(k platform get clusterdataplane "$p" -o jsonpath='{.status.agentConnection.connected}')" true; done
+is "the link to the signals stands" "$(k platform get clusterobservabilityplane platform -o jsonpath='{.status.agentConnection.connected}')" true
+has "platform does not reach the Kubernetes of production" "$(ask platform curl -sk -m 5 -o /dev/null -w '%{http_code}' https://198.18.3.2:6443/version)" "^000"
+
+echo "== the network"
+for c in "${PLANES[@]}"; do
+  s=$(k "$c" -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status --verbose 2>/dev/null || true)
+  has "$c: Cilium does the work of kube-proxy" "$s" 'KubeProxyReplacement: *True'
+  has "$c: calls between nodes are closed letters" "$s" 'Encryption: *Wireguard'
+done
+is "production: each node knows the other one's key" "$(k production -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg encrypt status 2>/dev/null | awk '/peers/ { print $NF }' | head -1)" 1
+
+echo "== secret values"
+for e in development staging production; do
+  c=nonprod; if [ "$e" = production ]; then c=production; fi
+  is "the store of $e is ready" "$(k "$c" get clustersecretstore "$e" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')" True
+done
+k nonprod apply -f - >/dev/null <<'Y'
+apiVersion: v1
+kind: Namespace
+metadata: {name: check-staging, labels: {openriti.dev/environment: staging}}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: not-mine, namespace: check-staging}
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: development}
+  target: {name: not-mine}
+  dataFrom: [{extract: {key: anything}}]
+Y
+sleep 8
+has "staging is refused by the store of development" "$(k nonprod -n check-staging get externalsecret not-mine -o json | jq -c .status.conditions)" 'not allowed\|SecretSyncedError'
+
+echo "== signals"
+for c in "${CLUSTERS[@]}"; do
+  n=$(lines_api GET "/container-logs-*/_count" "{\"query\":{\"match_phrase\":{\"openriti_cluster_instance\":\"$c\"}}}" | jq '.count // 0' || echo 0)
+  if [ "${n:-0}" -gt 0 ]; then ok "$c: $n lines have arrived"; else no "$c: no line has arrived"; fi
+done
+figures=$(k platform -n "$SIGNALS" exec statefulset/prometheus-openriti-observability -c prometheus -- promtool query instant http://localhost:9090 'count by (cluster) (up)' 2>&1 || true)
+for c in "${PLANES[@]}"; do has "$c: its figures arrive" "$figures" "cluster=\"$c\""; done
+
+echo "== files"
+who=copies-staging; me() { printf 'user = "%s:%s"\n' $who "$(cat "$CLUSTERS_SECRETS/files/$who")" | curl -K - -s -o /dev/null -w '%{http_code}' --aws-sigv4 aws:amz:us-east-1:s3 "$@"; }
+at=http://127.0.0.1:8333/copies-staging/check-$RANDOM$RANDOM
+is "a copy can be added" "$(me -X PUT --data-binary "a copy" "$at")" 200
+is "and not deleted" "$(me -X DELETE "$at")" 403
+is "staging does not see the copies of production" "$(me "http://127.0.0.1:8333/copies-production/?list-type=2")" 403
+
+for c in "${CLUSTERS[@]}"; do k "$c" delete namespace check --wait=false >/dev/null; done; k nonprod delete namespace check-staging --wait=false >/dev/null
+exit $bad

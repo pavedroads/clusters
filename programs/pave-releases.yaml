@@ -1,0 +1,66 @@
+# clusters: platform
+# The release controller, a part of Pave (code: pave/releases). It reads how the apps do and writes one state for each app and place. The cell maker follows that state.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pave
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: pave-releases, namespace: pave}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: pave-releases, namespace: pavedroads}
+rules:
+  - apiGroups: [openriti.dev]
+    resources: [releasebindings, endpointreleasebindings, renderedreleases]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: pave-releases, namespace: pavedroads}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: pave-releases}
+subjects:
+  - {kind: ServiceAccount, name: pave-releases, namespace: pave}
+---
+# OpenRiti's wall around its figures lets in nobody from another namespace. This opens one way: the release controller may ask Prometheus.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: pave-releases, namespace: openriti-observability-plane}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: pave}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: pave-releases}}
+      ports: [{port: 9090, protocol: TCP}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: pave-releases, namespace: pave}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}         # never two writers
+  selector: {matchLabels: {app.kubernetes.io/name: pave-releases}}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: pave-releases}}
+    spec:
+      serviceAccountName: pave-releases
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: releases
+          image: ghcr.io/pavedroads/pave:0.0.2@sha256:b84f8b14efeb2315b862f1cce88f727471eeb7a3e28b5a3928c960e3300f014d
+          args: [releases]
+          env:
+            - {name: PROMETHEUS_URL, value: "http://openriti-observability-prometheus.openriti-observability-plane.svc:9091"}
+            - {name: NODE_OPTIONS, value: --max-old-space-size=96}
+            - {name: NODE_EXTRA_CA_CERTS, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt}
+          resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 192Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}

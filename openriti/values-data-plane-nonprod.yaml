@@ -1,0 +1,18 @@
+# OpenRiti's data plane, chart openriti-data-plane 1.4.0-m.4, cluster "nonprod".
+clusterAgent:
+  planeID: nonprod
+  serverUrl: wss://cluster-gateway.pavedroads.localhost:7080/ws      # the agent calls the platform, never the other way
+  tls: {duration: 87600h, renewBefore: 720h}      # the platform keeps the public half of this certificate, so a new one breaks the link until "./up link" has run
+  extraEnvs:
+    - {name: HUBBLE_RELAY_ADDR, value: "hubble-relay.kube-system:80"}
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: "1", memory: 384Mi}
+
+gateway:
+  httpPort: 8080
+  tls: {enabled: false}
+  infrastructure:
+    parametersRef: {group: gateway.kgateway.dev, kind: GatewayParameters, name: fixed-ports}
+
+remoteAgentRouter: {enabled: false}

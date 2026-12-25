@@ -1,0 +1,80 @@
+# Only the sign-in part. Goes together with openriti/values-control-plane.yaml.
+security:
+  enabled: true
+  oidc:
+    # Browsers and the command riti see these two.
+    issuer: http://login.pavedroads.localhost:7080/realms/pavedroads
+    authorizationUrl: http://login.pavedroads.localhost:7080/realms/pavedroads/protocol/openid-connect/auth
+    # Only programs in this cluster use these three, so they go straight to the Service.
+    wellKnownEndpoint: http://keycloak.sign-in.svc.cluster.local:8080/realms/pavedroads/.well-known/openid-configuration
+    jwksUrl: http://keycloak.sign-in.svc.cluster.local:8080/realms/pavedroads/protocol/openid-connect/certs
+    tokenUrl: http://keycloak.sign-in.svc.cluster.local:8080/realms/pavedroads/protocol/openid-connect/token
+    externalClients:
+      - name: cli
+        client_id: riti
+        scopes: [openid, profile]
+  jwt:
+    audience: openriti
+  authz:
+    enabled: true
+openritiApi:
+  config:
+    server:
+      publicUrl: http://openriti.pavedroads.localhost:7080
+    audit:
+      actor:
+        idClaim: preferred_username
+    security:
+      authentication:
+        jwt:
+          jwks:
+            refresh_interval: 5m
+      subjects:
+        user:
+          mechanisms:
+            jwt:
+              readable_id_claim: preferred_username
+      authorization:
+        bootstrap:
+          # Replaces the whole list that OpenRiti ships with. People get their rights from the bindings in our own files.
+          mappings:
+            - name: portal-catalog
+              kind: ClusterAuthzRoleBinding
+              system: true
+              roleMappings:
+                - roleRef: {name: backstage-catalog-reader, kind: ClusterAuthzRole}
+              entitlement: {claim: client_id, value: portal-catalog}
+              effect: allow
+            - name: observer
+              kind: ClusterAuthzRoleBinding
+              system: true
+              roleMappings:
+                - roleRef: {name: observer-resource-reader, kind: ClusterAuthzRole}
+              entitlement: {claim: client_id, value: observer}
+              effect: allow
+  http:
+    hostnames: [openriti.pavedroads.localhost]
+backstage:
+  secretName: openriti-portal
+  baseUrl: http://portal.pavedroads.localhost:7080
+  http:
+    hostnames: [portal.pavedroads.localhost]
+  auth:
+    clientId: portal
+    oidcScope: openid profile
+    scope: ""
+    serviceClientId: portal-catalog
+    serviceClientSecretKey: catalog-client-secret
+    redirectUrls:
+      - http://portal.pavedroads.localhost:7080/api/auth/openriti-auth/handler/frame
+  features:
+    auth:
+      redirectFlow:
+        enabled: true
+  appConfig:
+    auth:
+      backstageTokenExpiration: {minutes: 10}
+gateway:
+  httpPort: 7080
+  tls:
+    enabled: false

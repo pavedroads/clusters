@@ -1,0 +1,41 @@
+# Cilium 1.19.12, the network of "nonprod" and "production".
+k8sServiceHost: 127.0.0.1        # every k3s node answers for the Kubernetes API here
+k8sServicePort: 6444
+kubeProxyReplacement: true       # OpenRiti's type for sharing calls needs it
+envoyConfig:
+  enabled: true                  # the same
+cgroup:
+  hostRoot: /var/run/cilium/cgroupv2   # in a k3d node /run and /var/run are two places. With the usual path the agent sees only itself, and no program on the node's own network reaches a service
+socketLB:
+  hostNamespaceOnly: true        # programs on the node's network are translated here, pods on their own network card
+ipam:
+  mode: kubernetes               # each node gets its range from k3s, so no range is written here
+k8s:
+  requireIPv4PodCIDR: true
+encryption:
+  enabled: true
+  type: wireguard                # between two nodes; inside one node nothing travels
+bpf:
+  masquerade: false              # keep iptables: k3d's DNS repair inside the nodes needs its rules
+  hostLegacyRouting: true
+operator:
+  replicas: 1
+  resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 256Mi}}
+resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {memory: 768Mi}}
+envoy:
+  enabled: true
+  httpRetryCount: 0              # the network never repeats a call
+  resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 256Mi}}
+hubble:
+  enabled: true
+  relay:
+    enabled: true
+    resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+  metrics:
+    enabled:
+      - dns
+      - drop
+      - "httpV2:exemplars=true;labelsContext=source_ip,source_namespace,source_workload,destination_ip,destination_namespace,destination_workload,traffic_direction,source_pod,destination_pod"
+    serviceMonitor:
+      enabled: false             # the step "collect" turns this on, when the kinds of the Prometheus operator exist
+      interval: 15s              # whoever shares out calls looks at them 45 seconds after each step

@@ -1,0 +1,10 @@
+# cert-manager 1.19.4, all three clusters. OpenRiti's charts ask it for the certificates of the link.
+crds: {enabled: true}
+resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 128Mi}}
+webhook:
+  resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 96Mi}}
+cainjector:
+  resources: {requests: {cpu: 10m, memory: 48Mi}, limits: {memory: 256Mi}}
+startupapicheck:
+  resources: {requests: {cpu: 10m, memory: 24Mi}, limits: {memory: 96Mi}}
+prometheus: {enabled: true}

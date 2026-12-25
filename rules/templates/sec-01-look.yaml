@@ -1,0 +1,49 @@
+# SEC-01: beside a running program only our tool for a look starts, and only with a permit for this app that has not ended.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: sec-01-look
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  evaluation: {background: {enabled: false}}
+  webhookConfiguration: {timeoutSeconds: 15}
+  autogen: {podControllers: {controllers: []}}
+  # The program itself was checked when it started, so here only the added container needs a proof.
+  validationConfigurations: {mutateDigest: false, verifyDigest: true, required: false}
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - {key: kubernetes.io/metadata.name, operator: NotIn, values: {{START}}}
+    resourceRules:
+      - {apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods/ephemeralcontainers]}
+  attestations:
+    - name: permit
+      intoto: {type: https://pavedroads.dev/evidence/permit/v1}
+  attestors:
+    - name: approval
+      cosign:
+        key:
+          data: {{PERMIT_KEY}}
+          hashAlgorithm: sha256
+        ctlog: {insecureIgnoreTlog: true}
+  variables:
+    # What this request adds. A container that was added once can be neither changed nor taken away.
+    - name: added
+      expression: >-
+        object.spec.?ephemeralContainers.orValue([])
+          .filter(c, !(c.name in oldObject.spec.?ephemeralContainers.orValue([]).map(o, o.name)))
+          .map(c, c.image)
+  validations:
+    - expression: variables.added.all(i, i == '{{LOOK}}')
+      message: "SEC-01: nothing may be added to a running program, except our tool for a look. Ask with: pave app look"
+    - expression: variables.added.all(i, verifyAttestationSignatures(i, attestations.permit, [attestors.approval]) > 0)
+      message: "SEC-01: nobody agreed to this look. Ask with: pave app look"
+    - expression: >-
+        variables.added.all(i, cel.bind(p, extractPayload(i, attestations.permit).predicate,
+          p.person != '' && p.image == parseImageReference(i).digest()
+          && timestamp(p.end) > time.now() && timestamp(p.end) - timestamp(p.timestamp) <= duration('60m')
+          && object.metadata.namespace == 'dp-{{ORG}}-' + (p.app.size() > 13 ? p.app.substring(0, 13) : p.app) + '-'
+            + (p.environment.size() > 12 ? p.environment.substring(0, 12) : p.environment) + '-'
+            + sha256('dp-{{ORG}}-' + p.app + '-' + p.environment).substring(0, 8)))
+      message: "SEC-01: this permit is for another app, another place, or its hour is over."

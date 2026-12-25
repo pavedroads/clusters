@@ -1,0 +1,45 @@
+#cloud-config
+# What the machine for the three clusters is given at its first start. KEYS is filled in by `machine up`.
+users:
+  - name: demo
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: true
+    groups: [docker]
+    ssh_authorized_keys: [KEYS]
+ssh_pwauth: false
+disable_root: true
+write_files:
+  - path: /etc/sysctl.d/60-clusters.conf
+    content: |
+      fs.inotify.max_user_instances = 8192
+      fs.inotify.max_user_watches = 1048576
+      fs.file-max = 2097152
+      vm.max_map_count = 262144
+      vm.overcommit_memory = 1
+      net.ipv4.ip_forward = 1
+      net.core.somaxconn = 4096
+      kernel.panic = 10
+  - path: /etc/modules-load.d/clusters.conf
+    content: "br_netfilter\noverlay\nvxlan\nwireguard\nxt_socket\nxt_TPROXY\nip_set\ncls_bpf\nsch_ingress\nnf_tables\niptable_nat\niptable_mangle\niptable_raw\n"
+  - path: /etc/docker/daemon.json
+    content: '{"log-driver":"local","log-opts":{"max-size":"20m","max-file":"3"},"insecure-registries":["store:5000","127.0.0.1:5000"],"default-address-pools":[{"base":"10.200.0.0/16","size":24}],"live-restore":true}'
+  - path: /etc/apt/apt.conf.d/60-updates
+    content: |
+      // Security updates every day, by the system itself. A restart waits for a person.
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      Unattended-Upgrade::Automatic-Reboot "false";
+  - path: /etc/systemd/system.conf.d/10-stop.conf
+    content: |
+      # What hangs when the machine goes off is ended after 20 seconds, not after 90. The clusters have a limit of their own.
+      [Manager]
+      DefaultTimeoutStopSec=20s
+packages: [docker.io, docker-cli, rsync, jq, unattended-upgrades, conntrack, ethtool]
+package_update: true
+runcmd:
+  - systemctl restart systemd-modules-load
+  - sysctl --system
+  - systemctl enable --now docker fstrim.timer
+  - install -d -o demo -g demo /srv/store /srv/tools /srv/clusters /srv/log
+  - touch /var/lib/machine-is-ready

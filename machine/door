@@ -1,0 +1,4 @@
+#!/bin/bash
+# The door opens only behind its own walls.
+wait-for-walls 60 || { echo "the walls do not stand, so I do not start"; sleep 20; exit 1; }
+exec haproxy -db -f /etc/haproxy/haproxy.cfg

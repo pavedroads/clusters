@@ -1,0 +1,24 @@
+# In "nonprod" and "production": what the types of our golden paths need beyond OpenRiti's own role. This is its only home.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: link-golden-paths}
+rules:
+  - apiGroups: [cilium.io]
+    resources: [ciliumenvoyconfigs, ciliumnetworkpolicies]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [postgresql.cnpg.io]
+    resources: [clusters, scheduledbackups, backups]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [barmancloud.cnpg.io]
+    resources: [objectstores]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [generators.external-secrets.io]
+    resources: [passwords]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: link-golden-paths}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: link-golden-paths}
+subjects:
+  - {kind: ServiceAccount, name: cluster-agent-dataplane, namespace: openriti-data-plane}

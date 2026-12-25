@@ -1,0 +1,16 @@
+# Not applied by anybody. This is what Pave makes after a yes, and deletes after an hour: one person, one component, production only.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata:
+  name: look-inside-tom-okafor-payouts
+  annotations:
+    pavedroads.dev/until: "2026-12-25T15:00:00Z"
+    pavedroads.dev/reason: INC-231
+spec:
+  entitlement: {claim: groups, value: me-tom-okafor}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: look-inside}
+      scope: {namespace: pavedroads, project: payouts, component: api}
+      conditions:
+        - actions: ["component:exec"]
+          expression: resource.environment == "pavedroads/production"

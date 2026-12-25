@@ -1,0 +1,6 @@
+# Beside values-data-plane-<cluster>.yaml, when the filter runs.
+clusterAgent:
+  rbac: {create: false}
+  extraEnvs:                      # a list replaces the list, so the first line stands here again
+    - {name: HUBBLE_RELAY_ADDR, value: "hubble-relay.kube-system:80"}
+    - {name: KUBECONFIG, value: /ca-certs/kubeconfig}

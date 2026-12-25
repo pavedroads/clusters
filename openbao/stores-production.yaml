@@ -1,0 +1,26 @@
+# One store for each environment. A store answers only the namespaces of its own environment.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: read-production, namespace: external-secrets}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: write-production, namespace: openbao}
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata: {name: production}
+spec:
+  conditions:
+    - namespaceSelector:
+        matchLabels: {openriti.dev/environment: production}
+  provider:
+    vault:
+      server: http://openbao.openbao.svc:8200
+      path: production
+      version: v2
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: read-production
+          serviceAccountRef: {name: read-production, namespace: external-secrets}

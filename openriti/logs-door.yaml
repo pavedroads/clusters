@@ -1,0 +1,26 @@
+# The way for the lines of the other clusters: TLS goes unopened to the store.
+# A second Service, because the module opens and closes TLS itself for everything that goes to "opensearch".
+apiVersion: v1
+kind: Service
+metadata:
+  name: opensearch-through
+  namespace: openriti-observability-plane
+spec:
+  selector:
+    app.kubernetes.io/name: opensearch
+    app.kubernetes.io/instance: observability-logs-opensearch
+  ports:
+    - {name: tls, port: 9200, targetPort: 9200}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: lines-of-other-clusters
+  namespace: openriti-observability-plane
+spec:
+  parentRefs:
+    - {name: gateway-default, namespace: openriti-observability-plane, sectionName: tls}
+  hostnames: [logs.pavedroads.localhost]
+  rules:
+    - backendRefs:
+        - {name: opensearch-through, port: 9200}

@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# The machines of the demo, on the computer that carries them. It needs Docker and /dev/kvm, and installs nothing.
+#   machine up [SERVICE ...]      makes and starts everything (or only these), and waits until each machine answers
+#   machine down                  shuts everything down properly, and keeps the disks
+#   machine restart NAME          one machine off and on again
+#   machine status                says what runs
+#   machine ssh NAME [COMMAND]    opens a shell in `clusters` or `approval`, or runs one command there
+#   machine snap NAME LABEL       off, a picture of the disk, on
+#   machine back NAME LABEL       off, the disk as it was in that picture, on
+#   machine drop NAME LABEL       off, takes that picture away, on
+#   machine disk NAME             the size of the disk, and its pictures
+#   machine key init|copy|take|relock   the key that opens OpenBao
+#   machine check                 tries the walls, from outside and from inside
+#   machine compose ...           plain docker compose, with the values it needs
+#   machine bring                 copies this repository into the machine of the clusters, to /srv/clusters
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; home="${PAVEDROADS_HOME:-$HOME/pavedroads}"
+declare -A user=([clusters]=10001 [approval]=10002)
+mkdir -p "$home/images" "$home/keys"
+# shellcheck source=/dev/null
+[ ! -f "$home/settings" ] || . "$home/settings"    # what belongs to this one computer, see settings.example. Never in Git.
+
+export IMAGES="$home/images" KEYS="$home/keys" BLOCK_ALSO="${BLOCK_ALSO:-}"
+export CLUSTERS_GUEST="${CLUSTERS_GUEST:-debian-13}" APPROVAL_GUEST="${APPROVAL_GUEST:-debian-13}"
+KVM_GROUP="$(stat -c %g /dev/kvm)"; TPM_DEVICE=/dev/null; TPM_GROUP=10002
+if [ -c /dev/tpmrm0 ]; then TPM_DEVICE=/dev/tpmrm0; TPM_GROUP="$(stat -c %g /dev/tpmrm0)"; KEY_MODE="${KEY_MODE:-tpm}"; fi
+export KVM_GROUP TPM_DEVICE TPM_GROUP KEY_MODE="${KEY_MODE:-person}"
+
+compose() { docker compose --project-directory "$here" -f "$here/compose.yaml" "$@"; }
+into() { ssh -F "$home/ssh_config" "$@"; }
+a_machine() { [ -n "${user[${1:-}]:-}" ] || { echo "clusters or approval" >&2; exit 2; }; }
+a_label() { [[ ${1:-} =~ ^[a-z0-9][a-z0-9.-]*$ ]] || { echo "A label, please: a-z 0-9 . -" >&2; exit 2; }; }
+
+image() { # the system inside a machine, by checksum. It counts only when a disk is made.
+  local url sum tool=sha512sum file="$IMAGES/$1.qcow2"
+  case "$1" in
+    debian-13) url=https://cloud.debian.org/images/cloud/trixie/20261217-2695/debian-13-genericcloud-amd64-20261217-2695.qcow2
+      sum=95353a3ba8480eb3560ccbb6cff82738d9d0fb066cc30fff9ce8d6978468f8cb82d5b935b8f150d3f481f33dba62be6b2236e7a79111e33569762269867a2e42 ;;
+    ubuntu-26.04) url=https://cloud-images.ubuntu.com/releases/resolute/release-20261212/ubuntu-26.04-server-cloudimg-amd64.img
+      sum=3deac6366b7ab3a2f0c60e96292362ec707ea245c8a5d3cbdff02f5afaa6f1c0 tool=sha256sum ;;
+    *) echo "No such system: $1" >&2; exit 2 ;;
+  esac
+  [ ! -f "$file" ] || return 0
+  curl -fL --retry 5 -C - -o "$file.part" "$url"
+  echo "$sum  $file.part" | "$tool" -c - || { rm -f "$file.part"; exit 1; }
+  chmod 644 "$file.part"; mv "$file.part" "$file"
+}
+
+settings() { # the first settings of each machine: our own public key, and one more for each file in keys/
+  local all t
+  [ -f "$home/key" ] || ssh-keygen -q -t ed25519 -N "" -C "demo machine" -f "$home/key"
+  all="$(cat "$home/key.pub" "$home"/keys/*.pub 2>/dev/null | awk 'NF > 1 {printf "%s\"%s %s\"", s, $1, $2; s = ", "}')"
+  for t in "$here"/config/*.template.yaml; do sed "s|KEYS|$all|" "$t" > "${t%.template.yaml}.yaml"; done
+  # The machines read these as users of their own.
+  chmod 755 "$here/config" "$IMAGES" "$KEYS"; chmod 644 "$here"/config/*.yaml; chmod 644 "$KEYS"/*.pub 2>/dev/null || true
+  cat > "$home/ssh_config" <<END
+# Made by \`machine up\`. The way in is a file inside the container, so no port is needed.
+Host clusters approval
+  User demo
+  IdentityFile $home/key
+  IdentitiesOnly yes
+  BatchMode yes
+  ConnectTimeout 5
+  ServerAliveInterval 15
+  StrictHostKeyChecking accept-new
+  UserKnownHostsFile $home/known_hosts
+  ProxyCommand docker exec -i pavedroads-%n-1 socat STDIO UNIX-CONNECT:/run/vm/ssh
+END
+}
+
+ready() { # waits until a machine answers and has finished its first start
+  printf '%s ' "$1"
+  for _ in $(seq 150); do into "$1" test -f /var/lib/machine-is-ready 2>/dev/null && break; sleep 2; done
+  # shellcheck disable=SC2016
+  into "$1" 'echo "is ready: $(uname -r), $(nproc) threads, $(free -m | awk "/Mem/{print \$2}") MB"; [ ! -e /run/reboot-required ] || echo "  A restart is waiting for newer updates."'
+}
+running() { [ -n "$(compose ps -q --status running "$1" 2>/dev/null)" ]; }
+
+disk() { # qemu-img in a container without network and without any right. Only the disk of this machine goes in.
+  local n="$1"; shift
+  docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user "${user[$n]}:${user[$n]}" \
+    -v "pavedroads_$n-disk:/disk" --entrypoint qemu-img "pavedroads-$n" "$@"
+}
+
+case "${1:-}" in
+  up) shift; settings; image "$CLUSTERS_GUEST"; image "$APPROVAL_GUEST"
+      compose build -q --with-dependencies "$@"; compose up -d "$@"
+      for n in clusters approval; do   # all of them, or only those that were named
+        if [[ $# -eq 0 || " $* " == *" $n "* ]] && running "$n"; then ready "$n"; fi
+      done ;;
+  down) compose down ;;
+  restart) a_machine "${2:-}"; compose restart "$2"; ready "$2" ;;
+  status) compose ps -a --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}' ;;
+  ssh) shift; a_machine "${1:-}"; into "$@" ;;
+  snap | back | drop) a_machine "${2:-}"; a_label "${3:-}"; bad=0
+      if disk "$2" snapshot -U -l /disk/disk.qcow2 | awk '{print $2}' | grep -qx -- "$3"; then there=yes; else there=no; fi
+      [ "$1:$there" != snap:yes ] || { echo "There is a picture called $3 already." >&2; exit 2; }
+      [ "$1:$there" = snap:no ] || [ "$there" = yes ] || { echo "No picture is called $3." >&2; exit 2; }
+      compose stop "$2"
+      case "$1" in snap) how=-c ;; back) how=-a ;; drop) how=-d ;; esac
+      disk "$2" snapshot "$how" "$3" /disk/disk.qcow2 || bad=1
+      compose start "$2"; ready "$2"; exit "$bad" ;;
+  disk) a_machine "${2:-}"; disk "$2" info --force-share /disk/disk.qcow2 ;;
+  key) case "${2:-}" in
+        init) compose build -q approval-key >&2; compose run --rm --no-deps -T approval-key init ;;
+        copy | relock) compose run --rm --no-deps -T approval-key "$2" ;;
+        take) docker exec -i pavedroads-approval-key-1 key take ;;
+        *) echo "init, copy, take or relock" >&2; exit 2 ;;
+      esac ;;
+  check) exec "$here/check" ;;
+  compose) shift; settings; compose "$@" ;;
+  bring) into clusters 'sudo install -d -o "$(id -u)" -g "$(id -g)" /srv/clusters'
+      rsync -a --delete --exclude /.git --exclude-from "$here/../.gitignore" -e "ssh -F $home/ssh_config" "$here/../" clusters:/srv/clusters/ ;;
+  *) sed -n '2,15p' "$0"; exit 2 ;;
+esac

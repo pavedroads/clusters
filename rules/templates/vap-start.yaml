@@ -1,0 +1,35 @@
+# What the cluster needs before Kyverno can answer: compared with a list, by Kubernetes itself, so the check never stands in the way of its own repair.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: sec-01-start
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - {key: kubernetes.io/metadata.name, operator: In, values: {{START}}}
+    resourceRules:
+      - {apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods, pods/ephemeralcontainers, pods/dynamic]}
+  matchConditions:
+    - name: new-pod-or-another-shape
+      expression: request.operation == 'CREATE' || object.spec != oldObject.spec
+  variables:
+    - name: list
+      expression: {{START_IMAGES}}
+  validations:
+    - expression: >-
+        object.spec.containers.all(c, c.image in variables.list)
+        && object.spec.?initContainers.orValue([]).all(c, c.image in variables.list)
+        && !has(object.spec.ephemeralContainers)
+      message: "SEC-01: this image is not on the list of what the cluster needs to start (clusters: rules/start-images)."
+    - expression: object.spec.?volumes.orValue([]).all(v, !has(v.image))
+      message: "SEC-01: files out of an image can't be checked."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: sec-01-start
+spec:
+  policyName: sec-01-start
+  validationActions: [Deny]

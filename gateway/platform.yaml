@@ -1,0 +1,46 @@
+# How the two gateways of the platform cluster are made: fixed ports on the node, small, and no balancer.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: GatewayParameters
+metadata:
+  name: fixed-ports
+  namespace: openriti-control-plane
+spec:
+  kube:
+    envoyContainer:
+      resources:
+        requests: {cpu: 50m, memory: 64Mi}
+        limits: {memory: 256Mi}
+      extraVolumeMounts:
+        - {name: tmp, mountPath: /tmp}        # without it the gateway stops when it has no place for temporary files
+    podTemplate:
+      extraVolumes:
+        - name: tmp
+          emptyDir: {}
+    service:
+      type: NodePort
+      ports:
+        - {port: 7080, nodePort: 30080}
+        - {port: 8443, nodePort: 30443}
+---
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: GatewayParameters
+metadata:
+  name: fixed-ports
+  namespace: openriti-observability-plane
+spec:
+  kube:
+    envoyContainer:
+      resources:
+        requests: {cpu: 50m, memory: 64Mi}
+        limits: {memory: 256Mi}
+      extraVolumeMounts:
+        - {name: tmp, mountPath: /tmp}
+    podTemplate:
+      extraVolumes:
+        - name: tmp
+          emptyDir: {}
+    service:
+      type: NodePort
+      ports:
+        - {port: 8080, nodePort: 31080}
+        - {port: 8443, nodePort: 31443}

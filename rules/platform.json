@@ -1,0 +1,14 @@
+{
+  "cluster": "platform",
+  "organisation": "pavedroads",
+  "owner": "372887418",
+  "store": "store.pavedroads.internal",
+  "environments": [],
+  "previews": false,
+  "onlyNamed": false,
+  "start": ["kube-system", "kyverno", "cert-manager", "openbao", "cnpg-system", "flux-system", "openriti-control-plane", "openriti-observability-plane", "sign-in", "pave", "check"],
+  "platform": [],
+  "look": "store.pavedroads.internal/pavedroads/look@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "mounts": ["/config", "/secrets", "/data", "/tmp"],
+  "starts": []
+}

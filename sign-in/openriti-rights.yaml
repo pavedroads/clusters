@@ -1,0 +1,150 @@
+# Who may do what in OpenRiti. The groups come from the team files, through the sign-in. Nobody makes, changes or removes anything here by hand.
+# Engineer and approver are equal in OpenRiti: what an approver may do more stands in pave-approval.
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRole
+metadata: {name: look-around}
+spec:
+  description: Sees what there is and which version runs. No lines, no figures, no secrets.
+  actions:
+    - "namespace:view"
+    - "project:view"
+    - "component:view"
+    - "resource:view"
+    - "workload:view"
+    - "endpoint:view"
+    - "componentrelease:view"
+    - "resourcerelease:view"
+    - "projectrelease:view"
+    - "endpointrelease:view"
+    - "releaseline:view"
+    - "releasebinding:view"
+    - "resourcereleasebinding:view"
+    - "projectreleasebinding:view"
+    - "endpointreleasebinding:view"
+    - "environment:view"
+    - "deploymentpipeline:view"
+    - "dataplane:view"
+    - "observabilityplane:view"
+    - "clusterdataplane:view"
+    - "clusterobservabilityplane:view"
+    - "componenttype:view"
+    - "resourcetype:view"
+    - "endpointtype:view"
+    - "projecttype:view"
+    - "trait:view"
+    - "clustercomponenttype:view"
+    - "clusterresourcetype:view"
+    - "clusterendpointtype:view"
+    - "clusterprojecttype:view"
+    - "clustertrait:view"
+    - "scorecards:view"
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRole
+metadata: {name: read-signals}
+spec:
+  description: Lines, figures, traces and alarms of an app. Given for the apps of the own team, and to whoever is on call.
+  actions:
+    - "logs:view"
+    - "events:view"
+    - "metrics:view"
+    - "traces:view"
+    - "alerts:view"
+    - "incidents:view"
+    - "deliveryinsights:view"
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRole
+metadata: {name: handle-incidents}
+spec:
+  description: Whoever is on call may take an incident and close it.
+  actions:
+    - "incidents:update"
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRole
+metadata: {name: read-rights}
+spec:
+  description: Security sees who may do what, and who did what.
+  actions:
+    - "clusterauthzrole:view"
+    - "authzrole:view"
+    - "clusterauthzrolebinding:view"
+    - "authzrolebinding:view"
+    - "auditlogs:view"
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRole
+metadata: {name: look-inside}
+spec:
+  description: A shell in a running copy. Nobody has this. Pave gives it to one person, for one component, for an hour, after a yes.
+  actions:
+    - "component:exec"
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata: {name: everyone}
+spec:
+  entitlement: {claim: groups, value: everyone}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: look-around}
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata: {name: team-checkout}
+spec:
+  entitlement: {claim: groups, value: checkout}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads, project: payments}
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads, project: refunds}
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata: {name: team-settlement}
+spec:
+  entitlement: {claim: groups, value: settlement}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads, project: ledger}
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads, project: payouts}
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata: {name: team-merchants}
+spec:
+  entitlement: {claim: groups, value: merchants}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads, project: merchant-app}
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata: {name: on-call}
+spec:
+  entitlement: {claim: groups, value: on-call}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads}
+    - roleRef: {kind: ClusterAuthzRole, name: handle-incidents}
+      scope: {namespace: pavedroads}
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata: {name: security}
+spec:
+  entitlement: {claim: groups, value: security}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: read-rights}
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata: {name: pave}
+spec:
+  entitlement: {claim: client_id, value: pave-api}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: look-around}
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads}

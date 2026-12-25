@@ -1,0 +1,421 @@
+{
+  "realm": "pavedroads",
+  "displayName": "Paved Roads",
+  "enabled": true,
+  "sslRequired": "none",
+  "defaultSignatureAlgorithm": "RS256",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "verifyEmail": false,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "accessTokenLifespan": 600,
+  "ssoSessionIdleTimeout": 36000,
+  "ssoSessionMaxLifespan": 36000,
+  "accessCodeLifespan": 60,
+  "accessCodeLifespanUserAction": 300,
+  "accessCodeLifespanLogin": 1800,
+  "oauth2DeviceCodeLifespan": 600,
+  "oauth2DevicePollingInterval": 5,
+  "revokeRefreshToken": false,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "eventsListeners": ["jboss-logging"],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "webAuthnPolicyRpEntityName": "Paved Roads",
+  "webAuthnPolicyRpId": "login.pavedroads.localhost",
+  "webAuthnPolicySignatureAlgorithms": ["ES256", "RS256"],
+  "webAuthnPolicyAttestationConveyancePreference": "none",
+  "webAuthnPolicyUserVerificationRequirement": "required",
+  "webAuthnPolicyAvoidSameAuthenticatorRegister": true,
+  "webAuthnPolicyCreateTimeout": 120,
+  "attributes": {"CreateDefaultClientScopes": "true"},
+  "requiredActions": [
+    {
+      "alias": "webauthn-register",
+      "name": "Webauthn Register",
+      "providerId": "webauthn-register",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 70,
+      "config": {}
+    }
+  ],
+  "browserFlow": "people browser",
+  "firstBrokerLoginFlow": "nobody new",
+  "registrationFlow": "nobody new",
+  "directGrantFlow": "nobody new",
+  "resetCredentialsFlow": "nobody new",
+  "authenticationFlows": [
+    {
+      "alias": "people browser",
+      "description": "A real person goes to GitHub, an invented one gives a password and a code.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {"authenticator": "auth-cookie", "authenticatorFlow": false, "requirement": "ALTERNATIVE", "priority": 10, "userSetupAllowed": false},
+        {
+          "authenticator": "identity-provider-redirector",
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false
+        },
+        {"authenticatorFlow": true, "flowAlias": "invented people", "requirement": "ALTERNATIVE", "priority": 30, "userSetupAllowed": false}
+      ]
+    },
+    {
+      "alias": "invented people",
+      "description": "Password and code of an invented person. A real account has neither.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-username-password-form",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {"authenticator": "auth-otp-form", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false}
+      ]
+    },
+    {
+      "alias": "nobody new",
+      "description": "Whoever has no line in a team file stops here. Nothing is made for them.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "deny-access-authenticator",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "nobody new"
+        }
+      ]
+    },
+    {
+      "alias": "second factor after GitHub",
+      "description": "Always a passkey. Without one: register it now.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [{"authenticator": "webauthn-authenticator", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false}]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "nobody new",
+      "config": {
+        "denyErrorMessage": "Your GitHub account is known now, and nothing is open yet: it stands in no team file. An approver of your team can add you."
+      }
+    }
+  ],
+  "identityProviders": [
+    {
+      "alias": "github",
+      "displayName": "GitHub",
+      "providerId": "oauth2",
+      "enabled": true,
+      "trustEmail": false,
+      "storeToken": false,
+      "linkOnly": false,
+      "hideOnLogin": false,
+      "firstBrokerLoginFlowAlias": "nobody new",
+      "postBrokerLoginFlowAlias": "second factor after GitHub",
+      "config": {
+        "authorizationUrl": "${GITHUB_WEB}/login/oauth/authorize",
+        "tokenUrl": "${GITHUB_WEB}/login/oauth/access_token",
+        "userInfoUrl": "${GITHUB_API}/user",
+        "clientId": "${GITHUB_CLIENT_ID}",
+        "clientSecret": "${vault.github}",
+        "clientAuthMethod": "client_secret_post",
+        "defaultScope": "",
+        "pkceEnabled": "true",
+        "pkceMethod": "S256",
+        "prompt": "select_account",
+        "userIDClaim": "id",
+        "userNameClaim": "id",
+        "emailClaim": "no_email_kept",
+        "syncMode": "IMPORT"
+      }
+    },
+    {
+      "alias": "cluster-platform",
+      "displayName": "Programs in the platform cluster",
+      "providerId": "kubernetes",
+      "enabled": true,
+      "hideOnLogin": true,
+      "config": {"issuer": "https://kubernetes.default.svc.cluster.local"}
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "groups",
+      "description": "Teams and roles, from the team files.",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "false", "display.on.consent.screen": "false"},
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "for-openriti",
+      "description": "A pass with this may be shown to openriti.",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "false", "display.on.consent.screen": "false"},
+      "protocolMappers": [
+        {
+          "name": "for-openriti",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {"included.custom.audience": "openriti", "access.token.claim": "true", "id.token.claim": "false", "introspection.token.claim": "true"}
+        }
+      ]
+    },
+    {
+      "name": "for-pave",
+      "description": "A pass with this may be shown to pave.",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "false", "display.on.consent.screen": "false"},
+      "protocolMappers": [
+        {
+          "name": "for-pave",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {"included.custom.audience": "pave", "access.token.claim": "true", "id.token.claim": "false", "introspection.token.claim": "true"}
+        }
+      ]
+    },
+    {
+      "name": "for-approval",
+      "description": "A pass with this may be shown to pave-approval.",
+      "protocol": "openid-connect",
+      "attributes": {"include.in.token.scope": "false", "display.on.consent.screen": "false"},
+      "protocolMappers": [
+        {
+          "name": "for-approval",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {"included.custom.audience": "pave-approval", "access.token.claim": "true", "id.token.claim": "false", "introspection.token.claim": "true"}
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "pave",
+      "name": "The command pave",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://127.0.0.1/callback"],
+      "webOrigins": [],
+      "attributes": {"pkce.code.challenge.method": "S256", "oauth2.device.authorization.grant.enabled": "true"},
+      "defaultClientScopes": ["basic", "profile", "groups", "for-pave"],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "riti",
+      "name": "OpenRiti's command",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://127.0.0.1:55152/auth-callback"],
+      "webOrigins": [],
+      "attributes": {"pkce.code.challenge.method": "S256", "access.token.lifespan": "240"},
+      "defaultClientScopes": ["basic", "profile", "groups", "for-openriti"],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "approval",
+      "name": "The page for a yes",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://approve.pavedroads.localhost:7080/signed-in"],
+      "webOrigins": [],
+      "attributes": {"pkce.code.challenge.method": "S256"},
+      "defaultClientScopes": ["basic", "profile", "for-approval"],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "portal",
+      "name": "The portal",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://portal.pavedroads.localhost:7080/api/auth/openriti-auth/handler/frame"],
+      "webOrigins": [],
+      "attributes": {"access.token.lifespan": "240"},
+      "defaultClientScopes": ["basic", "profile", "groups", "for-openriti", "for-pave"],
+      "optionalClientScopes": [],
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${PORTAL_CLIENT_SECRET}"
+    },
+    {
+      "clientId": "portal-catalog",
+      "name": "The portal reads the list of apps",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {"access.token.lifespan": "240"},
+      "defaultClientScopes": ["basic", "service_account", "for-openriti"],
+      "optionalClientScopes": [],
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${PORTAL_CATALOG_SECRET}"
+    },
+    {
+      "clientId": "observer",
+      "name": "OpenRiti's Observer",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "jwt.credential.issuer": "cluster-platform",
+        "jwt.credential.sub": "system:serviceaccount:openriti-observability-plane:observer",
+        "access.token.lifespan": "240"
+      },
+      "defaultClientScopes": ["basic", "service_account", "for-openriti"],
+      "optionalClientScopes": [],
+      "clientAuthenticatorType": "federated-jwt"
+    },
+    {
+      "clientId": "pave-api",
+      "name": "Pave asks OpenRiti",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {"jwt.credential.issuer": "cluster-platform", "jwt.credential.sub": "system:serviceaccount:pave:pave-api", "access.token.lifespan": "240"},
+      "defaultClientScopes": ["basic", "service_account", "for-openriti"],
+      "optionalClientScopes": [],
+      "clientAuthenticatorType": "federated-jwt"
+    },
+    {
+      "clientId": "people",
+      "name": "Keeps the accounts as the team files say",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {"jwt.credential.issuer": "cluster-platform", "jwt.credential.sub": "system:serviceaccount:sign-in:people"},
+      "defaultClientScopes": ["basic", "service_account", "kc-admin-api"],
+      "optionalClientScopes": [],
+      "clientAuthenticatorType": "federated-jwt"
+    },
+    {
+      "clientId": "sign-in-settings",
+      "name": "Brings changes of this file into Keycloak",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {"jwt.credential.issuer": "cluster-platform", "jwt.credential.sub": "system:serviceaccount:sign-in:sign-in-settings"},
+      "defaultClientScopes": ["basic", "service_account", "kc-admin-api"],
+      "optionalClientScopes": [],
+      "clientAuthenticatorType": "federated-jwt"
+    },
+    {
+      "clientId": "admin-cli",
+      "name": "${client_admin-cli}",
+      "enabled": false,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false
+    }
+  ],
+  "clientScopeMappings": {"realm-management": [{"client": "people", "roles": ["manage-users", "view-events"]}, {"client": "sign-in-settings", "roles": ["realm-admin"]}]},
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "name": "people",
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"Name\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"validations\":{\"length\":{\"min\":1,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}}},{\"name\":\"email\",\"displayName\":\"E-mail\",\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"validations\":{\"email\":{},\"length\":{\"max\":255}}},{\"name\":\"firstName\",\"displayName\":\"First name\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}}},{\"name\":\"lastName\",\"displayName\":\"Last name\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}}}],\"unmanagedAttributePolicy\":\"ADMIN_EDIT\"}"
+          ]
+        }
+      }
+    ]
+  }
+}

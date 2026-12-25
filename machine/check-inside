@@ -1,0 +1,40 @@
+#!/bin/bash
+# Looks at the walls from inside a machine: check-inside clusters|approval ADDRESS...
+# The addresses are those of the home router and of the computer below. They stand in no file.
+set -uo pipefail
+me=$1; shift
+bad=0
+ok() { echo "ok   $me: $*"; }
+no() { echo "BAD  $me: $*"; bad=1; }
+try() { timeout 6 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
+open() { if try "$1" "$2"; then ok "reaches $3"; else no "does not reach $3"; fi; }
+shut() { if try "$1" "$2"; then no "reaches $3"; else ok "does not reach $3"; fi; }
+asks() { curl -s -o /dev/null -m 8 -w '%{http_code}' -H "Host: $1.pavedroads.localhost" http://10.213.7.2:7080/; }
+
+open 1.1.1.1 443 "the internet"
+if curl -fsS -m 15 -o /dev/null https://github.com; then ok "reaches github.com by its name"; else no "does not reach github.com by its name"; fi
+if [[ $(timedatectl show -p NTPSynchronized --value) == yes ]]; then ok "has the right time"; else no "has no right time yet"; fi
+
+for a in "$@"; do
+  for p in 22 53 80 443 2222 7080; do shut "$a" "$p" "a home address, port $p"; done
+done
+# Not port 53: there QEMU shows Docker's name service a second time, the only one that the walls let through.
+for p in 22 80 2222 7080; do shut 10.0.2.2 "$p" "the computer below as this network shows it, port $p"; done
+shut 169.254.169.254 80 "link-local addresses"
+shut 8.8.8.8 53 "a name server that is not ours"
+shut 1.1.1.1 22 "SSH on the internet"
+shut 2606:4700:4700::1111 443 "the internet over IPv6"
+if [[ $me == clusters ]]; then other=10.213.7.4; else other=10.213.7.3; fi
+for p in 22 2222 7080; do shut "$other" "$p" "the other machine without the door, port $p"; done
+
+approve=$(asks approve) portal=$(asks portal)
+if [[ $approve == 421 ]]; then ok "the door does not lead to the approval page"; else no "the door leads to the approval page ($approve)"; fi
+if [[ $me == clusters ]]; then
+  if [[ $portal == 421 ]]; then ok "the door leads nowhere else"; else no "the door leads back to its own pages ($portal)"; fi
+elif [[ $portal =~ ^(000|421)$ ]]; then no "the door does not lead to the clusters ($portal)"; else ok "the door leads to the clusters ($portal)"; fi
+if [[ $me == clusters ]]; then shut 10.213.7.2 7443 "the way to the store that is only for the approvals"
+else
+  store=$(curl -sk -m 8 -o /dev/null -w '%{http_code}' https://store.pavedroads.internal/v2/)
+  if [[ $store == 000 ]]; then echo "--   $me: our store of images does not answer yet"; else ok "reaches our store of images ($store)"; fi
+fi
+exit "$bad"

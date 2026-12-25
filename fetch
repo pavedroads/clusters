@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Fetches the charts and the two large files that others wrote, and checks each one. What is there already is not fetched again.
+cd "$(dirname "$0")" || exit; set -euo pipefail; export PATH=/srv/tools:$PATH; mkdir -p charts crds flux
+. <(grep '_SUM=' lib.sh)
+right() { echo "$1  $2" | sha256sum -c --quiet || { echo "$2: this is not the file of its maker"; exit 1; }; }
+grep -v '^#' charts.list | while read -r name from version sum; do
+  file=charts/$name-$version.tgz
+  if [ ! -f "$file" ]; then
+    case $from in
+      oci://*) helm pull "$from" --version "$version" -d charts >/dev/null ;;
+      *) helm pull "$name" --repo "$from" --version "$version" -d charts ;;
+    esac
+    echo "$file is here"
+  fi
+  right "$sum" "$file"
+done
+[ -f crds/gateway-api-v1.5.1.yaml ] || curl -fsSL -o crds/gateway-api-v1.5.1.yaml https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.1/standard-install.yaml
+right "$GATEWAY_API_SUM" crds/gateway-api-v1.5.1.yaml
+[ -f flux/controllers.yaml ] || flux install --export --version=v2.10.2 --components=source-controller,kustomize-controller > flux/controllers.yaml
+right "$FLUX_SUM" flux/controllers.yaml

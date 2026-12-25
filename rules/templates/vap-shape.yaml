@@ -1,0 +1,66 @@
+# Kubernetes' own rule for what needs no signature: exact images from our store, started the way they were signed, and nothing slipped in.
+# Part of the API server, so it also counts while Kyverno is down.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: sec-01-shape
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - {key: kubernetes.io/metadata.name, operator: NotIn, values: {{NOT_CELLS}}}
+    resourceRules:
+      - {apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods, pods/ephemeralcontainers, pods/dynamic]}
+  matchConditions:
+    - name: new-pod-or-another-shape
+      expression: request.operation == 'CREATE' || object.spec != oldObject.spec
+  variables:
+    - name: programs
+      expression: object.spec.containers + object.spec.?initContainers.orValue([])
+    - name: apps
+      expression: variables.programs.filter(c, !c.image.startsWith('{{STORE}}/{{ORG}}/images/'))
+    - name: copies
+      expression: variables.programs.filter(c, c.image.startsWith('{{STORE}}/{{ORG}}/images/'))
+    - name: helpers
+      expression: object.spec.?ephemeralContainers.orValue([])
+    # How our copies may start, besides their own way: "<name of the copy> <command and arguments>", each line without its end.
+    - name: starts
+      expression: {{STARTS}}
+  validations:
+    - expression: >-
+        variables.programs.all(c, c.image.matches('^{{STORE_PATTERN}}/{{ORG}}/[a-z0-9._/-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$'))
+        && variables.helpers.all(c, c.image.matches('^{{STORE_PATTERN}}/{{ORG}}/[a-z0-9._/-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$'))
+      message: "SEC-01: an image is named by our own store and its digest, never by a tag alone or by somebody else's registry."
+    - expression: object.spec.?volumes.orValue([]).all(v, !has(v.image))
+      message: "SEC-01: files out of an image can't be checked. Put them into the app's own image."
+    - expression: >-
+        variables.apps.all(c, !has(c.command) && !has(c.workingDir)
+          && (c.?args.orValue([]).size() == 0 || (c.args.size() == 1 && c.args[0].matches('^[a-z][a-z0-9-]{0,39}$'))))
+      message: "SEC-01: a program starts with the command it was signed with. One plain word may follow: the name of the component."
+    - expression: >-
+        variables.copies.all(c, (!has(c.command) && (c.?args.orValue([]).size() == 0 || c.args[0].startsWith('-')))
+          || variables.starts.exists(s, (c.image.split('/images/')[1].split('@')[0].split(':')[0] + ' ' + (c.?command.orValue([]) + c.?args.orValue([])).join(' ') + ' ').startsWith(s + ' ')))
+      message: "SEC-01: our copy of somebody else's program starts its own way, with options (-...), or the way the signed package of this cluster names."
+    - expression: variables.helpers.all(c, !has(c.command) && !has(c.args) && !has(c.env) && !has(c.envFrom) && !has(c.volumeMounts))
+      message: "SEC-01: the tool for a look starts as it is, without a command, a setting or a file."
+    - expression: >-
+        variables.apps.all(c, !has(c.lifecycle)
+          && (!has(c.livenessProbe) || !has(c.livenessProbe.exec))
+          && (!has(c.readinessProbe) || !has(c.readinessProbe.exec))
+          && (!has(c.startupProbe) || !has(c.startupProbe.exec)))
+      message: "SEC-01: no command beside the program. Ask an address (httpGet) instead of running something (exec)."
+    - expression: >-
+        variables.programs.all(c, c.?env.orValue([]).all(e, !e.name.matches('{{LOADS}}')))
+      message: "SEC-01: a setting that makes the program load other code."
+    - expression: >-
+        variables.apps.all(c, c.?volumeMounts.orValue([]).all(m, {{MOUNTS}}.exists(p, m.mountPath == p || m.mountPath.startsWith(p + '/')) && !m.mountPath.contains('..')))
+      message: "SEC-01: files may be put into {{MOUNTS_WORDS}} only, never over the program."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: sec-01-shape
+spec:
+  policyName: sec-01-shape
+  validationActions: [Deny]

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# The sign-in. "up" of the clusters calls it, and it can be run by hand, again and again.
+#   sign-in/up             database, Keycloak, the program "people", and the Secret of the portal      before "engine"
+#   sign-in/up rights      who may do what in OpenRiti                                                after "engine"
+#   sign-in/up observer    the Observer proves who it is without a secret                             after "signals"
+#   sign-in/up settings    brings a changed pavedroads-realm.json into the Keycloak that runs
+# SIGN_IN_FILES_ONLY=yes in settings.env takes the second way: no database, everybody comes from files at each start.
+cd "$(dirname "$0")/.." || exit; . ./lib.sh
+S=$CLUSTERS_SECRETS/sign-in
+
+portal_words() { k platform -n openriti-control-plane get secret openriti-portal -o jsonpath='{.metadata.resourceVersion}' 2>/dev/null || true; }
+
+prepare() {
+  local w before id=sign-in/github-client-id word=sign-in/github-client-secret
+  k platform apply -f sign-in/00-namespace.yaml
+  for w in backend client catalog jenkins; do key "portal/$w"; done
+  key sign-in/seed
+  for w in github-client-id github-client-secret; do      # until somebody brings the two values of the App, only invented people come in
+    if [ ! -s "$S/$w" ]; then echo "$S/$w is missing: real people cannot sign in yet"; ( umask 077; printf none > "$S/$w.none" ); fi
+  done
+  [ -s "$CLUSTERS_SECRETS/$id" ] || id=$id.none; [ -s "$CLUSTERS_SECRETS/$word" ] || word=$word.none
+  secret platform sign-in sign-in-realm "github-client-id=$id" portal-client-secret=portal/client portal-catalog-secret=portal/catalog
+  secret platform sign-in sign-in-vault "pavedroads_github=$word"
+  secret platform sign-in people-seed seed=sign-in/seed
+  before=$(portal_words)
+  secret platform openriti-control-plane openriti-portal backend-secret=portal/backend client-secret=portal/client catalog-client-secret=portal/catalog jenkins-api-key=portal/jenkins
+  if [ "$before" != "$(portal_words)" ] && k platform -n openriti-control-plane get deploy/backstage >/dev/null 2>&1; then      # the portal reads its secrets only when it starts
+    k platform -n openriti-control-plane rollout restart deploy/backstage
+  fi
+}
+
+# Is the image of "people" in our store? Asking is quicker than waiting for a pod that cannot start.
+people_image() {
+  local tag; tag=$(sed -n 's|.*image: ghcr.io/pavedroads/people:||p' sign-in/30-people.yaml)
+  curl -fsS -o /dev/null -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' "http://$FROM/v2/ghcr.io/pavedroads/people/manifests/${tag#*@}" 2>/dev/null ||
+    { echo "The image ghcr.io/pavedroads/people:$tag is not in the store of images. Until it is there nobody has an account"; return 1; }
+}
+
+start() {
+  prepare
+  if [ "${SIGN_IN_FILES_ONLY:-}" = yes ]; then
+    people_image || return 1
+    k platform apply -k sign-in
+    k platform -n sign-in scale deploy/people --replicas=0
+    k platform -n sign-in patch deploy/keycloak --patch-file sign-in/files-only.yaml
+    k platform -n sign-in rollout status deploy/keycloak --timeout=600s
+    return
+  fi
+  k platform apply -f sign-in/10-database.yaml
+  k platform -n sign-in wait cluster.postgresql.cnpg.io/sign-in-db --for=condition=Ready --timeout=600s
+  k platform apply -k sign-in
+  k platform -n sign-in rollout status deploy/keycloak --timeout=600s
+  if people_image; then
+    k platform -n sign-in rollout status deploy/people --timeout=180s || echo "people does not run yet. See its words: kubectl --context k3d-platform -n sign-in logs deploy/people"
+  fi
+}
+
+rights() { k platform apply -f sign-in/openriti-rights.yaml; }
+
+observer() {
+  k platform -n "$SIGNALS" patch deployment observer --patch-file sign-in/observer-token.yaml
+  k platform -n "$SIGNALS" rollout status deploy/observer --timeout=300s
+}
+
+settings() {
+  k platform apply -k sign-in
+  k platform -n sign-in delete job sign-in-settings --ignore-not-found
+  k platform apply -f sign-in/40-settings-job.yaml
+  k platform -n sign-in wait job/sign-in-settings --for=condition=Complete --timeout=300s || { k platform -n sign-in logs job/sign-in-settings --tail=40; return 1; }
+}
+
+case "${1:-start}" in start|rights|observer|settings) "${1:-start}" ;; *) echo "sign-in/up knows: rights, observer, settings, or nothing"; exit 3 ;; esac

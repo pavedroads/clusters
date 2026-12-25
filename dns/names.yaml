@@ -1,0 +1,34 @@
+# The names of Paved Roads inside the pods. DOOR is filled in by the script "up": each cluster knows the door by another address.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  pavedroads.server: |
+    pavedroads.localhost:53 {
+        errors
+        cache 30
+        template ANY ANY approve.pavedroads.localhost {
+            rcode NXDOMAIN
+        }
+        template IN A {
+            answer "{{ .Name }} 60 IN A DOOR"
+        }
+        template ANY ANY {
+            rcode NOERROR
+        }
+    }
+    pavedroads.internal:53 {
+        errors
+        cache 30
+        template IN A door.pavedroads.internal store.pavedroads.internal {
+            answer "{{ .Name }} 60 IN A DOOR"
+        }
+        template ANY ANY door.pavedroads.internal store.pavedroads.internal {
+            rcode NOERROR
+        }
+        template ANY ANY {
+            rcode NXDOMAIN
+        }
+    }

@@ -1,0 +1,24 @@
+# A pod can take all lines of a ConfigMap or Secret as settings (envFrom), and the rule on pods sees only the name of that object. So the lines are read here.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: sec-01-settings
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - {key: kubernetes.io/metadata.name, operator: NotIn, values: {{NOT_CELLS}}}
+    resourceRules:
+      - {apiGroups: [''], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [configmaps, secrets]}
+  validations:
+    - expression: "!object.?data.orValue({}).exists(name, name.matches('{{LOADS}}'))"
+      message: "SEC-01: a setting that makes the program load other code."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: sec-01-settings
+spec:
+  policyName: sec-01-settings
+  validationActions: [Deny]

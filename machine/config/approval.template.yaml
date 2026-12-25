@@ -1,0 +1,87 @@
+#cloud-config
+# What the machine for the approvals is given at its first start. KEYS is filled in by `machine up`.
+# On it: pave-approval, OpenBao and the check from outside. No Docker, and nothing else.
+users:
+  - name: demo
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: true
+    ssh_authorized_keys: [KEYS]
+ssh_pwauth: false
+disable_root: true
+manage_etc_hosts: false
+write_files:
+  - path: /etc/apt/apt.conf.d/60-updates
+    content: |
+      // Security updates every day, by the system itself. A restart waits for a person.
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      Unattended-Upgrade::Automatic-Reboot "false";
+  - path: /etc/systemd/system.conf.d/10-stop.conf
+    content: |
+      [Manager]
+      DefaultTimeoutStopSec=20s
+  # Inside a machine every name below "localhost" means the machine itself. So port 7080 of this machine is
+  # carried to the door, and http://api.pavedroads.localhost:7080 works here exactly as it does on a laptop.
+  - path: /etc/systemd/system/pave-door.socket
+    content: |
+      [Unit]
+      Description=Port 7080 here leads to the door between the machines
+      [Socket]
+      ListenStream=127.0.0.1:7080
+      ListenStream=[::1]:7080
+      [Install]
+      WantedBy=sockets.target
+  - path: /etc/systemd/system/pave-door.service
+    content: |
+      [Unit]
+      Description=Carries port 7080 to the door between the machines
+      Requires=pave-door.socket
+      After=pave-door.socket
+      [Service]
+      Type=notify
+      ExecStart=/usr/lib/systemd/systemd-socket-proxyd 10.213.7.2:7080
+      DynamicUser=yes
+      NoNewPrivileges=yes
+      ProtectSystem=strict
+      ProtectHome=yes
+  # Our store of images has a name of its own and speaks only TLS. Permits go there, through the door as well.
+  - path: /etc/hosts
+    append: true
+    content: "127.0.0.1 store.pavedroads.internal\n"
+  - path: /etc/systemd/system/pave-store.socket
+    content: |
+      [Unit]
+      Description=Port 443 here leads to our store of images
+      [Socket]
+      ListenStream=127.0.0.1:443
+      [Install]
+      WantedBy=sockets.target
+  - path: /etc/systemd/system/pave-store.service
+    content: |
+      [Unit]
+      Description=Carries port 443 to our store of images, through the door
+      Requires=pave-store.socket
+      After=pave-store.socket
+      [Service]
+      Type=notify
+      ExecStart=/usr/lib/systemd/systemd-socket-proxyd 10.213.7.2:7443
+      DynamicUser=yes
+      NoNewPrivileges=yes
+      ProtectSystem=strict
+      ProtectHome=yes
+  # The key comes from outside, in memory, as a systemd credential. OpenBao reads it as a file.
+  - path: /etc/systemd/system/openbao.service.d/10-key.conf
+    content: |
+      [Unit]
+      AssertPathExists=/run/credentials/@system/openbao.seal
+      [Service]
+      LoadCredential=openbao.seal
+      LimitCORE=0
+package_update: true
+package_upgrade: true
+packages: [unattended-upgrades, rsync, jq]
+runcmd:
+  - systemctl daemon-reload
+  - systemctl enable --now pave-door.socket pave-store.socket fstrim.timer
+  - touch /var/lib/machine-is-ready

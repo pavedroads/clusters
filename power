@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Switches the clusters off and on in the right order.
+#   ./power off   ./power on   ./power install      ("install": the machine does both by itself when it stops and starts)
+# A plain restart of Docker is not enough: the nodes come up, but the names in the pods stay broken until k3d itself starts the cluster.
+cd "$(dirname "$0")"; . ./lib.sh
+off() {
+  local all=() c
+  for c in "${CLUSTERS[@]}"; do mapfile -t -O "${#all[@]}" all < <(nodes "$c"); done
+  if [ ${#all[@]} -gt 0 ]; then docker stop -t 60 "${all[@]}" >/dev/null; fi       # k3d itself gives a node only 10 seconds
+  k3d cluster stop --all >/dev/null 2>&1 || true
+}
+case "${1:-}" in
+  off) off ;;
+  on) off; docker ps -aq --filter label=app=pavedroads | xargs -r docker start >/dev/null      # door, stores and whatever else "box" made
+      for c in "${CLUSTERS[@]}"; do k3d cluster start "$c"; done
+      for c in "${CLUSTERS[@]}"; do k "$c" wait node --all --for=condition=Ready --timeout=300s; k "$c" -n kube-system rollout status deploy/coredns --timeout=300s; done ;;
+  install) printf '[Unit]\nDescription=The three clusters of Paved Roads\nRequires=docker.service\nAfter=docker.service network-online.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nUser=%s\nEnvironment=KUBECONFIG=%s\nExecStart=%s/power on\nExecStop=%s/power off\nTimeoutStartSec=900\nTimeoutStopSec=100\n\n[Install]\nWantedBy=multi-user.target\n' \
+             "$(id -un)" "${KUBECONFIG:-$HOME/.kube/config}" "$PWD" "$PWD" | sudo tee /etc/systemd/system/clusters.service >/dev/null
+           sudo systemctl daemon-reload; sudo systemctl enable clusters.service ;;
+  *) sed -n '2,4p' "$0"; exit 3 ;;
+esac

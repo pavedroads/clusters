@@ -1,0 +1,38 @@
+# Cluster "production": two nodes, so that a call really travels from one machine to another. The network is Cilium, so k3s brings no network, no rules and no kube-proxy.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: production
+image: 127.0.0.1:5000/docker.io/rancher/k3s:v1.35.12-k3s1      # from our own store beside the clusters
+servers: 1
+agents: 1
+network: k3d-production          # "up" makes it first, so that our own store is there before the first image is asked for
+kubeAPI:
+  host: 127.0.0.1
+  hostIP: 127.0.0.1
+  hostPort: "6552"
+volumes:
+  - volume: ${CLUSTERS_SECRETS}/store-ca:/etc/pavedroads:ro      # the CA of the signed store, for containerd
+    nodeFilters: ["server:*", "agent:*"]
+options:
+  k3d:
+    wait: true
+    timeout: 300s
+    disableLoadbalancer: true
+  k3s:
+    extraArgs:
+      - {arg: "--flannel-backend=none", nodeFilters: ["server:*"]}
+      - {arg: "--disable-network-policy", nodeFilters: ["server:*"]}
+      - {arg: "--disable-kube-proxy", nodeFilters: ["server:*"]}
+      - {arg: "--disable=traefik", nodeFilters: ["server:*"]}
+      - {arg: "--disable=servicelb", nodeFilters: ["server:*"]}
+      - {arg: "--disable=metrics-server", nodeFilters: ["server:*"]}
+      - {arg: "--disable-helm-controller", nodeFilters: ["server:*"]}
+      - {arg: "--kubelet-arg=eviction-hard=memory.available<200Mi,imagefs.available<2%,nodefs.available<2%", nodeFilters: ["server:*", "agent:*"]}
+      - {arg: "--kubelet-arg=eviction-minimum-reclaim=imagefs.available=1%,nodefs.available=1%", nodeFilters: ["server:*", "agent:*"]}
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: false
+  runtime:
+    serversMemory: ${CAP_PRODUCTION_1}    # from sizes.list
+    agentsMemory: ${CAP_PRODUCTION_2}
