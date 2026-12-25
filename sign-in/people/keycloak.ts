@@ -1,12 +1,15 @@
 // The few things we ask of Keycloak's admin interface. Signs in with the pod's own short pass, so there is no secret.
 import { readFileSync } from 'node:fs'
-import type { Person } from './org.ts'
+import { onlyANumber, type Person } from './org.ts'
 import { standIn } from './stand-in.ts'
 
 export type Now = {
   id: string, name: string, enabled: boolean, number?: string
   groups: string[], mark?: string, putOut?: string
 }
+
+// Whoever was a guest does not become one of us because a line went away. It takes a team, a new line as a guest, or Security.
+export const WAS_GUEST = 'was a guest'
 
 const shown = (name: string) => {
   const [first, ...rest] = name.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1))
@@ -125,7 +128,7 @@ export class Keycloak {
       if (p.number) await this.#ask('POST', `/users/${now.id}/federated-identity/github`, { identityProvider: 'github', userId: p.number, userName: p.number })
       changed = true
     }
-    const enabled = !p.away && !now.putOut
+    const enabled = !p.away && (!now.putOut || (now.putOut === WAS_GUEST && !onlyANumber(p)))
     if (enabled !== now.enabled) {
       await this.#ask('PUT', `/users/${now.id}`, this.#said(p.name, enabled, now.mark, now.putOut))
       changed = true
@@ -147,7 +150,7 @@ export class Keycloak {
   async out(now: Now, putOut?: string) {
     await this.#ask('PUT', `/users/${now.id}`, this.#said(now.name, false, now.mark, putOut ?? now.putOut))
     await this.forget(now)
-    if (!putOut) for (const g of now.groups) await this.#ask('DELETE', `/users/${now.id}/groups/${await this.#group(g)}`)
+    if (!putOut || putOut === WAS_GUEST) for (const g of now.groups) await this.#ask('DELETE', `/users/${now.id}/groups/${await this.#group(g)}`)
   }
 
   async letBackIn(now: Now) {
