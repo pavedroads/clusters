@@ -2,8 +2,9 @@
 # Our portal in the place of OpenRiti's own. The step `engine` hands this file to OpenRiti's chart, with -f, as the last one.
 backstage:
   image:
-    repository: ghcr.io/pavedroads/portal
-    tag: 0.0.5@sha256:5c04414f6f1ab4876184ee23df3d4063a9535889cd72ca6d17217477f0184384
+    # From our signed store. The word before the @ is the commit of `pave` that it was made from. Only the digest counts.
+    repository: store.pavedroads.internal/pavedroads/portal
+    tag: 0b67443@sha256:6966e42224fbae2e2b90fe118ab92687a251d9fcf62be251ce9f5ecb387784e8
   podSecurityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
   containerSecurityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
   extraEnv:                                       # takes the place of the whole list in openriti/values-control-plane.yaml
