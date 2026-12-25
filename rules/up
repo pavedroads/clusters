@@ -3,6 +3,7 @@
 #   rules/up                     all steps, in order: warn, look, and only when nothing would be refused, refuse. Safe to run again
 #   rules/up try                 the rules refuse nothing and only warn, and "look" shows what they would refuse. For the days before. Stops where the check is on
 #   rules/up fence               Kyverno may talk to our store, to Kubernetes and to nobody else. Not part of "all steps": do it when everything works
+#   rules/up on nonprod          only this cluster: warn, look, and then refuse. The other two are neither asked nor changed
 #   rules/up off nonprod         takes the rules of one cluster away again. Kyverno stays. For the days of building only
 cd "$(dirname "$0")/.." || exit 1; . ./lib.sh
 STEPS=(kyverno rules)
@@ -103,6 +104,7 @@ fence() {
 
 alone up
 if [ "${1:-}" = off ]; then number "${2:-}" > /dev/null; files "$2"; k "$2" delete --ignore-not-found -f "$TMP/rules/$2"; echo "$2 starts everything again, also what nobody signed"; exit; fi
+if [ "${1:-}" = on ]; then number "${2:-}" > /dev/null; CLUSTERS=("$2"); rules; exit; fi
 if [ $# = 0 ]; then set -- "${STEPS[@]}"; fi
-for step; do [[ " ${STEPS[*]} try look fence " == *" $step "* ]] || { echo "no step $step. There are: ${STEPS[*]} try look fence, and off CLUSTER"; exit 3; }; done
+for step; do [[ " ${STEPS[*]} try look fence " == *" $step "* ]] || { echo "no step $step. There are: ${STEPS[*]} try look fence, and on CLUSTER, off CLUSTER"; exit 3; }; done
 for step; do printf '\n-- %s\n' "$step"; "$step"; done
