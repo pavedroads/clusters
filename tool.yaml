@@ -1,0 +1,7 @@
+# What the shared build makes and signs here: the name of each image, and the folder with its Dockerfile.
+images:
+  people: sign-in/people
+  letterbox: letterbox
+  outward: outward
+  look: look
+  by-hand: by-hand

@@ -53,18 +53,18 @@ test('a broken file holds up only its own partner', () => {
 })
 
 test('who calls is what the cluster says, and an old answer does not count for long', async () => {
-  let time = 0, asked = 0, broken = false, list = [endpoint('10.1.0.1', 'payouts', 'staging', 'sender')]
+  let time = 0, asked = 0, broken = false, list = [endpoint('192.0.2.1', 'payouts', 'staging', 'sender')]
   const who = whoIs(async () => { asked++; if (broken) throw new Error('silent'); return list }, () => time)
-  assert.deepEqual(await who('::ffff:10.1.0.1'), caller('payouts', 'staging'))
-  assert.equal(await who('10.1.0.2'), undefined)
-  await Promise.all([who('10.1.0.1'), who('10.1.0.1')])
+  assert.deepEqual(await who('::ffff:192.0.2.1'), caller('payouts', 'staging'))
+  assert.equal(await who('192.0.2.2'), undefined)
+  await Promise.all([who('192.0.2.1'), who('192.0.2.1')])
   assert.equal(asked, 1, 'a stranger who knocks all the time costs nothing')
-  list = [endpoint('10.1.0.1', 'refunds', 'staging', 'sender')]; time = 5_001
-  assert.equal((await who('10.1.0.1'))!.app, 'refunds', 'the address went to another app')
+  list = [endpoint('192.0.2.1', 'refunds', 'staging', 'sender')]; time = 5_001
+  assert.equal((await who('192.0.2.1'))!.app, 'refunds', 'the address went to another app')
   broken = true; time = 200_000
-  assert.equal((await who('10.1.0.1'))!.app, 'refunds', 'Kubernetes is silent for a while')
+  assert.equal((await who('192.0.2.1'))!.app, 'refunds', 'Kubernetes is silent for a while')
   time = 400_000
-  await assert.rejects(who('10.1.0.1'))
+  await assert.rejects(who('192.0.2.1'))
   assert.equal(callersIn([{ status: {} }, {}]).size, 0)
 })
 

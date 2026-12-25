@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# small-programs test|build : does it for each program that tool.yaml names
+# Nothing is compiled, Node runs our files as they are. "build" lays what belongs into the image beside the Dockerfile, in build/program:
+# the files that package.json names, and the packages that the program needs while it runs.
+set -euo pipefail
+cd "$(dirname "$0")"
+fetch() { npm ci --ignore-scripts --no-audit --no-fund "$@"; }
+mapfile -t folders < <(sed -n 's/^  [a-z-]*: //p' tool.yaml)
+for folder in "${folders[@]}"; do
+  printf '\n== %s\n' "$folder"
+  (
+    cd "$folder"
+    case ${1:-} in
+      test) fetch; npm run types; npm test ;;
+      build)
+        mapfile -t files < <(jq -r '.files[]' package.json)
+        rm -rf build; mkdir -p build/program
+        cp package.json package-lock.json "${files[@]}" build/program/
+        cd build/program; fetch --omit=dev ;;
+      *) echo "Say test or build."; exit 2 ;;
+    esac
+  )
+done

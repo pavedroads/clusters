@@ -7,8 +7,9 @@
   "type": "module",
   "engines": { "node": ">=26" },
   "scripts": {
-    "test": "node --test 'test/*.test.ts' 'stores/filler/test/*.test.ts'",
-    "types": "tsc -p tsconfig.json"
+    "test": "node --test 'test/*.test.ts' 'stores/filler/test/*.test.ts' && ./small-programs test",
+    "types": "tsc -p tsconfig.json",
+    "build": "./small-programs build"
   },
   "devDependencies": {
     "@pavedroads/specs": "github:pavedroads/specs#c6f409046953dfb47441ca5e530e70107f84c044",
