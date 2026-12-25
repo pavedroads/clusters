@@ -60,6 +60,11 @@ When the computer restarts, each virtual machine SHALL stop properly, and then e
 - **WHEN** the computer restarts at night
 - **THEN** 15 minutes later every page and app answers, and no run record is missing
 
+#### Scenario: Both nodes of production come back
+
+- **WHEN** production switches off, and its first node ends before the second
+- **THEN** nothing moves to the second one, and after the start each node carries what it carried before
+
 ### Requirement: The size is a list
 
 A list SHALL say how much memory each piece needs. A check SHALL refuse a list whose pieces together need more than the machine has: 22 GB for the clusters and what stands beside them. That is room for our five apps in Node: two copies of each and two releases at once in production, three apps at once in development. A piece that wants more than its line SHALL stop alone.
