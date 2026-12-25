@@ -19,3 +19,39 @@ spec:
       protocol: HTTP
       allowedRoutes:
         namespaces: {from: All}
+---
+# Before each call the gateway asks our small program `staff-door` who is there. Only a 200 lets the call go on, and no answer is a no.
+# The name that comes with the 200 takes the place of whatever a browser wrote into that header.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: GatewayExtension
+metadata: {name: staff-door, namespace: openriti-data-plane}
+spec:
+  extAuth:
+    httpService:
+      backendRef: {name: staff-door, port: 8080}
+      requestTimeout: 12s                     # only the last step of a sign-in takes longer than a moment
+      authorizationResponse:
+        headersToBackend: [x-pavedroads-person]
+    headersToForward: [cookie, accept, origin, sec-fetch-mode, sec-fetch-site]
+    failOpen: false
+    statusOnError: 503
+---
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata: {name: staff-door, namespace: openriti-data-plane}
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: gateway-staff}
+  extAuth:
+    extensionRef: {name: staff-door}
+---
+# At the public gateway nobody has signed in, so nobody can say there who they are.
+apiVersion: gateway.kgateway.dev/v1alpha1
+kind: TrafficPolicy
+metadata: {name: no-names-from-outside, namespace: openriti-data-plane}
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: gateway-default}
+  headerModifiers:
+    request:
+      remove: [x-pavedroads-person]

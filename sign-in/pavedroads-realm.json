@@ -279,6 +279,26 @@
       "optionalClientScopes": []
     },
     {
+      "clientId": "staff-door",
+      "name": "Pages for our own people",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://door.staff.development.pavedroads.localhost:7080/signed-in", "http://door.staff.staging.pavedroads.localhost:7080/signed-in", "http://door.staff.production.pavedroads.localhost:7080/signed-in"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://door.staff.development.pavedroads.localhost:7080/signed-out##http://door.staff.staging.pavedroads.localhost:7080/signed-out##http://door.staff.production.pavedroads.localhost:7080/signed-out"
+      },
+      "defaultClientScopes": ["basic", "profile", "groups"],
+      "optionalClientScopes": []
+    },
+    {
       "clientId": "portal",
       "name": "The portal",
       "enabled": true,

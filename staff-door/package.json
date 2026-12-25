@@ -1,0 +1,20 @@
+{
+  "name": "staff-door",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=26" },
+  "files": ["main.ts", "door.ts", "pages.ts", "words.ts", "sign-in.ts", "seal.ts"],
+  "scripts": {
+    "start": "node main.ts",
+    "test": "node --test test/*.test.ts",
+    "types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

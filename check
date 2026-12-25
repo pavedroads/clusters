@@ -30,6 +30,13 @@ for c in "${CLUSTERS[@]}"; do
   has "$c: every other name leads to the door" "$(ask "$c" nslookup portal.pavedroads.localhost)" "198.18.$(number "$c").250"
 done
 
+echo "== pages for our own people"
+for e in "${ENVIRONMENTS[@]}"; do is "$e: the door for our own people answers" "$(code "door.staff.$e" /health)" 200; done
+for c in "${PLANES[@]}"; do      # each page that stands there now, called without a sign-in and with a name that nobody checked
+  while read -r host; do is "$host asks for a sign-in" "$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H "Host: $host:$PORT" -H 'x-pavedroads-person: chloe-dubois' "http://127.0.0.1:$PORT/" || true)" 401; done \
+    < <(k "$c" get httproutes -A -l pavedroads.dev/open-to -o json | jq -r '.items[].spec.hostnames[]')
+done
+
 echo "== the links"
 for p in development staging production; do is "the link to $p stands" "$(k platform get clusterdataplane "$p" -o jsonpath='{.status.agentConnection.connected}')" true; done
 is "the link to the signals stands" "$(k platform get clusterobservabilityplane platform -o jsonpath='{.status.agentConnection.connected}')" true

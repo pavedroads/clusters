@@ -1,0 +1,63 @@
+# A practice page for the check: once open to Settlement, once to everybody of ours, once public. try.sh brings it and takes it away.
+# It answers with the name that the gateway tells it, and writes down each call that reaches it.
+apiVersion: v1
+kind: Namespace
+metadata: {name: practice-staff-door, labels: {pod-security.kubernetes.io/enforce: restricted}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: page, namespace: practice-staff-door}
+spec:
+  selector: {matchLabels: {app: page}}
+  template:
+    metadata: {labels: {app: page}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 1
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: page
+          image: IMAGE
+          command: [/nodejs/bin/node, -e]
+          args:
+            - |
+              require('node:http').createServer((call, answer) => {
+                const person = call.headers['x-pavedroads-person'] ?? 'nobody'
+                console.log(JSON.stringify({ method: call.method, address: call.headers.host + call.url, person }))
+                answer.setHeader('content-type', 'text/html')
+                answer.end(`<h1>Practice page</h1><p id="who">${person}</p><form method="post" action="/press"><button>Press</button></form>`)
+              }).listen(8080)
+          readinessProbe: {tcpSocket: {port: 8080}}
+          resources: {requests: {cpu: 5m, memory: 32Mi}, limits: {memory: 96Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: page, namespace: practice-staff-door}
+spec: {selector: {app: page}, ports: [{port: 8080}]}
+---
+# These two look like the routes that golden-paths makes (types/staff-1.0.0.yaml).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: team, namespace: practice-staff-door, labels: {pavedroads.dev/open-to: team-settlement}}
+spec:
+  parentRefs: [{name: gateway-staff, namespace: openriti-data-plane}]
+  hostnames: [practice-team.staff.development.pavedroads.localhost]
+  rules: [{backendRefs: [{name: page, port: 8080}]}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: staff, namespace: practice-staff-door, labels: {pavedroads.dev/open-to: staff}}
+spec:
+  parentRefs: [{name: gateway-staff, namespace: openriti-data-plane}]
+  hostnames: [practice-staff.staff.development.pavedroads.localhost]
+  rules: [{backendRefs: [{name: page, port: 8080}]}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: public, namespace: practice-staff-door}
+spec:
+  parentRefs: [{name: gateway-default, namespace: openriti-data-plane}]
+  hostnames: [practice-public.development.pavedroads.localhost]
+  rules: [{backendRefs: [{name: page, port: 8080}]}]

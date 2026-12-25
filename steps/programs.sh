@@ -16,6 +16,11 @@ what_pave_needs() { # nothing in pave-settings is secret
   secret platform pave records-copy id=files/records.name secret=files/records      # the copy of every run record goes there. The account can add, and take nothing away
 }
 
+key_of_the_staff_door() { # each cluster signs the cookies of its own people. A new key only means that everybody signs in once more
+  local c
+  for c in "${PLANES[@]}"; do key "staff-door/$c"; secret "$c" openriti-data-plane staff-door "key=staff-door/$c"; done
+}
+
 places() { # the clusters of a file
   local all; all=$(sed -n '1s/^# clusters: *//p' "$1")
   [ -n "$all" ] || { echo "$1: the first line has to say where it runs, such as \"# clusters: platform\"" >&2; return 1; }
@@ -32,6 +37,7 @@ ready() { # ready CLUSTER FILE: waits until everything in the file runs
 programs() {
   local f c all=()
   what_pave_needs
+  key_of_the_staff_door
   for f in programs/*.yaml; do [ "$f" = programs/portal.yaml ] || all+=("$f"); done      # the portal belongs to OpenRiti's chart: the step "engine" adds that file
   for f in "${all[@]}"; do for c in $(places "$f"); do k "$c" apply --server-side --force-conflicts -f "$f"; done; done
   outward/up      # without the files of its partners the way out is not ready
