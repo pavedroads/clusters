@@ -3,7 +3,7 @@
 backstage:
   image:
     repository: ghcr.io/pavedroads/portal
-    tag: 0.0.4@sha256:83a0afbf22274eb3f3effc191840451d384d1c905ca82cfe3f0b8905b3d0e057
+    tag: 0.0.5@sha256:5c04414f6f1ab4876184ee23df3d4063a9535889cd72ca6d17217477f0184384
   podSecurityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
   containerSecurityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
   extraEnv:                                       # takes the place of the whole list in openriti/values-control-plane.yaml
