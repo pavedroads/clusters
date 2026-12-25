@@ -154,8 +154,9 @@ test('a line is taken back by hand only, and only when it is gone from main', ()
   rmSync(folder, { recursive: true })
 })
 
-test('it runs in every cluster, and each one asks GitHub itself, each minute', () => {
-  const file = files.find(file => file.path === 'programs/blocked.yaml')!, source = objects(file).find(one => one.kind === 'GitRepository')
+test('it runs in every cluster, its figures are collected in every one, and each one asks GitHub itself, each minute', () => {
+  const file = files.find(file => file.path === 'programs/blocked.yaml')!, source = objects(file).find(one => one.kind === 'GitRepository'), monitor = objects(file).find(one => one.kind === 'PodMonitor')
+  assert.equal(monitor.metadata.labels.release, 'observability-metrics-prometheus')
   assert.match(file.text, /^# clusters: platform nonprod production\n/)
   assert.deepEqual([source.spec.url, source.spec.interval, source.spec.ref], ['https://github.com/pavedroads/guardrails', '1m', { branch: 'main' }])
 })

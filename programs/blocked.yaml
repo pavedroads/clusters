@@ -160,7 +160,10 @@ spec:
 # Its figures go to the platform like all others, and alarms/blocked.yaml looks at them there.
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
-metadata: {name: blocked, namespace: openriti-observability-plane}
+metadata:
+  name: blocked
+  namespace: openriti-observability-plane
+  labels: {release: observability-metrics-prometheus}      # without it the monitoring of "platform" passes it by. The two others take every one
 spec:
   namespaceSelector: {matchNames: [flux-system]}
   selector: {matchLabels: {app.kubernetes.io/name: blocked}}
