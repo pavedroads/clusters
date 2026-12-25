@@ -143,3 +143,10 @@ test('"machine bring" copies this repository, and never the folder with the priv
   assert.match(said, /is not the repository "clusters", so nothing was copied/)
   assert.doesNotMatch(calls(), /rsync/)
 })
+
+test('in every cluster a dead connection to GitHub is thrown away after its first timeout, also when "./up delivery" runs again', () => {
+  play('kubectl'); mkdirSync(join(here, 'flux'), { recursive: true }); writeFileSync(join(here, 'flux/controllers.yaml'), '')
+  const { status, said } = bash('. ./lib.sh; . steps/delivery.sh; FLUX_SUM=$(sha256sum < flux/controllers.yaml | cut -d" " -f1); delivery')
+  assert.equal(status, 0, said)
+  for (const cluster of ['platform', 'nonprod', 'production']) assert.match(calls(), new RegExp(`apply --server-side -f flux/controllers.yaml[\\s\\S]*kubectl --context k3d-${cluster} -n flux-system set env deployment/source-controller GODEBUG=http2client=0`))
+})

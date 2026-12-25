@@ -43,6 +43,7 @@ spec:
     metadata:
       labels: {app.kubernetes.io/name: people}
     spec:
+      terminationGracePeriodSeconds: 5      # it holds nothing that could get lost, and an order waits until the next one is there
       serviceAccountName: people
       automountServiceAccountToken: false
       securityContext:
