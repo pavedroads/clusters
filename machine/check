@@ -12,7 +12,8 @@ try() { timeout 4 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
 from() { docker exec "$1" timeout 4 bash -c "exec 3<>/dev/tcp/$2/$3" >/dev/null 2>&1; }
 open() { if from "$1" "$2" "$3"; then ok "$1 reaches $4"; else no "$1 does not reach $4"; fi; }
 shut() { if from "$1" "$2" "$3"; then no "$1 reaches $4"; else ok "$1 does not reach $4"; fi; }
-asks() { curl -s -o /dev/null -m 8 -w '%{http_code}' -H "Host: $1.pavedroads.localhost" "http://$2:7080/"; }
+# Who answers at the door for one of our names: `closed` when the door itself refuses, 000 when nobody does, else the number that whoever stands behind it gives.
+asks() { local all; all=$(curl -s -m 8 -w '\n%{http_code}' -H "Host: $1.pavedroads.localhost:7080" "http://$2:7080/"); if [[ $all == "This name is not for you."* ]]; then echo closed; else echo "${all##*$'\n'}"; fi; }
 refused() { docker exec "$1" nft list chain inet walls refuse | awk '{for (i = 1; i < NF; i++) if ($i == "packets") s += $(i + 1)} END {print s + 0}'; }
 
 router=$(ip -4 route show default | awk '{print $3; exit}')
@@ -25,7 +26,7 @@ is "our ports listen on 127.0.0.1 and ::1 only" \
   "127.0.0.1:2222 127.0.0.1:7080 [::1]:2222 [::1]:7080 "
 for a in 127.0.0.1 '[::1]'; do
   code=$(asks approve "$a")
-  if [[ $code =~ ^(000|421)$ ]]; then no "the entrance on $a does not lead to the approvals ($code)"; else ok "the entrance on $a leads to the approvals ($code)"; fi
+  if [[ $code =~ ^(000|closed)$ ]]; then no "the entrance on $a does not lead to the approvals ($code)"; else ok "the entrance on $a leads to the approvals ($code)"; fi
 done
 address=$(docker inspect -f '{{(index .NetworkSettings.Networks "pavedroads_approval-out").IPAddress}}' pavedroads-approval-walls-1)
 for p in 22 80 443 2222 7080 7081 7443 8200; do

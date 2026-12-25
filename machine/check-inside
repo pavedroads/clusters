@@ -9,7 +9,8 @@ no() { echo "BAD  $me: $*"; bad=1; }
 try() { timeout 6 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
 open() { if try "$1" "$2"; then ok "reaches $3"; else no "does not reach $3"; fi; }
 shut() { if try "$1" "$2"; then no "reaches $3"; else ok "does not reach $3"; fi; }
-asks() { curl -s -o /dev/null -m 8 -w '%{http_code}' -H "Host: $1.pavedroads.localhost" http://10.213.7.2:7080/; }
+# As in `check`: `closed` is the door's own refusal. The page behind it says 421 too, when it is called by a name that is not its own.
+asks() { local all; all=$(curl -s -m 8 -w '\n%{http_code}' -H "Host: $1.pavedroads.localhost:7080" http://10.213.7.2:7080/); if [[ $all == "This name is not for you."* ]]; then echo closed; else echo "${all##*$'\n'}"; fi; }
 
 open 1.1.1.1 443 "the internet"
 if curl -fsS -m 15 -o /dev/null https://github.com; then ok "reaches github.com by its name"; else no "does not reach github.com by its name"; fi
@@ -28,10 +29,10 @@ if [[ $me == clusters ]]; then other=10.213.7.4; else other=10.213.7.3; fi
 for p in 22 2222 7080; do shut "$other" "$p" "the other machine without the door, port $p"; done
 
 approve=$(asks approve) portal=$(asks portal)
-if [[ $approve == 421 ]]; then ok "the door does not lead to the approval page"; else no "the door leads to the approval page ($approve)"; fi
+if [[ $approve == closed ]]; then ok "the door does not lead to the approval page"; else no "the door leads to the approval page ($approve)"; fi
 if [[ $me == clusters ]]; then
-  if [[ $portal == 421 ]]; then ok "the door leads nowhere else"; else no "the door leads back to its own pages ($portal)"; fi
-elif [[ $portal =~ ^(000|421)$ ]]; then no "the door does not lead to the clusters ($portal)"; else ok "the door leads to the clusters ($portal)"; fi
+  if [[ $portal == closed ]]; then ok "the door leads nowhere else"; else no "the door leads back to its own pages ($portal)"; fi
+elif [[ $portal =~ ^(000|closed)$ ]]; then no "the door does not lead to the clusters ($portal)"; else ok "the door leads to the clusters ($portal)"; fi
 if [[ $me == clusters ]]; then shut 10.213.7.2 7443 "the way to the store that is only for the approvals"
 else
   store=$(curl -sk -m 8 -o /dev/null -w '%{http_code}' https://store.pavedroads.internal/v2/)
