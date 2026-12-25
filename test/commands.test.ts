@@ -14,6 +14,8 @@ beforeEach(() => {
   for (const file of files) cpSync(join(root, file.path), join(here, file.path), { recursive: true })
   for (const name of ['bin', 'home', 'secrets/store', 'files', 'signed']) mkdirSync(join(folder, name), { recursive: true })
   writeFileSync(join(folder, 'secrets/store/ca.crt'), 'one CA')
+  // lib.sh puts the folder of the real machine first. Here the played programs come first. It is written once, and not before each call: a program that still reads it would find it empty, and would then have no lock.
+  const lib = join(here, 'lib.sh'); writeFileSync(lib, readFileSync(lib, 'utf8').replace('export PATH=/srv/tools:$PATH', 'export PATH=$PATH'))
 })
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
@@ -21,9 +23,7 @@ afterEach(() => rmSync(folder, { recursive: true, force: true }))
 const play = (name: string, script = '') => { const file = join(folder, 'bin', name); writeFileSync(file, `#!/bin/bash\necho "${name} $*" >> "${folder}/calls"\n${script}\n`); chmodSync(file, 0o755) }
 const calls = () => existsSync(join(folder, 'calls')) ? readFileSync(join(folder, 'calls'), 'utf8') : ''
 const env = () => ({ PATH: `${folder}/bin:${process.env.PATH}`, HOME: join(folder, 'home'), TMPDIR: folder, CLUSTERS_SECRETS: join(folder, 'secrets'), COPIES: join(folder, 'files'), SIGNED_STORE: join(folder, 'signed'), PAVEDROADS_HOME: join(folder, 'home/pavedroads') })
-/** lib.sh puts the folder of the real machine first. Here the played programs come first. */
 const bash = (script: string, more: Record<string, string> = {}) => {
-  const lib = join(here, 'lib.sh'); writeFileSync(lib, readFileSync(lib, 'utf8').replace('export PATH=/srv/tools:$PATH', 'export PATH=$PATH'))
   const { status, stdout, stderr } = spawnSync('bash', ['-c', script], { cwd: here, encoding: 'utf8', env: { ...env(), ...more } })
   return { status, said: stdout + stderr }
 }
