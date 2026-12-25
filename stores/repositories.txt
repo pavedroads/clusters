@@ -20,3 +20,4 @@ pavedroads/look
 pavedroads/look-door
 pavedroads/by-hand
 pavedroads/blocked
+pavedroads/staff-door
