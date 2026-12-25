@@ -17,7 +17,7 @@ The platform cluster SHALL hold Pave with the key service of its App, the sign-i
 
 ### Requirement: The link goes out, and can do little
 
-The links of non-production and production SHALL be opened from inside, so nobody outside reaches their Kubernetes. Over it the platform can make, change and end cells, and hand in a secret value sealed for this cluster. It MUST NOT read a secret or a line of a log, delete a database or files, change a part of the cluster, or give itself a right.
+The links of non-production and production SHALL be opened from inside, so nobody outside reaches their Kubernetes. Over it the platform can make, change and end cells, and hand in a secret value sealed for this cluster. It MUST NOT read a secret or a line of a log, change a part of the cluster, give itself a right, or delete a database or files in production. In non-production it can delete them, because a test copy goes with its pull request.
 
 #### Scenario: Somebody holds the platform cluster
 
