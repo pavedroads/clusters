@@ -36,9 +36,9 @@ spec:
           .map(c, c.image)
   validations:
     - expression: variables.added.all(i, i == '{{LOOK}}')
-      message: "SEC-01: nothing may be added to a running program, except our tool for a look. Ask with: pave app look"
+      message: "SEC-01: nothing may be added to a running program, except our tool for a look. Ask with: pave access request"
     - expression: variables.added.all(i, verifyAttestationSignatures(i, attestations.permit, [attestors.approval]) > 0)
-      message: "SEC-01: nobody agreed to this look. Ask with: pave app look"
+      message: "SEC-01: nobody agreed to this look. Ask with: pave access request"
     - expression: >-
         variables.added.all(i, cel.bind(p, extractPayload(i, attestations.permit).predicate,
           p.person != '' && p.image == parseImageReference(i).digest()

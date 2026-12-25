@@ -41,3 +41,13 @@ test('a program of ours without a digest is refused', () => {
   assert.throws(() => ours([file('ghcr.io/pavedroads/letterbox:1.0.0')], 'production', ['openbao']), /named by its digest/)
   assert.deepEqual(ours([file(`ghcr.io/pavedroads/letterbox@sha256:${'0'.repeat(64)}`)], 'platform', ['openbao']), { startImages: [], named: [] })
 })
+
+test('the door for looks knows the same tool and the same key as the last check', () => {
+  const door = text('programs/look-door.yaml'), tools = [...door.matchAll(/\S+\/pavedroads\/look@sha256:[0-9a-f]{64}/g)].map(hit => hit[0].replace(/^["']/, ''))
+  for (const cluster of ['nonprod', 'production']) for (const tool of tools) assert.equal(tool, values(cluster).look, `${cluster}: another tool`)
+  assert.equal(tools.length, 2)
+  assert.equal(/permit\.pub: \|\n((?: {4}.*\n)+)/.exec(door)![1]!.replace(/^ {4}/gm, ''), key.trimEnd() + '\n')
+  const role = parseAllDocuments(door).map(one => one.toJS()).find(one => one.kind === 'ClusterRole')
+  assert.deepEqual(role.rules.flatMap((rule: any) => rule.resources.map((what: string) => `${what}: ${rule.verbs.join(', ')}`)), ['namespaces: list', 'pods: get, list', 'pods/ephemeralcontainers: patch', 'pods/attach: get, create'], 'no command in an app, no secret, no lines of an app')
+  for (const cluster of ['nonprod', 'production']) { assert.ok(values(cluster).platform.includes('look-door')); assert.ok(values(cluster).named.includes(/look-door@(sha256:[0-9a-f]{64})/.exec(door)![1]!)) }
+})
