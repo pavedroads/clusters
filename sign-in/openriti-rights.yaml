@@ -1,5 +1,6 @@
 # Who may do what in OpenRiti. The groups come from the team files, through the sign-in. Nobody makes, changes or removes anything here by hand.
 # Engineer and approver are equal in OpenRiti: what an approver may do more stands in pave-approval.
+# Product reads no lines, as in Pave. So a team stands here twice, as its engineers and as its approvers, and never as the whole team.
 apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRole
 metadata: {name: look-around}
@@ -43,7 +44,7 @@ apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRole
 metadata: {name: read-signals}
 spec:
-  description: Lines, figures, traces and alarms of an app. Given for the apps of the own team, and to whoever is on call.
+  description: Lines, figures, traces and alarms of an app. Given to who works on it, and to whoever is on call.
   actions:
     - "logs:view"
     - "events:view"
@@ -93,7 +94,18 @@ apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata: {name: team-checkout}
 spec:
-  entitlement: {claim: groups, value: checkout}
+  entitlement: {claim: groups, value: checkout-engineer}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads, project: payments}
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads, project: refunds}
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata: {name: approvers-checkout}
+spec:
+  entitlement: {claim: groups, value: checkout-approver}
   roleMappings:
     - roleRef: {kind: ClusterAuthzRole, name: read-signals}
       scope: {namespace: pavedroads, project: payments}
@@ -104,7 +116,18 @@ apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata: {name: team-settlement}
 spec:
-  entitlement: {claim: groups, value: settlement}
+  entitlement: {claim: groups, value: settlement-engineer}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads, project: ledger}
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads, project: payouts}
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata: {name: approvers-settlement}
+spec:
+  entitlement: {claim: groups, value: settlement-approver}
   roleMappings:
     - roleRef: {kind: ClusterAuthzRole, name: read-signals}
       scope: {namespace: pavedroads, project: ledger}
@@ -115,7 +138,16 @@ apiVersion: openriti.dev/v1alpha1
 kind: ClusterAuthzRoleBinding
 metadata: {name: team-merchants}
 spec:
-  entitlement: {claim: groups, value: merchants}
+  entitlement: {claim: groups, value: merchants-engineer}
+  roleMappings:
+    - roleRef: {kind: ClusterAuthzRole, name: read-signals}
+      scope: {namespace: pavedroads, project: merchant-app}
+---
+apiVersion: openriti.dev/v1alpha1
+kind: ClusterAuthzRoleBinding
+metadata: {name: approvers-merchants}
+spec:
+  entitlement: {claim: groups, value: merchants-approver}
   roleMappings:
     - roleRef: {kind: ClusterAuthzRole, name: read-signals}
       scope: {namespace: pavedroads, project: merchant-app}
