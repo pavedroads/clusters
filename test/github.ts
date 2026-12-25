@@ -2,10 +2,13 @@
 // Nothing here is weaker than the real thing: the program of the clusters looks at every signature, only that it trusts our keys instead of Sigstore's.
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import { MANIFEST, EMPTY, BUNDLE, asDocument, type Registry } from '../stores/filler/registry.ts'
+import { buildHome } from '../words.js'
 
 /** What GitHub knows about one run. Whatever is left out is as in a build of `main` by our shared build. */
 export type Run = { repository: string, number?: string, ref?: string, trigger?: string, owner?: string, signer?: string, runner?: string, says?: { repository?: string, ref?: string } }
 
+const BUILD_RECORD = 'https://slsa.dev/provenance/v1'
+export type Said = { type: string, predicate: object }
 const sha256 = (data: Buffer | string) => createHash('sha256').update(data).digest()
 const base64 = (data: Buffer | string) => Buffer.from(data).toString('base64')
 const spki = (key: KeyObject): Buffer => key.export({ type: 'spki', format: 'der' })
@@ -31,7 +34,9 @@ const body = ({ by, to, key, from, until, extensions }: Wants) => list(der(0xa0,
 const certificate = (wants: Wants) => { const inner = body(wants); return list(inner, WITH_SHA384, bits(sign('sha384', inner, wants.by.key))) }
 
 const ISSUER = 'https://token.actions.githubusercontent.com', GITHUB = 'https://github.com/'
-export const OWNER = '372887418', NUMBER = '1106600017', SHARED_BUILD = `${GITHUB}pavedroads/workflows/.github/workflows/app.yml@refs/tags/`
+export const OWNER = '372887418', NUMBER = '1106600017'
+/** How a version of our shared build signs: with the name that its repository had then. */
+export const sharedBuild = (version: string, home = buildHome(version), file = 'app.yml') => `${GITHUB}pavedroads/${home}/.github/workflows/${file}@refs/tags/${version}`
 
 /** A signer with fresh keys. `root` is what the last check has to trust, in the form of rules/trust/trusted_root.json. */
 export function github(version: string) {
@@ -43,7 +48,7 @@ export function github(version: string) {
   let line = 1000
 
   /** The certificate of one run: ten minutes long, with everything GitHub says about the run, and the mark of the log of certificates. */
-  const forRun = ({ repository, number = NUMBER, ref = 'refs/heads/main', trigger = 'push', owner = OWNER, signer = SHARED_BUILD + version, runner = 'github-hosted' }: Run, key: KeyObject): Buffer => {
+  const forRun = ({ repository, number = NUMBER, ref = 'refs/heads/main', trigger = 'push', owner = OWNER, signer = sharedBuild(version), runner = 'github-hosted' }: Run, key: KeyObject): Buffer => {
     const home = `${GITHUB}${repository}`, ci = `${home}/.github/workflows/ci.yml@${ref}`, commit = sha256(repository).toString('hex').slice(0, 40), organisation = repository.split('/')[0]!
     const old: [number, string][] = [[1, ISSUER], [2, trigger], [3, commit], [4, 'ci'], [5, repository], [6, ref]]
     const fields: [number, string][] = [[8, ISSUER], [9, signer], [10, commit], [11, runner], [12, home], [13, commit], [14, ref], [15, number], [16, GITHUB + organisation], [17, owner], [18, ci], [19, commit], [20, trigger], [21, `${home}/actions/runs/1/attempts/1`], [22, 'public']]
@@ -57,17 +62,17 @@ export function github(version: string) {
     return certificate({ ...wants, extensions: [...extensions, extension('1.3.6.1.4.1.11129.2.4.2', octets(Buffer.concat([short(stamp.length + 2), short(stamp.length), stamp])))] })
   }
 
-  /** The build record of an image, signed and written into the log, as one file. `says` is for a record whose text says something else than its certificate. */
-  const record = (digest: string, run: Run): string => {
+  /** The build record of an image, signed and written into the log, as one file. `says` is for a record whose text says something else than its certificate. `other` is another statement in its place. */
+  const record = (digest: string, run: Run, other?: Said): string => {
     const own = keys('P-256'), leaf = forRun(run, own.publicKey), { repository, number = NUMBER, ref = 'refs/heads/main', trigger = 'push', owner = OWNER, says = {} } = run
     const statement = JSON.stringify({
-      _type: 'https://in-toto.io/Statement/v1', subject: [{ name: `ghcr.io/${repository}`, digest: { sha256: digest.slice(7) } }], predicateType: 'https://slsa.dev/provenance/v1',
-      predicate: {
+      _type: 'https://in-toto.io/Statement/v1', subject: [{ name: `ghcr.io/${repository}`, digest: { sha256: digest.slice(7) } }], predicateType: other?.type ?? BUILD_RECORD,
+      predicate: other?.predicate ?? {
         buildDefinition: {
           buildType: 'https://actions.github.io/buildtypes/workflow/v1', externalParameters: { workflow: { ref: says.ref ?? ref, repository: GITHUB + (says.repository ?? repository), path: '.github/workflows/ci.yml' } },
           internalParameters: { github: { event_name: trigger, repository_id: number, repository_owner_id: owner, runner_environment: 'github-hosted' } }
         },
-        runDetails: { builder: { id: SHARED_BUILD + version }, metadata: { invocationId: `${GITHUB}${repository}/actions/runs/1/attempts/1` } }
+        runDetails: { builder: { id: sharedBuild(version) }, metadata: { invocationId: `${GITHUB}${repository}/actions/runs/1/attempts/1` } }
       }
     })
     const type = 'application/vnd.in-toto+json', sig = base64(sign('sha256', Buffer.from(`DSSEv1 ${type.length} ${type} ${Buffer.byteLength(statement)} ${statement}`), own.privateKey)), envelope = { payload: base64(statement), payloadType: type, signatures: [{ sig }] }
@@ -93,11 +98,11 @@ export function github(version: string) {
 }
 
 /** Puts a record beside an image, the way GitHub does. */
-export async function attach(registry: Registry, repo: string, image: { digest: string, size: number }, bundle: string): Promise<string> {
+export async function attach(registry: Registry, repo: string, image: { digest: string, size: number }, bundle: string, type = BUILD_RECORD): Promise<string> {
   const put = async (data: string) => { const bytes = Buffer.from(data), digest = `sha256:${sha256(bytes).toString('hex')}`; await registry.putBlob(repo, digest, bytes.length, async () => bytes); return { digest, size: bytes.length } }
   const it = asDocument({
     schemaVersion: 2, mediaType: MANIFEST, artifactType: BUNDLE, config: { mediaType: EMPTY, ...await put('{}') }, layers: [{ mediaType: BUNDLE, ...await put(bundle) }], subject: { mediaType: MANIFEST, ...image },
-    annotations: { 'org.opencontainers.image.created': new Date().toISOString(), 'dev.sigstore.bundle.content': 'dsse-envelope', 'dev.sigstore.bundle.predicateType': 'https://slsa.dev/provenance/v1' }
+    annotations: { 'org.opencontainers.image.created': new Date().toISOString(), 'dev.sigstore.bundle.content': 'dsse-envelope', 'dev.sigstore.bundle.predicateType': type }
   } as { mediaType: string })
   await registry.putDocument(repo, it)
   return it.digest

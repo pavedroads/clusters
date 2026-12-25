@@ -1,7 +1,7 @@
 // node rules/render.ts <cluster>.json <folder with trusted_root.json and permit.pub> <out folder> <folder with build-versions.yaml and blocked.yaml> <the files of our own programs...>
 // Fills the templates for one cluster. What it can't read is an error, never left out.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { componentTypes, longestName, plain, programs, takenWords, tools } from "../words.js";
+import { buildHome, componentTypes, longestName, ourThings, plain, programs, takenWords, tools } from "../words.js";
 
 export type Values = {
   cluster: string; organisation: string; owner: string; store: string; environments: string[]; previews: boolean; onlyNamed: boolean;
@@ -13,7 +13,8 @@ const DIGEST = /^sha256:[0-9a-f]{64}$/, VERSION = /^v\d+\.\d+\.\d+$/, NAME = /^[
 export function render(template: string, v: Values, trustedRoot: string, permitKey: string): string {
   const all = (list: string[], rule: RegExp, what: string): string[] => list.map(x => { if (!rule.test(x)) throw new Error(`${what}: "${x}" does not fit`); return x; });
   const cel = (list: string[]): string => `[${list.map(x => `'${x}'`).join(", ")}]`;
-  const versions = (list: string[]): string => { if (list.length === 0) throw new Error("no allowed version"); return all(list, VERSION, "version").map(x => x.replaceAll(".", "\\.")).join("|"); };
+  // Each version of the shared build signs with the name that its repository had then.
+  const builds = (list: string[], file: string): string => { if (list.length === 0) throw new Error("no allowed version"); return all(list, VERSION, "version").map(x => `${buildHome(x)}/.github/workflows/${file}@refs/tags/${x}`.replaceAll(".", "\\.")).join("|"); };
   if (!/^\d+$/.test(v.owner)) throw new Error("owner is GitHub's number of the organisation");
   if (!/^[a-z0-9./-]+@sha256:[0-9a-f]{64}$/.test(v.look)) throw new Error("look: name and digest");
   if (!permitKey.startsWith("-----BEGIN PUBLIC KEY-----")) throw new Error("permit.pub is no public key");
@@ -21,9 +22,9 @@ export function render(template: string, v: Values, trustedRoot: string, permitK
   const fill: Record<string, string> = {
     ORG: all([v.organisation], NAME, "organisation")[0]!, OWNER: v.owner, STORE: all([v.store], NAME, "store")[0]!, STORE_PATTERN: v.store.replaceAll(".", "[.]"),
     START: JSON.stringify(all(v.start, NAME, "namespace")), PLATFORM: JSON.stringify(all(v.platform, NAME, "namespace")), NOT_CELLS: JSON.stringify([...v.start, ...v.platform]),
-    APP_VERSIONS: versions(v.appVersions), TOOL_VERSIONS: versions(v.toolVersions), TRUSTED_ROOT: JSON.stringify(root), PERMIT_KEY: JSON.stringify(permitKey),
+    APP_BUILDS: builds(v.appVersions, "app.yml"), TOOL_BUILDS: builds(v.toolVersions, "tool.yml"), TRUSTED_ROOT: JSON.stringify(root), PERMIT_KEY: JSON.stringify(permitKey),
     ENVIRONMENTS: JSON.stringify(cel(all(v.environments, NAME, "environment"))), ENVIRONMENT: v.environments[0] ?? "none", PREVIEWS: String(v.previews), NAMED: JSON.stringify(cel(all(v.named, DIGEST, "named"))), ONLY_NAMED: String(v.onlyNamed),
-    BLOCKED: cel(all(v.blocked, DIGEST, "blocked")), START_IMAGES: JSON.stringify(cel(v.startImages)), STARTS: JSON.stringify(cel(all(v.starts, /^[a-z0-9.-]+( [A-Za-z0-9._/=-]+)+$/, "starts"))), LOOK: v.look, LOADS, TYPES: componentTypes.join("|"), LONGEST: String(longestName), NOT_APPS: cel([...takenWords, ...tools, ...plain, ...programs]), MOUNTS: cel(v.mounts), MOUNTS_WORDS: v.mounts.join(" and "),
+    BLOCKED: cel(all(v.blocked, DIGEST, "blocked")), START_IMAGES: JSON.stringify(cel(v.startImages)), STARTS: JSON.stringify(cel(all(v.starts, /^[a-z0-9.-]+( [A-Za-z0-9._/=-]+)+$/, "starts"))), LOOK: v.look, LOADS, TYPES: componentTypes.join("|"), LONGEST: String(longestName), NOT_APPS: cel([...takenWords, ...tools, ...plain, ...ourThings, ...programs]), MOUNTS: cel(v.mounts), MOUNTS_WORDS: v.mounts.join(" and "),
   };
   const out = template.replace(/\{\{([A-Z_]+)\}\}/g, (_, name: string) => fill[name] ?? (() => { throw new Error(`no value for ${name}`); })());
   return out;

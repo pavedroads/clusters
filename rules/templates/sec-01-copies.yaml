@@ -33,7 +33,8 @@ spec:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
-              subject: https://github.com/{{ORG}}/images/.github/workflows/copy.yml@refs/heads/main
+              # The signatures of before say images. That goes as soon as every copy has a new one. One line for both, because Kyverno takes no second identity.
+              subjectRegExp: '^https://github\.com/{{ORG}}/(platform-)?images/\.github/workflows/copy\.yml@refs/heads/main$'
           additionalExtensions:
             sourceRepositoryOwnerIdentifier: '{{OWNER}}'
             sourceRepositoryRef: refs/heads/main
@@ -46,7 +47,7 @@ spec:
       expression: {{NAMED}}
   validations:
     - expression: variables.mine.all(i, verifyAttestationSignatures(i, attestations.copy, [attestors.images]) > 0)
-      message: "SEC-01: this is not our copy. Only a copy made by the images repository starts."
+      message: "SEC-01: this is not our copy. Only a copy that our own workflow made starts."
     - expression: >-
         variables.mine.all(i, cel.bind(c, extractPayload(i, attestations.copy).predicate,
           c.use == 'as-is' && parseImageReference(i).repository() == '{{ORG}}/images/' + c.name))
