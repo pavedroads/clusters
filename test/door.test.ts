@@ -42,7 +42,7 @@ test('a flood from one address stops at the door with a sentence, and everybody 
   assert.deepEqual(more.seen, { 429: 3 })
   assert.match(more.says, new RegExp(`^Too many calls: more than ${allowed} in a minute`))
   assert.equal(more.after, '60')
-  assert.deepEqual((await calls('payments.staging', 1)).seen, { 429: 1 }, 'all public pages count together')
+  assert.deepEqual((await calls('payments.production', 1)).seen, { 503: 1 }, 'the next app goes on, also for this address')
   assert.equal(neighbour('merchant-app.production'), '503', 'another address goes on')
   await new Promise(done => setTimeout(done, 2_500))
   assert.deepEqual((await calls('merchant-app.production', 1)).seen, { 429: 1 }, 'a few seconds are not enough')
