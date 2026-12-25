@@ -11,6 +11,8 @@ pavedroads/images/seaweedfs
 pavedroads/images/rclone
 pavedroads/pave
 pavedroads/people
+pavedroads/agents
+pavedroads/agents-place
 pavedroads/portal
 pavedroads/letterbox
 pavedroads/outward
