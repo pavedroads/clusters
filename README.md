@@ -42,7 +42,7 @@ No computer for that? `npm ci && npm test` looks at every file here, with Node 2
 | `stores/` | our stores of images, and the program that brings our own images with their proofs |
 | `delivery/` | what Flux fetches from Git, and where an app can run |
 | `programs/` | our own programs, one file each, with exactly the rights it needs |
-| `alarms/` | when an alarm rings |
+| `alarms/` | when an alarm rings. `alarms/try` breaks one harmless thing in production, waits for its alarm, and mends it |
 | `copies/` | brings the copy of a database back beside the first one, compares every table, and says how long it took |
 | `rules/` | the last check before a program starts |
 | `letterbox/`, `outward/`, `look/`, `look-door/`, `by-hand/`, `blocked/`, `staff-door/`, `agents/` | small programs of ours that run in the clusters, each with a README |

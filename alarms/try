@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Does somebody notice when something breaks? Breaks one thing in "production" that harms nobody, waits until its alarm rings, keeps it broken a little, and mends it.
+#   alarms/try calls [APP]     every call to a program that nobody needs goes wrong. Its alarm is for APP, or for practice-letters
+#   alarms/try part            the letterbox of production has no copy. Nobody can set a secret value there meanwhile
+#   alarms/try figures         nobody sends the figures of production. No release there while it lasts
+# It stays broken for KEEP seconds after the alarm rings (180), so that the look from outside sees it twice. Whatever ends this program, the thing is mended.
+# Read the issue that opens, write into it that it was a trial, and see it close by itself.
+cd "$(dirname "$0")/.." || exit; . ./lib.sh
+what=${1:-} app=${2:-practice-letters} ns=dp-trial-of-alarms-production-00000000 keep=${KEEP:-180}
+say() { echo "$(date -u +%T) $*"; }
+image() { k production get deployments -A -l "openriti.dev/component=$1-api" -o json | jq -er '.items[0].spec.template.spec.containers[0].image'; }      # the practice apps run there already
+ringing() { curl -s -m 10 -H "Host: metrics.$ADDRESS:$PORT" "http://127.0.0.1:$PORT/api/v1/alerts" | jq -r '.data.alerts[] | select(.state == "firing" and .labels.cluster == "production") | [.labels.alertname, .labels.app, .labels.part] | join(" ")'; }
+
+case $what in
+  calls)
+    rings() { ringing | grep -q "^CallsFail $app "; }
+    mend_it() { k production delete namespace "$ns" --ignore-not-found --timeout=120s > /dev/null; }
+    break_it() {
+      local fails calls; fails=$(image practice-app); calls=$(image practice-caller)
+      sed "s|THE_APP|$app|g; s|THE_PLACE|$ns|g; s|IMAGE_THAT_FAILS|$fails|; s|IMAGE_THAT_CALLS|$calls|" alarms/try.yaml | k production apply -f - > /dev/null
+      k production -n "$ns" rollout status deployment --timeout=120s > /dev/null
+    } ;;
+  part)
+    rings() { ringing | grep -q '^PartNotReady  openbao/letterbox-production$'; }
+    mend_it() { k production -n openbao scale deployment/letterbox-production --replicas=1 > /dev/null; k production -n openbao rollout status deployment/letterbox-production --timeout=120s > /dev/null; }
+    break_it() { k production -n openbao scale deployment/letterbox-production --replicas=0 > /dev/null; } ;;
+  figures)
+    agent() { k production -n "$SIGNALS" patch prometheusagent openriti-prometheus-agent --type merge -p "{\"spec\":{\"replicas\":$1}}" > /dev/null; }
+    rings() { local all; all=$(ringing) && ! grep -q '^FiguresArrive ' <<< "$all"; }
+    mend_it() { agent null; }
+    break_it() { agent 0; } ;;
+  *) sed -n '3,7s/^# *//p' "$0"; exit 3 ;;
+esac
+
+until_it() { local s; for s in $(seq 0 5 900); do if "$@"; then echo "$s"; return; fi; sleep 5; done; echo "more than 900"; return 1; }
+quiet() { ! rings; }
+quiet || { echo "This alarm rings already, and nobody made it for a trial."; exit 1; }
+trap 'mend_it; rm -rf "${TMP:?}"' EXIT; trap 'exit 1' HUP INT TERM
+break_it; say "broken"
+say "the alarm rings after $(until_it rings) s"
+sleep "$keep"
+mend_it; say "mended"
+say "the alarm is quiet after $(until_it quiet) s. The issue closes by itself five minutes later."
