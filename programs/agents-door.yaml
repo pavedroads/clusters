@@ -60,7 +60,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: door
-          image: store.pavedroads.internal/pavedroads/agents@sha256:fa575308c91ed68bf570fa02c387c953e3de932047844d73faefd47f3fa36330
+          image: store.pavedroads.internal/pavedroads/agents@sha256:cd560a54861b1c671f690fd9a0867a05af65c9b5db281c292e9700230c493e1d
           args: [door]
           env:
             - {name: PAVE_ADDRESS, value: "http://pave-api.pave.svc.cluster.local:8080"}
