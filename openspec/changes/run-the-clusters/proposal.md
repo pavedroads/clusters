@@ -34,7 +34,7 @@ None. This is the first change.
 
 ## Impact
 
-- It leans on `platform-workflows/app-build` for signatures, `security-guardrails/rules` and `security-guardrails/approval` for rules and permits, `specs/cell-file` and `platform-archetypes/component-types` for what a cell is.
+- It leans on `platform-workflows/app-build` for signatures, `security-guardrails/rules` and `security-guardrails/approval` for rules and permits, `company-specs/cell-file` and `platform-archetypes/component-types` for what a cell is.
 - `platform-deployments`, `platform-cli/releases`, `security-scanning/look` and every app lean on it.
 - The demo needs one computer with Linux, Docker and KVM, and besides GitHub no outside service.
 - Two of four proofs have passed. The other two come first (`tasks.md`).

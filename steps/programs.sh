@@ -19,11 +19,11 @@ what_pave_needs() { # nothing in pave-settings is secret
   news_key
 }
 
-news_key() { # `org` locks for Pave what strangers may not read: who was in a team without a line, and each night a copy of the boards. A key that is there stays
+news_key() { # `company-org` locks for Pave what strangers may not read: who was in a team without a line, and each night a copy of the boards. A key that is there stays
   local key=$CLUSTERS_SECRETS/pave/news.pem
   [ -s "$key" ] || ( umask 077; mkdir -p "$(dirname "$key")"; openssl genpkey -algorithm X25519 -out "$key" )
   secret platform pave news-key key=pave/news.pem
-  printf 'org/settings/pave.pub has to be this, or Pave cannot open it:\n%s\n' "$(openssl pkey -in "$key" -pubout)"
+  printf 'company-org/settings/pave.pub has to be this, or Pave cannot open it:\n%s\n' "$(openssl pkey -in "$key" -pubout)"
 }
 
 key_of_the_staff_door() { # each cluster signs the cookies of its own people. A new key only means that everybody signs in once more

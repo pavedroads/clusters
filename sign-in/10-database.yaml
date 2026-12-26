@@ -1,4 +1,4 @@
-# Everybody comes back from `org` by themselves, but who was put out stands only here. So this one has copies too, the same as Pave's (programs/pave-db.yaml).
+# Everybody comes back from `company-org` by themselves, but who was put out stands only here. So this one has copies too, the same as Pave's (programs/pave-db.yaml).
 # They lie outside this cluster. The account can add one, and neither change nor delete one.
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore

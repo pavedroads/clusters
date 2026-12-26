@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The lock in front of every start, inside the cluster. It asks whether we built this, and in production whether somebody said yes to it here. The proofs stand in `specs/evidence`.
+The lock in front of every start, inside the cluster. It asks whether we built this, and in production whether somebody said yes to it here. The proofs stand in `company-specs/evidence`.
 
 ## ADDED Requirements
 
@@ -27,7 +27,7 @@ In every cluster, whenever a program starts or its image changes, the image SHAL
 
 ### Requirement: An app is known by its repository
 
-The app of an image SHALL be the one whose repository made it: payments for `product-api-payments` (`specs/app-file`, "An app has one name, and its repository is called after it"). A name that no app can have SHALL count for nobody. Three programs read such a name here: the shared words, this rule, which has the form written down a second time, and the filler. `test/names.ts` holds some eighty names with the right answer, and all three SHALL give it.
+The app of an image SHALL be the one whose repository made it: payments for `product-api-payments` (`company-specs/app-file`, "An app has one name, and its repository is called after it"). A name that no app can have SHALL count for nobody. Three programs read such a name here: the shared words, this rule, which has the form written down a second time, and the filler. `test/names.ts` holds some eighty names with the right answer, and all three SHALL give it.
 
 #### Scenario: The repository has the longer name
 
@@ -69,7 +69,7 @@ In production the permit SHALL name this app, this environment and this image, w
 
 ### Requirement: What others built starts as our copy
 
-An image that we did not build, such as the database, SHALL start only with our statement that it is our copy and may run as it is (`as-is` in `specs/image-file`). A bare base starts nowhere. The signed package of `platform-clusters/delivery` says which copies production takes, how each may start, and where our own tools may.
+An image that we did not build, such as the database, SHALL start only with our statement that it is our copy and may run as it is (`as-is` in `company-specs/image-file`). A bare base starts nowhere. The signed package of `platform-clusters/delivery` says which copies production takes, how each may start, and where our own tools may.
 
 #### Scenario: Straight from the maker
 

@@ -25,6 +25,8 @@ export const NAMES: Name[] = [
   ['product-api-payments\n', undefined], ['evil\nproduct-api-payments', undefined], [' product-api-payments', undefined], ['product-api-payments ', undefined], ['product-api-payments.x', undefined], ['product-api-payments-', undefined], ['product-api--payments', undefined], ['product_api_payments', undefined], ['product-api-9lives', undefined],
   // Too long.
   [`product-api-${x(21)}`, undefined], [x(21), undefined],
+  // It begins like a repository of ours, and no app does.
+  ['product-api-company-letters', undefined], ['product-api-platform-letters', undefined], ['product-api-security-letters', undefined], ['company-letters', undefined], ['company-org', undefined],
   // Ours, or a word that every map of JavaScript knows.
   ['product-api-pave', undefined], ['product-api-people', undefined], ['product-api-org', undefined], ['app-api-pave', undefined], ['pave', undefined], ['product-api-constructor', undefined],
 ]

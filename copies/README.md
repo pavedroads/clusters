@@ -64,7 +64,7 @@ Without `keep` the same command is the exercise: it brings the copy back beside 
 
 ## The copies stop, or you want one now
 
-A whole copy comes each night by itself. `copies/now CLUSTER NAMESPACE DATABASE` makes one at once: when the last one failed, or before something risky. The database goes on working. When changes no longer leave, an alarm calls somebody after a quarter of an hour: [the copies of a database stop](https://pavedroads.github.io/handbook/alarms/copies-stopped/).
+A whole copy comes each night by itself. `copies/now CLUSTER NAMESPACE DATABASE` makes one at once: when the last one failed, or before something risky. The database goes on working. When changes no longer leave, an alarm calls somebody after a quarter of an hour: [the copies of a database stop](https://pavedroads.github.io/company-handbook/alarms/copies-stopped/).
 
 ## Seen, on 25 December 2026
 

@@ -132,7 +132,7 @@ describe('whose image is it', { skip }, () => {
   })
 
   test('the rule and the shared words name the same app', async () => {
-    const parts = ['payments', 'merchant-app', 'app', 'apps', 'api', 'web-shop', 'k3s', 'k3s-1', 'team', 'teams', 'team-x', 'door', 'doors', 'a', 'a-1', '1-a', 'a--b', 'pave', 'paved', 'x'.repeat(20), 'x'.repeat(21), `${'x'.repeat(18)}-y`, `${'x'.repeat(19)}-y`]
+    const parts = ['payments', 'merchant-app', 'app', 'apps', 'api', 'web-shop', 'k3s', 'k3s-1', 'team', 'teams', 'team-x', 'company-x', 'platform-x', 'security-x', 'companies', 'door', 'doors', 'a', 'a-1', '1-a', 'a--b', 'pave', 'paved', 'x'.repeat(20), 'x'.repeat(21), `${'x'.repeat(18)}-y`, `${'x'.repeat(19)}-y`]
     const names = ['product', 'team', 'api', 'app', 'product-api', 'product-web', 'product-worker', 'product-job', 'product-custom', 'product-service', 'product-product', 'product-app', 'app-api', 'app-web', 'app-product'].flatMap(front => parts.map(part => `${front}-${part}`))
     const answers = await judge('nonprod', names.map(name => { const app = name.replace(/^(product|app)-[a-z]+-/, ''), number = numbers[app]; return [from(name, number ? { number } : {}), cell(app, 'staging')] }))
     assert.deepEqual(names.filter((_, n) => answers[n] === ''), names.filter(name => { const app = appOf(name); return app && (name.startsWith('product-') || Object.hasOwn(six, app)) }))

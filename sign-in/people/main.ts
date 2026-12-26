@@ -1,4 +1,4 @@
-// Every 30 seconds: did main of `org` move? Then bring the sign-in in step. Every ten minutes compare all, moved or not.
+// Every 30 seconds: did main of `company-org` move? Then bring the sign-in in step. Every ten minutes compare all, moved or not.
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
@@ -9,7 +9,7 @@ import { headOf, untar, whatOrgSays } from './org.ts'
 import { bringInStep } from './step.ts'
 
 const env = (name: string, otherwise?: string) => process.env[name] ?? otherwise ?? (() => { throw new Error(`${name} is not set`) })()
-const org = env('ORG', 'pavedroads/org')
+const org = env('ORG', 'pavedroads/company-org')
 const seed = readFileSync(env('SEED_FILE'), 'utf8').trim()
 const keycloak = new Keycloak(env('REALM', 'http://keycloak.sign-in.svc.cluster.local:8080/realms/pavedroads'), env('PASS_FILE', '/var/run/secrets/sign-in/token'), seed)
 const state = { commit: '', looked: 0, compared: 0, problems: [] as string[] }

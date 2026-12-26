@@ -1,6 +1,6 @@
 # look-door
 
-Somebody may look inside a running app for an hour, after somebody else agreed ([how it feels](https://pavedroads.github.io/handbook/do/look-inside-production/)). The platform cluster can't open anything in production, and that stays so. This small program stands in the cluster of the apps instead, one in `nonprod` and one in `production`, and fetches such orders from Pave. Nobody can call it.
+Somebody may look inside a running app for an hour, after somebody else agreed ([how it feels](https://pavedroads.github.io/company-handbook/do/look-inside-production/)). The platform cluster can't open anything in production, and that stays so. This small program stands in the cluster of the apps instead, one in `nonprod` and one in `production`, and fetches such orders from Pave. Nobody can call it.
 
 Every second it asks Pave: who may look where? Then, for each look:
 

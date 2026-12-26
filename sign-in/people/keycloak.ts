@@ -16,7 +16,7 @@ const shown = (name: string) => {
   return { firstName: first, lastName: rest.join(' ') }
 }
 
-/** Whoever Security put out stays out, whatever the line in `org` says. A guest whose time is over needs a team, or a new line as a guest. */
+/** Whoever Security put out stays out, whatever the line in `company-org` says. A guest whose time is over needs a team, or a new line as a guest. */
 const comesIn = (p: Person, putOut?: string) => !p.away && (!putOut || (putOut === WAS_GUEST && !onlyANumber(p)))
 
 // The whole account of one person, as Keycloak takes it.

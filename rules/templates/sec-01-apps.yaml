@@ -80,7 +80,7 @@ spec:
         !variables.preview
         || variables.mine.all(i, verifyAttestationSignatures(i, attestations.record, [attestors.preview]) > 0)
       message: "SEC-01: no build record of ours for a pull request. Only the image of that pull request starts in its preview."
-    # The record says which repository it was, and for a preview which pull request. The app is what stands behind product-<type>- there: payments for product-api-payments, as `appOf` in `specs` says it too.
+    # The record says which repository it was, and for a preview which pull request. The app is what stands behind product-<type>- there: payments for product-api-payments, as `appOf` in `company-specs` says it too.
     # The name of the cell says who may run there: dp-<organisation>-<app>-<environment>-<8 characters>, cut and hashed the way OpenRiti does it.
     - expression: >-
         variables.mine.all(i, cel.bind(built, extractPayload(i, attestations.record).predicate.buildDefinition, cel.bind(w, built.externalParameters.workflow,
@@ -88,7 +88,7 @@ spec:
           && w.ref.matches(variables.preview ? '^refs/pull/[0-9]+/merge$' : '^refs/heads/main$')
           && cel.bind(repository, w.repository.substring(variables.home.size()),
             cel.bind(app, repository.matches('^(product|app)-({{TYPES}})-[a-z][a-z0-9]*(-[a-z0-9]+)*$') ? repository.split('-', 3)[2] : repository,
-              app.size() <= {{LONGEST}} && !app.matches('^(team|product|app)-') && !(app in {{NOT_APPS}})
+              app.size() <= {{LONGEST}} && !app.matches('^(team|product|app|company|platform|security)-') && !(app in {{NOT_APPS}})
               && (app in variables.before ? variables.before[app] == built.internalParameters.github.repository_id : repository.startsWith('product-'))
               && cel.bind(place, app + (variables.preview ? '-pr-' + w.ref.split('/')[2] : ''),
                 (variables.preview ? ['preview'] : variables.places).exists(e,

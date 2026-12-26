@@ -1,6 +1,6 @@
 # What our store brings from GitHub's registry beside the apps: our copies of what others built, and our own programs. One a line.
 # Only images with a signed record come, each with all its proofs. The list is read again every minute.
-# An app needs no line: the filler reads in `org` which repository it has. What product-api-payments makes lies here as pavedroads/payments, and so does what was built under an older name of that repository.
+# An app needs no line: the filler reads in `company-org` which repository it has. What product-api-payments makes lies here as pavedroads/payments, and so does what was built under an older name of that repository.
 pavedroads/images/postgres-18
 pavedroads/images/cnpg
 pavedroads/images/barman-cloud

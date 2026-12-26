@@ -17,7 +17,7 @@ Lines, processor, memory and what the cost is counted from SHALL be there from a
 
 ### Requirement: Who did what is a line too
 
-Who did what in Kubernetes, the stores of keys and secrets, the sign-in and GitHub, and each sign-in through SSH, SHALL be a line, kept for a year. The sign-in of a strong account SHALL raise the alarm for the other person (`org/strong-accounts`).
+Who did what in Kubernetes, the stores of keys and secrets, the sign-in and GitHub, and each sign-in through SSH, SHALL be a line, kept for a year. The sign-in of a strong account SHALL raise the alarm for the other person (`company-org/strong-accounts`).
 
 #### Scenario: Tom mends the machine at night
 
@@ -50,7 +50,7 @@ Other lines and traces SHALL be deleted after 30 days, in the small demo after 3
 #### Scenario: The auditor asks for September
 
 - **WHEN** in December the auditor asks for the lines of R-1077 in September
-- **THEN** the lines are gone, and `specs/run-record` still says who, what and when
+- **THEN** the lines are gone, and `company-specs/run-record` still says who, what and when
 
 ### Requirement: A blocked call explains itself
 
