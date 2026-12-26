@@ -44,7 +44,7 @@ The issue SHALL close five minutes after the trouble is over, and say how long i
 
 ### Requirement: Strangers read issues, and can write them
 
-An alarm for Security, or for one person such as the other holder of a strong account (`org/strong-accounts`), SHALL name them, and say in public only that the rest stands in the portal (`platform-pave/portal-pages`). Our programs SHALL believe only alarms that our Apps opened.
+An alarm for Security, or for one person such as the other holder of a strong account (`org/strong-accounts`), SHALL name them, and say in public only that the rest stands in the portal (`platform-cli/portal-pages`). Our programs SHALL believe only alarms that our Apps opened.
 
 #### Scenario: Tom opens the approval machine at 02:00
 

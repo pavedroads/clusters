@@ -53,7 +53,7 @@ A program SHALL get an answer only for the names that its app file opens, becaus
 
 ### Requirement: Encrypted, and the caller proves who it is
 
-Calls between cells SHALL be encrypted on their way between machines. The caller SHALL be known by a proof from the cluster, never by its address or what it says about itself. A pass from the cluster tells the called app who calls, so it can check each action itself (`platform-golden-paths/starter-code`). The called app shows no proof of its own: the network alone knows which program stands behind a name, and only the cluster can change that.
+Calls between cells SHALL be encrypted on their way between machines. The caller SHALL be known by a proof from the cluster, never by its address or what it says about itself. A pass from the cluster tells the called app who calls, so it can check each action itself (`platform-archetypes/starter-code`). The called app shows no proof of its own: the network alone knows which program stands behind a name, and only the cluster can change that.
 
 #### Scenario: Somebody says they are refunds
 
@@ -62,7 +62,7 @@ Calls between cells SHALL be encrypted on their way between machines. The caller
 
 ### Requirement: Calls are counted, shared out and never repeated
 
-The network SHALL count calls, failures and time for each component, caller and version, also when the app hangs. It SHALL share calls between two versions as `platform-pave/releases` asks, for callers inside and outside the cluster. It MUST NOT send a failed call a second time.
+The network SHALL count calls, failures and time for each component, caller and version, also when the app hangs. It SHALL share calls between two versions as `platform-cli/releases` asks, for callers inside and outside the cluster. It MUST NOT send a failed call a second time.
 
 #### Scenario: The first ten per cent
 

@@ -27,11 +27,11 @@ spec:
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
-metadata: {name: golden-paths, namespace: flux-system}
+metadata: {name: archetypes, namespace: flux-system}
 spec:
   interval: 1m
   timeout: 60s
-  url: https://github.com/pavedroads/platform-golden-paths
+  url: https://github.com/pavedroads/platform-archetypes
   ref: {branch: main}
   ignore: |
     /*

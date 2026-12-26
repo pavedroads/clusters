@@ -1,10 +1,10 @@
 # clusters: platform
-# The cell maker, a part of Pave (code: platform-pave/cells). It reads what Flux fetched and writes OpenRiti's objects. It gives nobody a right and reads no secret.
+# The cell maker, a part of Pave (code: platform-cli/cells). It reads what Flux fetched and writes OpenRiti's objects. It gives nobody a right and reads no secret.
 apiVersion: v1
 kind: ServiceAccount
 metadata: {name: pave-cells, namespace: flux-system}
 ---
-# Which archive Flux has: deployments, guardrails, golden-paths.
+# Which archive Flux has: archetypes, deployments, guardrails.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata: {name: pave-cells, namespace: flux-system}

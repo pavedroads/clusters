@@ -37,7 +37,7 @@ kind: Service
 metadata: {name: page, namespace: practice-staff-door}
 spec: {selector: {app: page}, ports: [{port: 8080}]}
 ---
-# These three look like the routes that platform-golden-paths makes (types/staff-1.0.0.yaml).
+# These three look like the routes that platform-archetypes makes (types/staff-1.0.0.yaml).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata: {name: team, namespace: practice-staff-door, labels: {pavedroads.dev/open-to: team-settlement}}
