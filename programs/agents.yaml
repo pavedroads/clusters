@@ -66,7 +66,7 @@ template:
     initContainers:
       # First it looks from inside whether this workspace is shut. One way is open? Then the task does not begin.
       - name: walls
-        image: store.pavedroads.internal/pavedroads/agents@sha256:cd560a54861b1c671f690fd9a0867a05af65c9b5db281c292e9700230c493e1d
+        image: store.pavedroads.internal/pavedroads/agents@sha256:01148d35c75edcebc80d24be01a729a3b2ab42683ef35e8f9904f50ea20f94fb
         args: [walls]
         env:
           - {name: PAVE_ADDRESS, valueFrom: {fieldRef: {fieldPath: "metadata.annotations['pavedroads.dev/pave']"}}}
@@ -79,7 +79,7 @@ template:
         securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
     containers:
       - name: task
-        image: store.pavedroads.internal/pavedroads/agents@sha256:cd560a54861b1c671f690fd9a0867a05af65c9b5db281c292e9700230c493e1d
+        image: store.pavedroads.internal/pavedroads/agents@sha256:01148d35c75edcebc80d24be01a729a3b2ab42683ef35e8f9904f50ea20f94fb
         args: [task]
         env:
           - {name: TASK, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
@@ -258,7 +258,7 @@ spec:
       securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: door
-          image: store.pavedroads.internal/pavedroads/agents@sha256:cd560a54861b1c671f690fd9a0867a05af65c9b5db281c292e9700230c493e1d
+          image: store.pavedroads.internal/pavedroads/agents@sha256:01148d35c75edcebc80d24be01a729a3b2ab42683ef35e8f9904f50ea20f94fb
           args: [model-door]
           env:
             - {name: MODEL_ADDRESS, value: "http://127.0.0.1:8081"}      # the stand-in below
@@ -283,7 +283,7 @@ spec:
             - {name: count, mountPath: /count}
         # Plays the model. It goes on the day there is a key.
         - name: stand-in
-          image: store.pavedroads.internal/pavedroads/agents@sha256:cd560a54861b1c671f690fd9a0867a05af65c9b5db281c292e9700230c493e1d
+          image: store.pavedroads.internal/pavedroads/agents@sha256:01148d35c75edcebc80d24be01a729a3b2ab42683ef35e8f9904f50ea20f94fb
           args: [stand-in]
           env:
             - {name: PORT, value: "8081"}

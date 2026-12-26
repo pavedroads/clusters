@@ -115,4 +115,4 @@ One command SHALL bring back the rules that stood in a cluster before the last c
 #### Scenario: The last check itself is dead
 
 - **WHEN** no copy of the last check runs any more in production, and none can be brought to life
-- **THEN** Mateo opens production with one command, everything starts again, and he closes it when the check lives
+- **THEN** Mateo opens production with one command, everything starts again, and Mateo closes it when the check lives
