@@ -2,9 +2,9 @@
 # Our portal in the place of OpenRiti's own. The step `engine` hands this file to OpenRiti's chart, with -f, as the last one.
 backstage:
   image:
-    # From our signed store. The word before the @ is the commit of `platform-cli` that it was made from. Only the digest counts.
+    # From our signed store. The word before the @ says which `platform-cli` it was made from: a version, or a commit when a person wrote this line. Only the digest counts.
     repository: store.pavedroads.internal/pavedroads/portal
-    tag: 6e553f6@sha256:783b0e2ef7ad4191011cb8f48d21bb6a189e13f57b1d4dd05ef791683a036ccf
+    tag: a662630@sha256:982789f61876878f23912648ea5d0759c61de02f40ecdfab1d1ce2dcd4a6a65d
   podSecurityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
   containerSecurityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
   extraEnv:                                       # takes the place of the whole list in openriti/values-control-plane.yaml
