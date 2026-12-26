@@ -8,7 +8,7 @@ It is made for Platform. Nobody who writes an app needs it: they use the portal,
 
 ## Try it
 
-You need a Linux computer with Docker and its `compose`, `rsync`, `curl`, an SSH client, `/dev/kvm`, 26 GB of free memory, 60 GB of free disk, and an hour. Nothing is installed on it, and what runs there goes on.
+You need a Linux computer with Docker and its `compose`, `rsync`, `curl`, an SSH client, `/dev/kvm`, 26 GB of free memory, 60 GB of free disk, and an hour. The two virtual machines have 14 threads together, and nobody has tried it on a computer with fewer. Nothing is installed on it, and what runs there goes on.
 
 ```
 mkdir -p ~/pavedroads/keys && cp ~/.ssh/id_ed25519.pub ~/pavedroads/keys/owner.pub      # your own public key: only you can open the spare copy of the next one
