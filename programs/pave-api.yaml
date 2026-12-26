@@ -112,7 +112,7 @@ spec:
             items:
               - {key: clusters.jwks.json, path: clusters.json}
               - {key: approval.jwks.json, path: approval.json}
-        # Opens what `org` locked for Pave. ./up programs makes it. Without it, news wait where they are.
+        # Opens what `company-org` locked for Pave. ./up programs makes it. Without it, news wait where they are.
         - name: news
           secret: {secretName: news-key, optional: true}
         - name: sign-in-pass

@@ -24,7 +24,7 @@ const short = (lines: Line[]): string[] => lines.map(({ from, to }) => `${from.s
 /** Every name that this repository has had leads to its app. */
 const each = (type: string, app: string): string[] => [`product-${type}-${app}`, `app-${type}-${app}`, app].map(name => `${name} to ${app}`);
 
-test("an app needs no line here: org names it, and every name that its repository has had leads to the app", () =>
+test("an app needs no line here: company-org names it, and every name that its repository has had leads to the app", () =>
   assert.deepEqual(short(apps(list, nobody)), [...each("api", "refunds"), ...each("web", "merchant-app"), ...each("api", "loyalty"), "payments to payments", "old-app to old-app"]));
 
 test("One list of names, and three answers: our store brings each one to the app that a person wrote down, and nothing for a name that is none", () => {
@@ -36,17 +36,17 @@ test("a line in another form of YAML is read too, and one that is not is said", 
   for (const form of forms) assert.deepEqual(short(apps(`platform-clusters: platform\n${form}\nproduct-api-loyalty: merchants\n`, nobody)), [...each("api", "refunds"), ...each("api", "loyalty")], form);
   const said: string[] = [];
   assert.deepEqual(short(apps("payments: checkout\n{product-api-refunds: checkout}\nNot A Name: x\n", line => said.push(line))), ["payments to payments"]);
-  assert.deepEqual(said, ["org has a line that this program can't read, so nothing comes for it: {product-api-refunds: checkout}", "org has a line that this program can't read, so nothing comes for it: Not A Name: x"]);
+  assert.deepEqual(said, ["company-org has a line that this program can't read, so nothing comes for it: {product-api-refunds: checkout}", "company-org has a line that this program can't read, so nothing comes for it: Not A Name: x"]);
 });
 
 test("a line that says it was another app brings nothing of that app", () =>
   assert.deepEqual(short(apps("product-api-evil: {team: merchants, was: app-api-payments}\nproduct-api-tool: {team: merchants, was: pave}\n", nobody)), [...each("api", "evil"), ...each("api", "tool")]));
 
-test("Two repositories for one app: nothing comes for it until org names one, and all others go on", () => {
+test("Two repositories for one app: nothing comes for it until company-org names one, and all others go on", () => {
   for (const [first, second, app] of [["product-api-loyalty", "product-web-loyalty", "loyalty"], ["product-api-payments", "app-api-payments", "payments"]]) {
     const said: string[] = [];
     assert.deepEqual(short(apps(`${first}: merchants\nproduct-api-refunds: checkout\n${second}: checkout\n`, line => said.push(line))), each("api", "refunds"));
-    assert.deepEqual(said, [`org names two repositories for ${app}, ${first} and ${second}, so nothing comes for it until one is left`]);
+    assert.deepEqual(said, [`company-org names two repositories for ${app}, ${first} and ${second}, so nothing comes for it until one is left`]);
   }
 });
 

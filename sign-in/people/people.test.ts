@@ -36,10 +36,10 @@ test('the answer of Git and a packed folder', () => {
   assert.equal(headOf(`001e# service=git-upload-pack\n00000153${sha} HEAD\0multi_ack\n003d${sha} refs/heads/main\n0000`), sha)
   assert.throws(() => headOf('nothing'))
   const folder = fresh('org-')
-  mkdirSync(join(folder, 'org-abc/teams'), { recursive: true })
-  writeFileSync(join(folder, 'org-abc/teams/checkout.yaml'), 'name: checkout\n# é\n')
-  writeFileSync(join(folder, 'org-abc/empty.yaml'), '')
-  const packed = execFileSync('tar', ['-czf', '-', '--format=pax', '-C', folder, 'org-abc'], { maxBuffer: 1e7 })
+  mkdirSync(join(folder, 'company-org-abc/teams'), { recursive: true })
+  writeFileSync(join(folder, 'company-org-abc/teams/checkout.yaml'), 'name: checkout\n# é\n')
+  writeFileSync(join(folder, 'company-org-abc/empty.yaml'), '')
+  const packed = execFileSync('tar', ['-czf', '-', '--format=pax', '-C', folder, 'company-org-abc'], { maxBuffer: 1e7 })
   const files = untar(packed)
   assert.equal(files.get('teams/checkout.yaml'), 'name: checkout\n# é\n')
   assert.equal(files.get('empty.yaml'), '')
@@ -107,7 +107,7 @@ test('away closes the door until the day', () => {
 
 test('a list with a mistake is named, so that somebody can mend it', () => {
   for (const name of ['rota.yaml', 'guests.yaml', 'strong-accounts.yaml', 'accounts.yaml'])
-    assert.throws(() => whatOrgSays(org({ 'a-real-account': 4711 }, checkout, [name, '2026-12-21: {first: yuki-tanaka']), read), new RegExp(`^Error: ${name} in org can't be read, so nobody's account changes until it can: `), name)
+    assert.throws(() => whatOrgSays(org({ 'a-real-account': 4711 }, checkout, [name, '2026-12-21: {first: yuki-tanaka']), read), new RegExp(`^Error: ${name} in company-org can't be read, so nobody's account changes until it can: `), name)
 })
 
 test('the rota', () => {
@@ -281,9 +281,9 @@ test('the second way starts the same image as the first, and that image has its 
 
 test('the second way: everybody goes into files before Keycloak starts, and whoever Security put out stays out', async () => {
   const folder = fresh('files-')
-  mkdirSync(join(folder, 'org-x/teams'), { recursive: true }); mkdirSync(join(folder, 'to'))
-  for (const [path, text] of org({ 'a-real-account': 4711, 'an-auditor': 4712 }, checkout, security)) writeFileSync(join(folder, 'org-x', path), text)
-  execFileSync('tar', ['-czf', join(folder, 'org.tgz'), '-C', folder, 'org-x'])
+  mkdirSync(join(folder, 'company-org-x/teams'), { recursive: true }); mkdirSync(join(folder, 'to'))
+  for (const [path, text] of org({ 'a-real-account': 4711, 'an-auditor': 4712 }, checkout, security)) writeFileSync(join(folder, 'company-org-x', path), text)
+  execFileSync('tar', ['-czf', join(folder, 'org.tgz'), '-C', folder, 'company-org-x'])
   writeFileSync(join(folder, 'seed'), 'seed\n')
   const write = () => spawnSync(process.execPath, ['--import', './no-network.ts', 'main.ts', 'files', join(import.meta.dirname, '..'), join(folder, 'to')], { cwd: import.meta.dirname, encoding: 'utf8', env: { ...process.env, ORG_TGZ: join(folder, 'org.tgz'), SEED_FILE: join(folder, 'seed'), OUT_FILE: join(folder, 'out') } })
   for (const list of [undefined, '- owen-price\n', 'owen-price: {']) {
@@ -303,10 +303,10 @@ test('the second way: everybody goes into files before Keycloak starts, and whoe
   assert.ok(written('pavedroads-users-0.json').users.length)
 })
 
-test('the whole program: reads org, brings the sign-in in step, and carries out a signed order once', async t => {
+test('the whole program: reads company-org, brings the sign-in in step, and carries out a signed order once', async t => {
   const f = await fake(t), folder = fresh('main-'), { publicKey, privateKey } = generateKeyPairSync('ed25519')
-  mkdirSync(join(folder, 'org-x/teams'), { recursive: true })
-  for (const [path, text] of org({ 'a-real-account': 4711 }, checkout, security)) writeFileSync(join(folder, 'org-x', path), text)
+  mkdirSync(join(folder, 'company-org-x/teams'), { recursive: true })
+  for (const [path, text] of org({ 'a-real-account': 4711 }, checkout, security)) writeFileSync(join(folder, 'company-org-x', path), text)
   writeFileSync(join(folder, 'seed'), 'seed\n')
   writeFileSync(join(folder, 'keys.json'), JSON.stringify({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'calls', alg: 'EdDSA' }] }))
   const port = await freePort()
@@ -320,7 +320,7 @@ test('the whole program: reads org, brings the sign-in in step, and carries out 
   for (let i = 0; i < 200 && !said; i++) await new Promise(done => setTimeout(done, 50))
   await new Promise(done => setTimeout(done, 300))
   assert.deepEqual(said.match(/"text":".*?"/g), ['"text":"github.com does not answer: EAI_AGAIN"'], 'once, and with a name')
-  execFileSync('tar', ['-czf', join(folder, 'org-new.tgz'), '-C', folder, 'org-x']); renameSync(join(folder, 'org-new.tgz'), join(folder, 'org.tgz'))
+  execFileSync('tar', ['-czf', join(folder, 'org-new.tgz'), '-C', folder, 'company-org-x']); renameSync(join(folder, 'org-new.tgz'), join(folder, 'org.tgz'))
   for (let i = 0; i < 200 && f.users.size < 8; i++) await new Promise(done => setTimeout(done, 50))
   assert.equal(f.users.size, 8, said)
   for (let i = 0; i < 200 && !said.includes('it works again'); i++) await new Promise(done => setTimeout(done, 50))      // the first look is over. From here on only an order asks Keycloak

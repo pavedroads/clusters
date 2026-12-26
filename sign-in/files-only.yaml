@@ -12,7 +12,7 @@ spec:
           image: store.pavedroads.internal/pavedroads/people@sha256:9b7baf7d4681ba19e4956b4887e3659fa053efbbe6ff951cc09f8940abe1fbd4      # the same as in 30-people.yaml
           args: [files, /realm, /import]
           env:
-            - {name: ORG, value: pavedroads/org}
+            - {name: ORG, value: pavedroads/company-org}
             - {name: SEED_FILE, value: /etc/people-seed/seed}
           resources:
             requests: {cpu: 20m, memory: 80Mi}

@@ -1,4 +1,4 @@
-// One comparison: what org says against what the sign-in has. Returns what was done, in plain lines.
+// One comparison: what company-org says against what the sign-in has. Returns what was done, in plain lines.
 import { WAS_GUEST, type Keycloak } from './keycloak.ts'
 import { onlyANumber, tooMany, type Said } from './org.ts'
 

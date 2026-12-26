@@ -44,7 +44,7 @@ The issue SHALL close five minutes after the trouble is over, and say how long i
 
 ### Requirement: Strangers read issues, and can write them
 
-An alarm for Security, or for one person such as the other holder of a strong account (`org/strong-accounts`), SHALL name them, and say in public only that the rest stands in the portal (`platform-cli/portal-pages`). Our programs SHALL believe only alarms that our Apps opened.
+An alarm for Security, or for one person such as the other holder of a strong account (`company-org/strong-accounts`), SHALL name them, and say in public only that the rest stands in the portal (`platform-cli/portal-pages`). Our programs SHALL believe only alarms that our Apps opened.
 
 #### Scenario: Tom opens the approval machine at 02:00
 
@@ -53,7 +53,7 @@ An alarm for Security, or for one person such as the other holder of a strong ac
 
 ### Requirement: One rota for all apps
 
-An alarm SHALL call whoever `org/rota.yaml` names for this week, and skip who is `away`, or invented and played by nobody. Only their answer counts: without it the issue names the second call after ten minutes, then the owners. Whoever is on call may wake one approver for an urgent fix, but SHALL change no customer's data by hand.
+An alarm SHALL call whoever `company-org/rota.yaml` names for this week, and skip who is `away`, or invented and played by nobody. Only their answer counts: without it the issue names the second call after ten minutes, then the owners. Whoever is on call may wake one approver for an urgent fix, but SHALL change no customer's data by hand.
 
 #### Scenario: Yuki does not wake up
 

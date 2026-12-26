@@ -7,7 +7,7 @@ export type Words = { title: string, text: string[], line?: string, link?: { to:
 
 const safe = (text: string): string => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const titled = (name: string): string => name[0]!.toUpperCase() + name.slice(1).replaceAll('-', ' ')
-const handbook = process.env.HANDBOOK ?? 'https://pavedroads.github.io/handbook'
+const handbook = process.env.HANDBOOK ?? 'https://pavedroads.github.io/company-handbook'
 
 const STYLE = `:root{color-scheme:light dark;--back:light-dark(#f6f5f1,#14171a);--card:light-dark(#fff,#1b1f23);--line:light-dark(#e1dfd8,#2d3339);--ink:light-dark(#1c2226,#e8eaeb);--soft:light-dark(#59646c,#a0abb3);--link:light-dark(#17594f,#84cbc0)}
 *{box-sizing:border-box}body{margin:0;background:var(--back);color:var(--ink);font:1.05rem/1.6 system-ui,sans-serif}

@@ -13,7 +13,7 @@ The demo runs in two virtual machines on one computer. On 25 December both stood
 
 **Two virtual machines, and k3d clusters in the first.** A k3d node has full rights on the machine below it, so the wall stands outside the clusters. Each virtual machine is a QEMU process in a container that gets `/dev/kvm` and no other right. A helper sets its network rules first, so nobody inside can change them.
 
-**One entrance,** port 7080, with a fixed list of names. A browser takes `pavedroads.localhost` to its own computer and trusts it without a certificate. Kubernetes gets no sign-in of its own here: Platform uses SSH (`org/strong-accounts`), everybody else the portal and `pave`.
+**One entrance,** port 7080, with a fixed list of names. A browser takes `pavedroads.localhost` to its own computer and trusts it without a certificate. Kubernetes gets no sign-in of its own here: Platform uses SSH (`company-org/strong-accounts`), everybody else the portal and `pave`.
 
 **The size:** about 6.5 GB for platform, 7 for production, 5.5 for non-production, 3 for the system and the stores. It just fits, because our five apps are in Node, and Java takes more. Most lines are guesses.
 
@@ -45,7 +45,7 @@ The demo runs in two virtual machines on one computer. On 25 December both stood
 - [One of the two open proofs fails] → `tasks.md` has a second way for each.
 - [Somebody holds the platform cluster] → they start nothing of their own, read no secret and delete no data, but they can stop every app, and change settings and doors.
 - [Somebody holds the computer, or may start containers on it] → they hold the keys too: its own chip, or a person, opens them at each start. A stolen disk alone opens none.
-- [Two repositories with one app in their names, such as `product-api-loyalty` and `product-web-loyalty`] → the last check takes both for loyalty. Only the six apps from before are known by GitHub's number too. But our store brings nothing of a repository that `org` does not name, and nothing for loyalty while `org` names two.
+- [Two repositories with one app in their names, such as `product-api-loyalty` and `product-web-loyalty`] → the last check takes both for loyalty. Only the six apps from before are known by GitHub's number too. But our store brings nothing of a repository that `company-org` does not name, and nothing for loyalty while `company-org` names two.
 - [GitHub or the computer is down] → no alarm in the demo. A lost disk takes the copies too.
 - [Ending an app in OpenRiti deletes its database] → the link has no right to. Production deletes it when its time is over.
 

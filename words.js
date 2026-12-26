@@ -49,9 +49,9 @@ export const noSecondPerson = 'no second person'
 /** Others install what these seven make, so they have versions. Shared file: tool.yml. */
 export const tools = /** @type {const} */ (['platform-agents', 'platform-archetypes', 'platform-cli', 'platform-clusters', 'platform-workflows', 'security-guardrails', 'security-scanning'])
 /** No versions here, main is the truth. Shared file: repository.yml. Every repository team-NAME belongs to them too. */
-export const plain = /** @type {const} */ (['.github', 'handbook', 'org', 'platform-deployments', 'platform-images', 'security-scanning-results', 'specs'])
+export const plain = /** @type {const} */ (['.github', 'company-handbook', 'company-org', 'company-specs', 'platform-deployments', 'platform-images', 'security-scanning-results'])
 /** What our repositories hold, in one word, and three things of ours with a name of their own: `pave` lives in platform-cli, `golden-paths` in platform-archetypes, and `porthos`, our scanner, in security-scanning. No app is called so. Some of these names are images in our own store, and nobody should take one thing for the other. */
-export const ourThings = /** @type {readonly string[]} */ ([...[...tools, ...plain].map(name => name.replace(/^(platform|security)-/, '')), 'golden-paths', 'pave', 'porthos'])
+export const ourThings = /** @type {readonly string[]} */ ([...[...tools, ...plain].map(name => name.replace(/^(company|platform|security)-/, '')), 'golden-paths', 'pave', 'porthos'])
 
 /** Which shared file a repository has to call follows from its name alone. @param {string} repository @returns {'tool.yml' | 'repository.yml' | 'app.yml'} */
 export function sharedFileOf(repository) {
@@ -67,7 +67,7 @@ export const takenWords = /** @type {readonly string[]} */ ([...everybodyWords, 
 /** OpenRiti's own objects end like this, so no component or resource can. */
 export const takenEndings = /** @type {const} */ (['-next', '-rw', '-ro', '-r'])
 /** Can no app be called so? It is a word, a repository or a program of ours, or begins like a repository. @param {string} name */
-export const isTakenForApps = name => [...takenWords, ...tools, ...plain, ...ourThings, ...programs].includes(name) || /^(team|product|app|platform|security)-/.test(name)
+export const isTakenForApps = name => [...takenWords, ...tools, ...plain, ...ourThings, ...programs].includes(name) || /^(team|product|app|company|platform|security)-/.test(name)
 
 /** The repository of the shared build, whose name stands in each of its signatures. Up to v1.1.0 it was called workflows, and what those versions signed still runs. @param {string} version */
 export const buildHome = version => (/^v1\.[01]\.\d+$/.test(version) ? 'workflows' : 'platform-workflows')
@@ -141,7 +141,7 @@ export const requestPage = (recordOrRepository, number, at = address) => `${addr
 /** Our name on the internet. The types of signed statements and the `$id` of each schema begin with it, for good: nobody has to open them. */
 export const site = 'https://pavedroads.dev'
 /** Where people open the handbook. Every no, every alarm and every signed statement names a page there. Write `site` here on the day the owner has set the name records of pavedroads.dev. */
-export const handbook = 'https://pavedroads.github.io/handbook'
+export const handbook = 'https://pavedroads.github.io/company-handbook'
 /** Words for a no that is no rule: /no/<word>/. */
 export const noWords = /** @type {const} */ ([
   'not-a-word', 'name-is-taken', 'name-does-not-fit', 'not-found', 'already-under-way', 'door-is-closed', 'still-called', 'type-is-for-good', 'looks-like-a-secret',
@@ -174,7 +174,7 @@ export const signIn = /** @type {const} */ ({
   }
 })
 
-/** Groups that the sign-in makes from org, besides one for each team. A person gets `me-` and their name, and one for each team and role, such as checkout-approver. */
+/** Groups that the sign-in makes from company-org, besides one for each team. A person gets `me-` and their name, and one for each team and role, such as checkout-approver. */
 export const groups = /** @type {const} */ ({ everybody: 'everyone', onCall: 'on-call', guests: 'guests', me: 'me-' })
 /** Would a team with this name give its people the rights of another group? @param {string} name */
 export const isTakenForTeams = name => [groups.everybody, groups.onCall, groups.guests, ...takenWords].includes(name) || name.startsWith(groups.me) || roles.some(role => name.endsWith(`-${role}`))
@@ -199,7 +199,7 @@ export const labels = /** @type {const} */ ({ size: ['patch', 'minor', 'major'],
 /** GitHub's own words for a release, and what they say here. */
 export const releaseWords = /** @type {const} */ (['Draft', 'Pre-release', 'Latest'])
 /** Pave starts a workflow of ours with one of these events, and nothing else does. */
-export const events = /** @type {const} */ ({ people: 'org', settings: 'org', look: 'security-scanning', release: 'a tool', site: 'handbook', tests: 'platform-agents' })
+export const events = /** @type {const} */ ({ people: 'company-org', settings: 'company-org', look: 'security-scanning', release: 'a tool', site: 'company-handbook', tests: 'platform-agents' })
 /** The branch of a pull request that Pave opened. @param {string} record */
 export const branchOf = record => `pave/${record}`
 /** Last lines of a text that Pave or a build writes on GitHub, read back by the others. */
