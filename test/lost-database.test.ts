@@ -12,9 +12,11 @@ let folder = '', here = ''
 
 /** Kubernetes with a few objects, in one file. It knows the calls of copies/back and no other. */
 const KUBECTL = `#!/usr/bin/env node
-const { appendFileSync, readFileSync, writeFileSync } = require('node:fs'), { parseAllDocuments } = require('${root}node_modules/yaml')
-const [, cluster, ...rest] = process.argv.slice(2), state = JSON.parse(readFileSync('state.json', 'utf8')), space = rest[0] === '-n' ? rest.splice(0, 2)[1] : '', said = rest.join(' '), [verb, what = '', name = ''] = rest
-const file = rest[rest.indexOf('-f') + 1], given = () => parseAllDocuments(readFileSync(file === '-' ? 0 : file, 'utf8')).map(one => one.toJS()).flatMap(one => one?.items ?? one ?? []), end = (text = '', code = 0) => { writeFileSync('state.json', JSON.stringify(state)); process.stdout.write(text); process.exit(code) }
+const { appendFileSync, readFileSync, renameSync, writeFileSync } = require('node:fs'), { parseAllDocuments } = require('${root}node_modules/yaml')
+const [, cluster, ...rest] = process.argv.slice(2), before = readFileSync('state.json', 'utf8'), state = JSON.parse(before), space = rest[0] === '-n' ? rest.splice(0, 2)[1] : '', said = rest.join(' '), [verb, what = '', name = ''] = rest
+const file = rest[rest.indexOf('-f') + 1], given = () => parseAllDocuments(readFileSync(file === '-' ? 0 : file, 'utf8')).map(one => one.toJS()).flatMap(one => one?.items ?? one ?? []), end = (text = '', code = 0) => { keep(JSON.stringify(state)); process.stdout.write(text); process.exit(code) }
+// Two of these run at once in "create --dry-run | apply". So the file is there whole at any moment, and only whoever changes something writes it.
+const keep = now => { if (now !== before) { writeFileSync('state.json.new', now); renameSync('state.json.new', 'state.json') } }
 const note = more => appendFileSync('calls', [cluster, space, said, more].filter(Boolean).join(' ') + '\\n'), db = kind => state.items.find(one => one.kind === kind && one.metadata.namespace === space)
 if (state.silent) end('', 1)
 if (said.includes('--dry-run=client')) end(given().map(one => JSON.stringify(one)).join('\\n'))
