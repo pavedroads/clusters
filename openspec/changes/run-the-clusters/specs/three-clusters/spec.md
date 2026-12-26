@@ -63,7 +63,7 @@ One command SHALL make each cluster again from Git, our store and the copies of 
 
 ### Requirement: Copies stand outside, and are tried
 
-Copies of data SHALL stand outside the cluster they come from. It can add one, never change or delete one. Production deletes data by itself when its time is over (`platform-golden-paths/resource-types`), and the store deletes the copies. Only two people together SHALL read one. Once a month each is brought back into an empty place beside the original, never in non-production: those of the apps, Pave, the sign-in, our boards and repositories (`org/boards`).
+Copies of data SHALL stand outside the cluster they come from. It can add one, never change or delete one. Production deletes data by itself when its time is over (`platform-archetypes/resource-types`), and the store deletes the copies. Only two people together SHALL read one. Once a month each is brought back into an empty place beside the original, never in non-production: those of the apps, Pave, the sign-in, our boards and repositories (`org/boards`).
 
 #### Scenario: A break-in reaches for the copies
 

@@ -1,5 +1,5 @@
 # The store of secret values and OpenRiti's data plane in "nonprod" and "production".
-account_for_copies() { # where the golden paths look for it
+account_for_copies() { # where the types look for it
   local e=$1
   jq -nc --arg id "copies-$e" --rawfile secret "$CLUSTERS_SECRETS/files/copies-$e" '{id: $id, secret: $secret}' | shelve "$e" platform/copies once
 }

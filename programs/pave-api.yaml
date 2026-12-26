@@ -1,5 +1,5 @@
 # clusters: platform
-# Pave's API (code: platform-pave/api). The command, the portal, the letterboxes and pave-approval talk to it. It asks GitHub as the App "pave", and the key of that App stays in the key service.
+# Pave's API (code: platform-cli/api). The command, the portal, the letterboxes and pave-approval talk to it. It asks GitHub as the App "pave", and the key of that App stays in the key service.
 apiVersion: v1
 kind: Namespace
 metadata:

@@ -67,7 +67,7 @@ test('every image of ours is named by its digest, so that nobody can put another
 })
 
 test('whoever builds the platform from Git gets every image of ours: from the signed store, which takes them from GitHub', () => {
-  const byHand = new Set<string>()      // these lie only where somebody put them by hand, until `platform-pave` has built and signed them
+  const byHand = new Set<string>()      // these lie only where somebody put them by hand, until `platform-cli` has built and signed them
   for (const file of files.filter(file => /^(programs|sign-in)\/.*\.yaml$/.test(file.path))) for (const [, store, name] of file.text.matchAll(/^ *(?:- )?(?:image|repository): *["']?([a-z.]+)\/pavedroads\/([a-z-]+)/gm)) if (store !== 'store.pavedroads.internal') byHand.add(name!)
   for (const name of byHand) assert.ok(['pave', 'portal'].includes(name), `${name}: name it as store.pavedroads.internal/pavedroads/${name}@sha256:...`)
   const brought = text('stores/repositories.txt').split('\n')

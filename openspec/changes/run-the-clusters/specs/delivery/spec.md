@@ -8,7 +8,7 @@ How Git gets into the clusters, and what one person can do by hand when that way
 
 ### Requirement: Clusters follow Git
 
-What a cell file on main of `platform-deployments` says SHALL be what runs. A change of it SHALL be noticed within a minute, and one by hand in a cluster put back within five. OpenRiti's own page only shows it. Only the shares of a release (`platform-pave/releases`) and previews (`platform-workflows/previews`) come from Pave instead. While Pave is down, a version that the owners brought in (`platform-deployments/cells`) SHALL get all calls once it is healthy.
+What a cell file on main of `platform-deployments` says SHALL be what runs. A change of it SHALL be noticed within a minute, and one by hand in a cluster put back within five. OpenRiti's own page only shows it. Only the shares of a release (`platform-cli/releases`) and previews (`platform-workflows/previews`) come from Pave instead. While Pave is down, a version that the owners brought in (`platform-deployments/cells`) SHALL get all calls once it is healthy.
 
 #### Scenario: A change by hand
 

@@ -12,7 +12,7 @@ export type Partner = {
 /** Who is calling, as the cluster knows it. Never what a caller says about itself. */
 export type Caller = { app: string, component: string, environment: string }
 
-/** Each partner has a port of its own, so that a wall can open one partner and not all. The cell maker of `platform-pave` counts the same way. */
+/** Each partner has a port of its own, so that a wall can open one partner and not all. The cell maker of `platform-cli` counts the same way. */
 export const partnerPort = (name: string) => 20000 + parseInt(createHash('sha256').update(name).digest('hex').slice(0, 6), 16) % 10000
 
 /** One file for each partner. A file that can't be read holds up only its own partner: `before` stays as it was. */
