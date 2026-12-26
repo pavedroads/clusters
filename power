@@ -32,7 +32,8 @@ files() {
       # of the network, and then a call that is allowed finds a closed door for up to 15 minutes. So Linux begins to give files back 32 MiB before.
       # Not more: on a full node these files are its own programs, and it would read them from the disk again and again.
       put "$g/memory.high" $(( max - (32 << 20) ))
-      read -r active idle holds < <(awk '/^active_file /{a = $2} /^inactive_file /{i = $2} /^(anon|kernel) /{h += $2} END {print a, i, h + 0}' "$g/memory.stat")
+      read -r active idle holds < <(awk '/^active_file /{a = $2} /^inactive_file /{i = $2} /^(anon|kernel) /{h += $2} END {print a, i, h + 0}' "$g/memory.stat" 2>/dev/null) || true
+      [ -n "$holds" ] || continue      # this box went away in between
       id=${g##*/docker-} id=${id%.scope}
       if [[ $first == *"$id"* ]]; then
         if (( share )); then holds=$(( holds + (share << 20) )) kept=$(( kept + holds )); else holds=0; fi

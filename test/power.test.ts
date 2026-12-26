@@ -1,7 +1,7 @@
 // The service that gives files back, on two boxes that this test plays: a node of a cluster, and a store that holds no pods.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type TestContext, test } from 'node:test'
@@ -46,7 +46,7 @@ test('the whole machine is full: production keeps 512 MiB of files in each node,
   left(1500)
   assert.equal(await until(0), 0, 'a wall that would cost a program its life opens')
   assert.deepEqual(['bb22', 'cc33'].map(id => kept(`docker-${id}.scope`)), [0, 0])
-  left(2900); rmSync(join(slice, 'docker-cc33.scope'), { recursive: true })
+  left(2900); renameSync(join(slice, 'docker-cc33.scope'), join(home, 'gone'))      // in one moment, as Linux does it: the service may be writing into it just now
   assert.equal(await until(4112), 4112, 'a node that is away keeps nothing')
   box('dd44', 3072, 2300)      // and comes back with a new number
   assert.equal(await until(6924), 6924)

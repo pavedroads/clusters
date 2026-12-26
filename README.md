@@ -8,7 +8,7 @@ It is made for Platform. Nobody who writes an app needs it: they use the portal,
 
 ## Try it
 
-You need a Linux computer with Docker, `/dev/kvm`, 26 GB of free memory, 60 GB of free disk, and an hour. Nothing is installed on it, and what runs there goes on.
+You need a Linux computer with Docker and its `compose`, `rsync`, `curl`, an SSH client, `/dev/kvm`, 26 GB of free memory, 60 GB of free disk, and an hour. Nothing is installed on it, and what runs there goes on.
 
 ```
 mkdir -p ~/pavedroads/keys && cp ~/.ssh/id_ed25519.pub ~/pavedroads/keys/owner.pub      # your own public key: only you can open the spare copy of the next one
@@ -23,7 +23,7 @@ Then open <http://pavedroads.localhost:7080> on that computer. From another one,
 
 Two things are not there yet, because they are yours to bring:
 
-- **The program of the approval page** lives in [security-guardrails](https://github.com/pavedroads/security-guardrails), folder `approval/`. `approval/up` there brings it into the approval machine. Until then its link on the entrance page answers nothing.
+- **The program of the approval page** lives in [security-guardrails](https://github.com/pavedroads/security-guardrails), folder `approval/`. Bring that repository onto the approval machine, and start `approval/up VERSION` there as root. Until then its link on the entrance page answers nothing.
 - **Your own key for permits.** `rules/trust/permit.pub` and `approval.jwks.json` are the public halves of our approval machine. The key service of yours prints its own two at its first start: put them there, then `./up programs`, and the last check believes your yes and not ours.
 
 What nobody can do with it yet:
@@ -49,7 +49,7 @@ The last step, `rules`, switches the last check on: from then on only signed pro
 | `./down` | the keys (`/srv/secrets`), the copies and files of apps (`/srv/files`), our images with their permits (`/srv/signed-store`). `./up` makes the clusters again with them | what stands only on the disks of the clusters: the values in OpenBao, so also the key of the App `pave`, the lines and figures, and of every database the last minutes. `./up` brings Pave's and that of the sign-in back from their copies. Those of the apps need one line each: `copies/back` |
 | `./down --with-data` | the images that others built (`/srv/store`), because it takes long to fetch them again | everything else. Nobody can bring it back |
 
-No computer for that? `npm ci && npm test` looks at every file here, with Node 26, in about a minute. The checks of the alarms and of the last check need Docker too.
+No computer for that? `npm ci && npm test` looks at every file here in about two minutes. It needs Linux with Git, Node 26, `jq` and an SSH client. The checks of the alarms and of the last check need Docker too.
 
 ## What is where
 
@@ -74,7 +74,7 @@ No computer for that? `npm ci && npm test` looks at every file here, with Node 2
 
 ## How a change gets in
 
-A pull request, its checks, a yes from a second person, and Pave makes the version. On the machine `./up` with the steps that changed brings it in, and `./check` looks at the result.
+A pull request, its checks, a yes from a second person, and Pave makes the version. (A person made the first one by hand.) On the machine `./up` with the steps that changed brings it in, and `./check` looks at the result.
 
 **The spec** says what this repository promises: [why and what](openspec/changes/run-the-clusters/proposal.md), [how](openspec/changes/run-the-clusters/design.md), [what is done and what is not](openspec/changes/run-the-clusters/tasks.md).
 
